@@ -204,6 +204,7 @@ export default function AtendimentoPage() {
   const [msgs, setMsgs] = useState<Msg[]>([])
   const [aba, setAba] = useState<'abertas' | 'naolidas' | 'resolvidas'>('abertas')
   const [busca, setBusca] = useState('')
+  const [novaConv, setNovaConv] = useState<{ numero: string; nome: string; conn: string; erro: string; abrindo: boolean } | null>(null)
   // Busca em TODAS as conversas (nome, numero e frases das mensagens enviadas ou recebidas), alem das 600 mais recentes da lista
   const [achadas, setAchadas] = useState<Conv[]>([])
   const [trechos, setTrechos] = useState<Record<string, string>>({})
@@ -462,6 +463,21 @@ export default function AtendimentoPage() {
     setFiltro('todas'); setBusca('')
     setTab('conversas')
     await abrir(c)
+  }
+
+  // Nova conversa: abre (ou acha) a conversa com um numero novo; a primeira mensagem e um modelo aprovado
+  async function criarNovaConversa() {
+    if (!novaConv || novaConv.abrindo) return
+    setNovaConv({ ...novaConv, abrindo: true, erro: '' })
+    try {
+      const r = await fetch('/api/whatsapp/nova-conversa', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ numero: novaConv.numero, nome: novaConv.nome, connectionId: novaConv.conn || null }) })
+      const j = await r.json()
+      if (!r.ok || !j.id) { setNovaConv(function(n) { return n ? { ...n, abrindo: false, erro: j.error || 'Não consegui abrir a conversa.' } : n }); return }
+      setNovaConv(null)
+      await abrirDeEvento(j.id)
+    } catch (e) {
+      setNovaConv(function(n) { return n ? { ...n, abrindo: false, erro: 'Erro de conexão. Tente de novo.' } : n })
+    }
   }
 
   const atual = convs.find(function(c) { return c.id === sel }) || null
@@ -1114,7 +1130,40 @@ export default function AtendimentoPage() {
             )}
             {canal === 'assistente' && <div style={{ fontSize: 12, color: 'var(--muted2)', lineHeight: 1.5, padding: '0 2px' }}>Conversas que o assistente está atendendo agora. Quando ele passa para a equipe, a conversa volta para o chat de Suporte ou Recuperação.</div>}
             {escopo === 'recuperacao' && <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: 13.5, color: '#c2410c', padding: '2px 2px' }}><i className="ti ti-shopping-cart" style={{ fontSize: 17 }} />Chat de recuperação</div>}
-            <div className="at-busca"><i className="ti ti-search" /><input className="at-input" placeholder="Buscar nome, número ou frase" value={busca} onChange={function(e) { setBusca(e.target.value) }} /></div>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
+              <div className="at-busca" style={{ flex: 1 }}><i className="ti ti-search" /><input className="at-input" placeholder="Buscar nome, número ou frase" value={busca} onChange={function(e) { setBusca(e.target.value) }} /></div>
+              <button title="Começar uma conversa nova com um número" aria-label="Nova conversa" onClick={function() { setNovaConv({ numero: '', nome: '', conn: canal === 'recuperacao' && canais[0] ? canais[0].id : '', erro: '', abrindo: false }) }}
+                style={{ flexShrink: 0, border: '1px solid var(--border2)', background: 'var(--surface)', color: '#15803d', borderRadius: 10, padding: '0 12px', cursor: 'pointer', fontWeight: 700, fontSize: 13, display: 'flex', alignItems: 'center', gap: 4 }}><i className="ti ti-message-plus" style={{ fontSize: 18 }} />Nova</button>
+            </div>
+            {novaConv && (
+              <div onClick={function() { if (!novaConv.abrindo) setNovaConv(null) }} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+                <div onClick={function(e) { e.stopPropagation() }} style={{ background: 'var(--surface)', color: 'var(--text)', borderRadius: 16, padding: 20, width: '100%', maxWidth: 400, boxShadow: '0 18px 50px rgba(0,0,0,.3)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                    <button className="at-b" aria-label="Voltar" onClick={function() { setNovaConv(null) }}><i className="ti ti-arrow-left" /></button>
+                    <div style={{ fontFamily: 'Syne, sans-serif', fontWeight: 800, fontSize: 18 }}>Nova conversa</div>
+                  </div>
+                  <div style={{ fontSize: 13, color: 'var(--muted2)', lineHeight: 1.5, marginBottom: 14 }}>Para falar com alguém pela primeira vez, o WhatsApp exige uma mensagem de modelo aprovado. Depois de abrir, escolha o modelo e envie.</div>
+                  <label style={{ fontSize: 13, fontWeight: 700 }}>Número com DDD</label>
+                  <input className="at-input" autoFocus inputMode="tel" placeholder="Ex.: 37 99999-9999" value={novaConv.numero} onChange={function(e) { setNovaConv({ ...novaConv, numero: e.target.value, erro: '' }) }} onKeyDown={function(e) { if (e.key === 'Enter') criarNovaConversa() }} style={{ width: '100%', margin: '4px 0 12px', padding: '10px 12px', borderRadius: 10, border: '1px solid var(--border2)', background: 'var(--surface2)', color: 'var(--text)' }} />
+                  <label style={{ fontSize: 13, fontWeight: 700 }}>Nome (opcional)</label>
+                  <input className="at-input" placeholder="Ex.: Maria" value={novaConv.nome} onChange={function(e) { setNovaConv({ ...novaConv, nome: e.target.value }) }} onKeyDown={function(e) { if (e.key === 'Enter') criarNovaConversa() }} style={{ width: '100%', margin: '4px 0 12px', padding: '10px 12px', borderRadius: 10, border: '1px solid var(--border2)', background: 'var(--surface2)', color: 'var(--text)' }} />
+                  {canais.length > 0 && (
+                    <>
+                      <label style={{ fontSize: 13, fontWeight: 700 }}>Enviar pelo número</label>
+                      <select value={novaConv.conn} onChange={function(e) { setNovaConv({ ...novaConv, conn: e.target.value }) }} style={{ width: '100%', margin: '4px 0 12px', padding: '10px 12px', borderRadius: 10, border: '1px solid var(--border2)', background: 'var(--surface2)', color: 'var(--text)' }}>
+                        <option value="">Suporte</option>
+                        {canais.map(function(c) { return <option key={c.id} value={c.id}>{c.nome || 'Recuperação'}{c.numero ? ' (' + c.numero + ')' : ''}</option> })}
+                      </select>
+                    </>
+                  )}
+                  {novaConv.erro && <div style={{ color: '#dc2626', fontSize: 13, marginBottom: 10 }}>{novaConv.erro}</div>}
+                  <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                    <button onClick={function() { setNovaConv(null) }} disabled={novaConv.abrindo} style={{ padding: '10px 14px', borderRadius: 10, border: '1px solid var(--border2)', background: 'transparent', color: 'var(--text)', cursor: 'pointer' }}>Cancelar</button>
+                    <button onClick={criarNovaConversa} disabled={novaConv.abrindo || !novaConv.numero.trim()} style={{ padding: '10px 16px', borderRadius: 10, border: 0, background: '#16a34a', color: '#fff', fontWeight: 700, cursor: 'pointer', opacity: novaConv.abrindo || !novaConv.numero.trim() ? .6 : 1 }}>{novaConv.abrindo ? 'Abrindo…' : 'Abrir conversa'}</button>
+                  </div>
+                </div>
+              </div>
+            )}
             {isAdmin && (
               <div className="at-ias">
                 <div className="at-ia-linha">
