@@ -48,6 +48,8 @@ export async function GET(req: NextRequest) {
     const r: any = await graphFetch(url)
     if (!r.ok) return NextResponse.json({ error: graphError(r.data) }, { status: 400 })
     for (const t of (r.data?.data || [])) {
+      // Modelo apagado (a Meta ainda devolve por um tempo como "sendo apagado"): nao aparece mais
+      if (t.status === 'PENDING_DELETION' || t.status === 'DELETED') continue
       const comps: any[] = t.components || []
       const h = comps.find(function(c) { return c.type === 'HEADER' })
       const b = comps.find(function(c) { return c.type === 'BODY' })

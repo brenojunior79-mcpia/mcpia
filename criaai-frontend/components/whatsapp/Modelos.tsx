@@ -46,6 +46,8 @@ export default function Modelos({ isAdmin, tpls, erro, carregando, onReload, can
   const [vendo, setVendo] = useState<Tpl | null>(null)
   const [aviso, setAviso] = useState('')
   const [apagando, setApagando] = useState('')
+  // Modelos apagados nesta tela: somem na hora, mesmo que a lista guardada ainda traga o nome
+  const [apagados, setApagados] = useState<Record<string, boolean>>({})
   // Pastas: 'suporte' ou o id de um numero (ex.: Recuperacao). null = tela das pastas.
   const [pasta, setPasta] = useState<string | null>(null)
   const [outras, setOutras] = useState<Record<string, Pasta>>({})
@@ -64,7 +66,8 @@ export default function Modelos({ isAdmin, tpls, erro, carregando, onReload, can
   const soRecuperacao = escopo === 'recuperacao' && lista.length > 0
   const aberta = lista.length === 0 ? 'suporte' : (pasta || (soRecuperacao && lista.length === 1 ? lista[0].id : null))
   const conexao = aberta && aberta !== 'suporte' ? aberta : ''
-  const dados: Pasta = conexao ? (outras[conexao] || { tpls: null, erro: '', carregando: true }) : { tpls, erro, carregando }
+  const dadosBrutos: Pasta = conexao ? (outras[conexao] || { tpls: null, erro: '', carregando: true }) : { tpls, erro, carregando }
+  const dados: Pasta = { ...dadosBrutos, tpls: dadosBrutos.tpls ? dadosBrutos.tpls.filter(function(t) { return !apagados[(conexao || 'suporte') + ':' + t.name] }) : null }
   const recarregar = function() { if (conexao) carregarPasta(conexao); else onReload() }
   const nomePasta = !aberta ? '' : conexao ? 'Modelos de ' + (lista.find(function(c) { return c.id === conexao })?.nome || 'recuperação').toLowerCase() : 'Modelos de suporte'
 
@@ -75,7 +78,7 @@ export default function Modelos({ isAdmin, tpls, erro, carregando, onReload, can
       const r = await fetch('/api/whatsapp/templates?name=' + encodeURIComponent(t.name) + (conexao ? '&connection=' + conexao : ''), { method: 'DELETE' })
       const j = await r.json().catch(function() { return {} })
       if (!r.ok) setAviso(j.error || 'Não foi possível apagar.')
-      else recarregar()
+      else { setApagados(function(a) { return { ...a, [(conexao || 'suporte') + ':' + t.name]: true } }); if (vendo && vendo.name === t.name) setVendo(null) }
     } catch (e) { setAviso('Sem conexão. Tente de novo.') }
     setApagando('')
   }
