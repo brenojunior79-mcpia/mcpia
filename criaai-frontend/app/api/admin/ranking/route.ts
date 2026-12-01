@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
   let pos = 0
   const linhas = lista.slice(0, 300).map(function(x: any) { return { ...x, posicao: x.excluido ? null : ++pos } })
   const desde = new Date(Math.max(ini.getTime(), j.inicio.getTime()))
-  return NextResponse.json({ mes: j.titulo, fimEm: j.fimEm, ano: j.ano, periodo: recente ? 'recente' : 'ciclo', desde: desde.toISOString(), total: lista.length, linhas })
+  return NextResponse.json({ mes: j.titulo, continuo: j.continuo, fimEm: j.fimEm, ano: j.ano, periodo: recente ? 'recente' : 'ciclo', desde: desde.toISOString(), total: lista.length, linhas })
 }
 
 // Tira (ou devolve) um aluno da disputa do ranking

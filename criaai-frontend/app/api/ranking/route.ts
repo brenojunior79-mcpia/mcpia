@@ -60,7 +60,7 @@ async function montar() {
   const criado = (pfd.data as any)?.created_at ? new Date((pfd.data as any).created_at).getTime() : 0
   const mostrarPlano = !!criado && (Date.now() - criado) >= 7 * 24 * 60 * 60 * 1000
   const faltam = idx > 0 && idx < 100 ? Math.max(1, lista[idx - 1].pontos - lista[idx].pontos + 1) : 0
-  return NextResponse.json({ mes: j.titulo, fimEm: j.fimEm, ano: j.ano, diasRestantes, top, eu, faltam, notif, mostrarPlano, premios: PREMIOS })
+  return NextResponse.json({ mes: j.titulo, continuo: j.continuo, fimEm: j.fimEm, ano: j.ano, diasRestantes, top, eu, faltam, notif, mostrarPlano, premios: PREMIOS })
 }
 
 export async function GET() {

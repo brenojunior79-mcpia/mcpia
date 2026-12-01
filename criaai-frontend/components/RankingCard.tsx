@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { ativarNotificacoes, situacaoNotificacao } from '@/lib/pushAtivar'
 
 type Linha = { posicao: number; nome: string; foto: string | null; pontos: number; premio: number; voce: boolean }
-type Dados = { mes: string; fimEm: string; ano: number; diasRestantes: number; top: Linha[]; eu: { posicao: number | null; pontos: number; nome: string; foto: string | null }; faltam: number; notif?: boolean; mostrarPlano?: boolean; premios: number[] }
+type Dados = { mes: string; continuo?: boolean; fimEm: string; ano: number; diasRestantes: number; top: Linha[]; eu: { posicao: number | null; pontos: number; nome: string; foto: string | null }; faltam: number; notif?: boolean; mostrarPlano?: boolean; premios: number[] }
 
 const MEDALHA = ['🥇', '🥈', '🥉']
 const COR = ['#f5b301', '#9aa5b1', '#cd7f32']
@@ -157,7 +157,7 @@ export default function RankingCard() {
           </div>
           <div style={{ marginTop: 8, fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>
             {d.eu.posicao === null
-              ? 'Você ainda não pontuou neste mês. Use a plataforma para entrar na disputa!'
+              ? 'Você ainda não pontuou no ranking. Use a plataforma para entrar na disputa!'
               : d.eu.posicao <= 3
                 ? 'Você está no top 3! Continue assim!'
                 : (d.faltam > 0 ? 'Faltam ' + d.faltam + ' pontos para subir uma posição.' : '')}
@@ -223,7 +223,7 @@ export default function RankingCard() {
                 </button>
               )
             })}
-            <div style={{ color: 'var(--muted2)', fontSize: 12, marginTop: 8, lineHeight: 1.6 }}>Ebook e site contam 1 por dia e criativo até 3 por dia. Instalar o app e ativar as notificações valem uma vez só. A aula só conta se você assistir de verdade, com a aba aberta e o som ligado (pular para o final não vale). Depois de {d.fimEm}, o ranking zera e recomeça no começo de cada mês. Os prêmios são pagos por Pix para os 3 primeiros colocados.</div>
+            <div style={{ color: 'var(--muted2)', fontSize: 12, marginTop: 8, lineHeight: 1.6 }}>Ebook e site contam 1 por dia e criativo até 3 por dia. Instalar o app e ativar as notificações valem uma vez só. A aula só conta se você assistir de verdade, com a aba aberta e o som ligado (pular para o final não vale). {d.continuo ? 'O ranking não zera sozinho: os pontos continuam somando. ' : 'Depois de ' + d.fimEm + ', o ranking zera e recomeça no começo de cada mês. '}Os prêmios são pagos por Pix para os 3 primeiros colocados, na data que a equipe avisar.</div>
           </div>
         )}
       </div>
