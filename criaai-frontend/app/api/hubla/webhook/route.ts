@@ -58,6 +58,21 @@ async function findUserIdByEmail(email: string): Promise<string | null> {
   return data?.id || null
 }
 
+// Acha a conta pelo e-mail da compra; se nao achar, procura na lista de e-mails alternativos (e-mail digitado errado na compra)
+async function acharConta(email: string): Promise<{ userId: string | null; viaAlias: boolean }> {
+  const direto = await findUserIdByEmail(email)
+  if (direto) return { userId: direto, viaAlias: false }
+  try {
+    const al = await admin.from('emails_alternativos').select('email_conta').eq('email_compra', email.toLowerCase().trim()).maybeSingle()
+    const conta = String((al.data as any)?.email_conta || '')
+    if (conta) {
+      const id = await findUserIdByEmail(conta)
+      if (id) return { userId: id, viaAlias: true }
+    }
+  } catch (e) { /* sem a lista, segue como antes */ }
+  return { userId: null, viaAlias: false }
+}
+
 // Guarda um historico simples do que a Hubla avisou e do que fizemos (para o admin conferir).
 // Cobrancas da Hubla com valor, para o card "Comissoes de hoje" do admin (pagas e pendentes)
 async function registrarFatura(eventType: string, payload: any): Promise<void> {
@@ -228,7 +243,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ received: true, warning: 'sem email' })
     }
 
-    const userId = await findUserIdByEmail(email)
+    // Aluno que digitou o e-mail errado na compra: a lista emails_alternativos diz de qual conta e essa compra
+    const achado = await acharConta(email)
+    const userId = achado.userId
+    const viaAlias = achado.viaAlias
     if (!userId) {
       console.error('[hubla-webhook] usuario nao encontrado para email', email)
       await logEvent(eventType, planoDoAviso, email, null, 'ignorado', 'aluno nao encontrado na plataforma')
@@ -322,6 +340,11 @@ export async function POST(req: NextRequest) {
         } else if (planName && paidSub && cur.data?.hubla_subscription_id === paidSub && cur.data?.subscription_status === 'active') {
           await trackBilling(userId, payload, planName)
           await logEvent(eventType, planoDoAviso, email, userId, 'registrado', 'pagamento registrado: ' + planName)
+        } else if (viaAlias && planName && paidSub && !cur.data?.hubla_subscription_id && cur.data?.subscription_status === 'active') {
+          // Conta liberada a mao (compra com e-mail errado): guarda a assinatura da Hubla para as proximas renovacoes e recusas
+          await admin.from('profiles').update({ hubla_subscription_id: paidSub, updated_at: new Date().toISOString() }).eq('id', userId)
+          await trackBilling(userId, payload, planName)
+          await logEvent(eventType, planoDoAviso, email, userId, 'registrado', 'pagamento registrado pelo e-mail alternativo: ' + planName)
         } else {
           await logEvent(eventType, planoDoAviso, email, userId, 'ignorado', 'pagamento de outro produto ou assinatura')
         }
