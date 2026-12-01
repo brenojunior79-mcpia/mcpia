@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import './globals.css'
 import InstallPrompt from '@/components/InstallPrompt'
+import ProtegeArrasto from '@/components/layout/ProtegeArrasto'
 
 export const metadata: Metadata = {
   title: 'Plataforma Cristão Prospero',
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body>
+        <ProtegeArrasto />
         {children}
         <InstallPrompt />
       </body>
