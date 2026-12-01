@@ -8,6 +8,7 @@ import PresenceTracker from '@/components/layout/PresenceTracker'
 import JuniorFlutuante from '@/components/layout/JuniorFlutuante'
 import RefundBlocked from '@/components/layout/RefundBlocked'
 import PagamentoAtrasado from '@/components/layout/PagamentoAtrasado'
+import { createClient as createAdminClient } from '@supabase/supabase-js'
 import ReferralClaim from '@/components/referral/ReferralClaim'
 import PopupBlackFriday from '@/components/layout/PopupBlackFriday'
 
@@ -25,7 +26,16 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // Reembolsado: sem acesso a nenhum menu (admin nunca e bloqueado; quem comprar de novo volta a ter acesso)
   const hasPlan = profile?.subscription_status === 'active' || profile?.subscription_status === 'trialing'
   if (profile?.refunded_at && !profile?.is_admin && !hasPlan) {
-    return <RefundBlocked name={(profile?.full_name || '').split(' ')[0] || ''} />
+    // Plano que a pessoa tinha (para o botao levar direto ao pagamento dele); sem plano na conta, olha a ultima compra
+    let planoAntigo = String((profile as any)?.plans?.name || '')
+    if (!planoAntigo && user.email) {
+      try {
+        const adm = createAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } })
+        const c = await adm.from('hubla_compras').select('plano').eq('email', user.email.toLowerCase()).eq('cat', 'p').not('plano', 'is', null).order('paid_at', { ascending: false }).limit(1)
+        planoAntigo = String((c.data && c.data[0] && (c.data[0] as any).plano) || '')
+      } catch (e) {}
+    }
+    return <RefundBlocked name={(profile?.full_name || '').split(' ')[0] || ''} planName={planoAntigo} />
   }
 
   // Pagamento em atraso: nenhum menu ate regularizar (admin e suporte nunca sao bloqueados)

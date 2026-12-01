@@ -1,10 +1,16 @@
 'use client'
 import { createClient } from '@/lib/supabase-browser'
 
-const WHATSAPP = '553791348869'
+const LINKS: Record<string, string> = {
+  Starter: 'https://pay.hub.la/0AueQQcwJxUeV9BE1ax7',
+  Pro: 'https://pay.hub.la/16HkQulcBTksGN8AEnow',
+  Premium: 'https://pay.hub.la/TwrkZegsChmWcaJ9LO4z',
+}
 
-// Tela unica para quem teve o pagamento reembolsado: nenhum menu fica disponivel.
-export default function RefundBlocked({ name }: { name: string }) {
+// Tela unica para quem teve o pagamento reembolsado/cancelado: nenhum menu fica disponivel.
+// Ordem do Breno: em vez de "falar com o suporte", o botao leva direto ao pagamento do plano que a pessoa tinha.
+export default function RefundBlocked({ name, planName }: { name: string; planName?: string }) {
+  const link = LINKS[String(planName || '')] || ''
   async function logout() {
     try { await createClient().auth.signOut() } catch (e) {}
     window.location.href = '/login'
@@ -23,17 +29,18 @@ export default function RefundBlocked({ name }: { name: string }) {
           {name ? name + ', seu acesso foi encerrado' : 'Seu acesso foi encerrado'}
         </h1>
         <p style={{ fontSize: 14, color: 'var(--muted2)', lineHeight: 1.7, margin: '0 0 22px' }}>
-          Seu pagamento foi reembolsado, por isso o acesso à plataforma foi encerrado.
-          Se você acha que isso foi um engano ou quer voltar, fale com o nosso suporte.
+          O pagamento do seu plano{planName ? ' ' + planName : ''} foi cancelado, por isso o acesso foi encerrado.
+          Para voltar a usar a plataforma, é só regularizar o pagamento.
         </p>
-        <a
-          href={'https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent('Ola, meu acesso foi encerrado por reembolso e preciso de ajuda')}
-          target="_blank"
-          rel="noopener noreferrer"
-          style={{ display: 'block', padding: '14px 16px', borderRadius: 12, background: 'linear-gradient(135deg, #22c55e, #16a34a)', color: '#fff', fontWeight: 800, fontSize: 15, textDecoration: 'none', marginBottom: 12 }}
-        >
-          Falar com o suporte
-        </a>
+        {link ? (
+          <a href={link} style={{ display: 'block', padding: '14px 16px', borderRadius: 12, background: 'linear-gradient(135deg, #22c55e, #16a34a)', color: '#fff', fontWeight: 800, fontSize: 15, textDecoration: 'none', marginBottom: 12 }}>
+            Regularizar pagamento
+          </a>
+        ) : (
+          Object.keys(LINKS).map(function(n) {
+            return <a key={n} href={LINKS[n]} style={{ display: 'block', padding: '13px 16px', borderRadius: 12, background: 'linear-gradient(135deg, #22c55e, #16a34a)', color: '#fff', fontWeight: 800, fontSize: 15, textDecoration: 'none', marginBottom: 10 }}>Regularizar pagamento · plano {n}</a>
+          })
+        )}
         <button onClick={logout} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--muted2)', fontSize: 13 }}>
           Sair da conta
         </button>
