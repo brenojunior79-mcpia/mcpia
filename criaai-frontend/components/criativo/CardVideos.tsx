@@ -138,6 +138,13 @@ export default function CardVideos({ clipes, setClipes, onSeguir }: { clipes: Cl
         </span>
       </div>
 
+      <div style={{ marginTop: 14, display: 'flex', gap: 10, alignItems: 'flex-start', background: 'rgba(22,163,74,0.08)', border: '1px solid rgba(22,163,74,0.35)', borderRadius: 14, padding: '12px 14px' }}>
+        <span style={{ fontSize: 22, lineHeight: 1 }}>📱</span>
+        <div style={{ fontSize: 13.5, lineHeight: 1.5 }}>
+          <b>Dica de ouro:</b> grave um vídeo com o celular <b>usando ou mostrando o seu produto</b> (por exemplo, folheando o ebook na tela) e coloque aqui em <b>“Enviar do meu computador”</b>. Vídeo real do produto passa mais confiança e vende mais.
+        </div>
+      </div>
+
       <form onSubmit={function(e) { e.preventDefault(); buscar(q.trim(), formato) }} style={{ marginTop: 16, display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <div style={{ flex: 1, minWidth: 220 }}>
           <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 5 }}>Buscar no Vecteezy</div>

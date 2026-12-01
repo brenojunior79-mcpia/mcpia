@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { input, label, dica, botao, botaoClaro, erro } from './ui'
 import type { Narracao } from './CardNarracao'
 import type { Clipe } from './CardVideos'
-import { carregarEditor, montarCriativo, duracaoDoAudio, compactarAudio, EstiloLegenda } from '@/lib/criativoRender'
+import { carregarEditor, montarCriativo, duracaoDoAudio, compactarAudio, EstiloLegenda, videosQueCabem, SEGUNDOS_MIN_POR_VIDEO } from '@/lib/criativoRender'
 
 type Faixa = { nome: string; arquivo: string }
 type Musicas = { animadas: Faixa[]; emocionais: Faixa[] }
@@ -48,6 +48,9 @@ export default function CardEdicao({ clipes, narracao, onIrVideos, onIrNarracao,
   const [minhaMusica, setMinhaMusica] = useState<File | null>(null)
   const [volume, setVolume] = useState(15)
   const [legendas, setLegendas] = useState(true)
+  const [mockup, setMockup] = useState<File | null>(null)
+  const [mockupUrl, setMockupUrl] = useState('')
+  useEffect(function() { if (!mockup) { setMockupUrl(''); return } const u = URL.createObjectURL(mockup); setMockupUrl(u); return function() { URL.revokeObjectURL(u) } }, [mockup])
   const [estilo, setEstilo] = useState<EstiloLegenda>('amarelo')
   const [ocupado, setOcupado] = useState(false)
   const [etapa, setEtapa] = useState('')
@@ -180,13 +183,13 @@ export default function CardEdicao({ clipes, narracao, onIrVideos, onIrNarracao,
       const blob = await montarCriativo(ff, {
         clipes: blobsClipes,
         narracao: audioFonte.blob, duracaoNarracao: duracao, musica, volumeMusica: volume / 100,
-        palavras, estiloLegenda: estilo,
+        palavras, estiloLegenda: estilo, mockup,
         onProgresso: function(p, e) { setFracao(p); setEtapa(e) },
       })
       const url = URL.createObjectURL(blob)
       fetch('/api/criativo/saldo', { method: 'POST' }).then(function() { window.dispatchEvent(new Event('criativo-saldo')) }).catch(function() {})
       setResultado({ url, mb: blob.size / 1048576 })
-      onGerado({ id: 'g-' + Date.now(), url, mb: blob.size / 1048576, duracao: Math.max(3, duracao + 0.5), nVideos: clipes.length, criadoEm: Date.now(), blob })
+      onGerado({ id: 'g-' + Date.now(), url, mb: blob.size / 1048576, duracao: Math.max(3, duracao + 0.5), nVideos: videosQueCabem(duracao, clipes.length), criadoEm: Date.now(), blob })
     } catch (e: any) {
       setMsg(e && e.message ? String(e.message) : 'Algo deu errado na montagem. Tente de novo.')
     } finally { setOcupado(false); setEtapa('') }
@@ -209,6 +212,10 @@ export default function CardEdicao({ clipes, narracao, onIrVideos, onIrNarracao,
               {clipes.map(function(c) { return <MiniVideo key={c.id} clipe={c} /> })}
             </div>
             <div style={{ marginTop: 10, fontSize: 13 }}>{clipes.length} vídeo(s), na ordem em que você escolheu. <button onClick={onIrVideos} style={{ ...botaoClaro, padding: '3px 10px', fontSize: 12 }}>Mudar</button></div>
+            <div style={{ ...dica, marginTop: 6 }}>Cada vídeo aparece por no mínimo {SEGUNDOS_MIN_POR_VIDEO} segundos, com um efeito de transição entre um e outro.</div>
+            {duracaoAudio > 0 && videosQueCabem(duracaoAudio, clipes.length) < clipes.length && (
+              <div style={{ fontSize: 13, color: '#b45309', marginTop: 6 }}>Com esse áudio cabem {videosQueCabem(duracaoAudio, clipes.length)} vídeo(s). Os últimos da lista ficam de fora.</div>
+            )}
           </div>
         ) : <div style={{ fontSize: 13, color: '#b45309' }}>Nenhum vídeo escolhido. <button onClick={onIrVideos} style={{ ...botaoClaro, padding: '3px 10px', fontSize: 12 }}>Escolher no card 3</button></div>}
       </div>
@@ -284,6 +291,19 @@ export default function CardEdicao({ clipes, narracao, onIrVideos, onIrNarracao,
             <button onClick={function() { setEstilo('amarelo') }} style={chip(estilo === 'amarelo')}>Palavra em amarelo</button>
             <button onClick={function() { setEstilo('branco') }} style={chip(estilo === 'branco')}>Tudo branco</button>
           </div>
+        )}
+      </div>
+
+      <div style={bloco}>
+        <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 4 }}>5. Mockup do produto no final <span style={{ ...dica, fontWeight: 400 }}>(opcional)</span></div>
+        <div style={{ ...dica, marginBottom: 10 }}>A imagem do seu produto (capa do ebook, mockup) aparece no final do vídeo, na hora de chamar para comprar. Use PNG ou JPG.</div>
+        {mockupUrl ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <img src={mockupUrl} alt="Mockup do produto" style={{ width: 90, height: 90, objectFit: 'contain', borderRadius: 10, background: 'var(--surface)', border: '1px solid var(--border)' }} />
+            <button onClick={function() { setMockup(null) }} style={{ ...botaoClaro, padding: '6px 12px', fontSize: 13 }}>Tirar o mockup</button>
+          </div>
+        ) : (
+          <input type="file" accept="image/png,image/jpeg,image/webp" onChange={function(e) { const f = e.target.files && e.target.files[0]; setMockup(f && f.size < 15 * 1048576 ? f : null) }} style={{ fontSize: 13 }} />
         )}
       </div>
 

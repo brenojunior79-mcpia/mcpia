@@ -19,9 +19,19 @@ export type OpcoesRender = {
   musica?: Blob | null
   volumeMusica: number // 0 a 1
   palavras: Palavra[] | null // null = sem legenda
+  mockup?: Blob | null // imagem do produto (mockup) que aparece no final, na chamada para comprar
   avatar?: { imagens: { nome: string; dados: Uint8Array }[]; lista: string } | null // avatar no canto (UGC)
   estiloLegenda: EstiloLegenda
   onProgresso: (fracao: number, etapa: string) => void
+}
+
+// Regra do criativo: cada video fica pelo menos 4 segundos na tela, com transicao entre eles
+export const SEGUNDOS_MIN_POR_VIDEO = 4
+export const DURACAO_TRANSICAO = 0.6
+const TRANSICOES = ['slideleft', 'circleopen', 'smoothleft', 'zoomin', 'wipeleft', 'slideup', 'fade', 'radial', 'smoothup', 'dissolve']
+export function videosQueCabem(duracaoNarracao: number, quantos: number): number {
+  const total = Math.max(3, duracaoNarracao + 0.5)
+  return Math.max(1, Math.min(quantos, Math.floor(total / SEGUNDOS_MIN_POR_VIDEO)))
 }
 
 let ffmpegPronto: FFmpeg | null = null
@@ -110,10 +120,12 @@ async function bytes(b: Blob): Promise<Uint8Array> {
 
 export async function montarCriativo(ff: FFmpeg, o: OpcoesRender): Promise<Blob> {
   const { w, h } = DIMENSOES['9:16'] // so Reels
-  const n = o.clipes.length
-  if (!n) throw new Error('Escolha pelo menos um video.')
+  if (!o.clipes.length) throw new Error('Escolha pelo menos um video.')
   const total = Math.max(3, o.duracaoNarracao + 0.5)
+  // Cada video com no minimo 4 s: se tiver video demais para o tamanho da narracao, os ultimos ficam de fora
+  const n = videosQueCabem(o.duracaoNarracao, o.clipes.length)
   const seg = total / n
+  const d = n > 1 ? Math.min(DURACAO_TRANSICAO, seg / 3) : 0
   const arquivos: string[] = []
   const grava = async function(nome: string, dados: Uint8Array | string) { await ff.writeFile(nome, dados as any); arquivos.push(nome) }
 
@@ -147,18 +159,36 @@ export async function montarCriativo(ff: FFmpeg, o: OpcoesRender): Promise<Blob>
     }
 
     const args: string[] = []
-    for (let i = 0; i < n; i++) args.push('-stream_loop', '-1', '-t', seg.toFixed(3), '-i', 'c' + i + '.vid')
+    // Cada video (menos o ultimo) fica um pouquinho mais longo para caber a transicao
+    for (let i = 0; i < n; i++) args.push('-stream_loop', '-1', '-t', (seg + (i < n - 1 ? d : 0)).toFixed(3), '-i', 'c' + i + '.vid')
     args.push('-i', 'narr.aud')
     if (temMusica) args.push('-stream_loop', '-1', '-i', 'musica.aud')
     if (temAvatar) args.push('-f', 'concat', '-safe', '0', '-i', 'avatar.txt')
+    const temMockup = !!o.mockup
+    const iMock = n + 1 + (temMusica ? 1 : 0) + (temAvatar ? 1 : 0)
+    if (o.mockup) { await grava('mockup.img', await bytes(o.mockup)); args.push('-loop', '1', '-t', total.toFixed(3), '-i', 'mockup.img') }
 
     const f: string[] = []
     for (let i = 0; i < n; i++) {
       f.push('[' + i + ':v]scale=' + w + ':' + h + ':force_original_aspect_ratio=increase,crop=' + w + ':' + h + ',setsar=1,fps=30,format=yuv420p[v' + i + ']')
     }
-    let cadeia = ''
-    for (let i = 0; i < n; i++) cadeia += '[v' + i + ']'
-    f.push(cadeia + 'concat=n=' + n + ':v=1:a=0[vc]')
+    // Transicoes entre os videos (cada troca usa um efeito diferente)
+    if (n === 1) f.push('[v0]null[vx]')
+    else {
+      let ant = 'v0'
+      for (let i = 1; i < n; i++) {
+        const sai = i === n - 1 ? 'vx' : 'x' + i
+        f.push('[' + ant + '][v' + i + ']xfade=transition=' + TRANSICOES[(i - 1) % TRANSICOES.length] + ':duration=' + d.toFixed(3) + ':offset=' + (i * seg).toFixed(3) + '[' + sai + ']')
+        ant = sai
+      }
+    }
+    // Mockup do produto no final (chamada para comprar): entra com um fade nos ultimos segundos
+    if (temMockup) {
+      const durMock = Math.min(4, Math.max(2, total * 0.3))
+      const iniMock = Math.max(0, total - durMock)
+      f.push('[' + iMock + ':v]format=rgba,scale=' + Math.round(w * 0.72) + ':-1,fade=t=in:st=' + iniMock.toFixed(2) + ':d=0.5:alpha=1[mk]')
+      f.push('[vx][mk]overlay=(W-w)/2:(H-h)/2-' + Math.round(h * 0.06) + ':enable=gte(t\\,' +iniMock.toFixed(2) + '):format=auto[vc]')
+    } else f.push('[vx]null[vc]')
     const iAv = n + 1 + (temMusica ? 1 : 0)
     const tamAv = 230
     f.push(comLegenda ? '[vc]subtitles=legenda.ass:fontsdir=/fonts[vs]' : '[vc]null[vs]')
