@@ -9,9 +9,9 @@ function numeroDoDia(ms: number) {
 }
 
 const BENEFICIOS = [
-  { icon: 'ti-sparkles', txt: 'Crie criativos com IA em minutos' },
-  { icon: 'ti-book-2', txt: 'Gere ebooks e sites de vendas prontos' },
-  { icon: 'ti-brand-meta', txt: 'Acompanhe seus anúncios em um só lugar' },
+  { icon: 'ti-sparkles', txt: 'Criativos prontos com a IA em minutos' },
+  { icon: 'ti-book-2', txt: 'Seu e-book e site de vendas prontos em 1 minuto' },
+  { icon: 'ti-brand-meta', txt: 'A IA analisa os seus anúncios' },
   { icon: 'ti-device-tv', txt: 'Aulas ao vivo e suporte para tirar dúvidas' },
 ]
 
