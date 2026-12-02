@@ -24,6 +24,8 @@ export async function POST() {
   if (s.admin || s.ilimitado) { await registrar(); return NextResponse.json({ ok: true, restante: s.restante }) }
   if (!LIBERADO_ALUNOS) return NextResponse.json({ error: 'Este recurso esta em atualizacao no momento.' }, { status: 403 })
   if (s.restante <= 0) return NextResponse.json({ error: 'Seus creditos de criativo acabaram.' }, { status: 403 })
+  // Sem creditos normais, mas com a liberacao da semana: so registra o criativo (a semana conta pelos registros)
+  if (s.restanteCreditos <= 0 && s.semanal > 0) { await registrar(); return NextResponse.json({ ok: true, restante: Math.max(0, s.restante - 1) }) }
   const db = createAdmin(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } })
   // Soma 1 so se o valor ainda for o que lemos (evita gastar em dobro com duas abas ao mesmo tempo)
   await registrar()
