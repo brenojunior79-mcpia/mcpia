@@ -75,7 +75,6 @@
 
 .logoIcon {
   font-size: 20px;
-  animation: floatIcon 3s ease-in-out infinite;
   display: inline-block;
   margin-bottom: 2px;
 }

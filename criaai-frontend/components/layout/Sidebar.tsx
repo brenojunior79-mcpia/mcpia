@@ -206,7 +206,7 @@ export default function Sidebar({ profile, user }: { profile: any, user: any }) 
 
         {/* Logo */}
         <div className={styles.logo}>
-          <img src="/logo.png" alt="Cristao Prospero" className={styles.logoIcon} style={{ width: '100%', maxWidth: 150, height: 'auto', display: 'block', marginBottom: 4, borderRadius: 8 }} />
+          <img src="/logo.png" alt="Cristao Prospero" className={styles.logoIcon} style={{ width: '100%', maxWidth: 90, height: 'auto', display: 'block', marginBottom: 4, borderRadius: 8 }} />
           <div className={styles.logoTop}>Plataforma do</div>
           <div className={styles.logoBottom}>Cristão Próspero</div>
           <div className={styles.logoUser}>
