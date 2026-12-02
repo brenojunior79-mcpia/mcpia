@@ -64,6 +64,11 @@ function VideoLesson({ videoId, title, color }: { videoId: string; title: string
 
 const aulas = [
   {
+    id: '1251858672',
+    titulo: 'Aula 01/12/2026 - Breno Junio',
+    descricao: 'Aula ao vivo de 1 de dezembro com a comunidade',
+  },
+  {
     id: '1228228222',
     titulo: 'Aula 18/09/2026 - Breno Junio',
     descricao: 'Conhecendo a plataforma Cristao Prospero',
