@@ -6,6 +6,12 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 const TIPOS = ['sentimos_falta', 'oferta_express', 'ranking_diario']
+// Notificacoes automaticas excluidas pelo admin (ficam desligadas e somem do card). Guardadas em wa_settings.
+async function lerExcluidos(admin: any): Promise<string[]> {
+  const r = await admin.from('wa_settings').select('value').eq('key', 'push_auto_excluidos').maybeSingle()
+  const l = (r.data?.value as any)?.lista
+  return Array.isArray(l) ? l.filter(function(x: any) { return TIPOS.indexOf(x) !== -1 }) : []
+}
 
 async function exigirAdmin() {
   const { data: { user } } = await createClient().auth.getUser()
@@ -23,7 +29,9 @@ export async function GET() {
   const desde7 = new Date(Date.now() - 7 * 86400000).toISOString()
   const desde1 = new Date(Date.now() - 1 * 86400000).toISOString()
   const itens: any[] = []
+  const excluidos = await lerExcluidos(admin)
   for (const tipo of TIPOS) {
+    if (excluidos.indexOf(tipo) !== -1) continue
     const c = ((cfg.data || []) as any[]).find(function(x) { return x.tipo === tipo })
     const alvos = await admin.rpc('push_auto_alvos', { p_tipo: tipo })
     const pessoas: Record<string, boolean> = {}
@@ -39,7 +47,7 @@ export async function GET() {
     })
   }
   const v = ((cfg.data || []) as any[]).find(function(x) { return x.tipo === 'venda_admin' })
-  return NextResponse.json({ itens, vendaAdmin: { ativo: v ? v.ativo !== false : true } })
+  return NextResponse.json({ itens, excluidos, vendaAdmin: { ativo: v ? v.ativo !== false : true } })
 }
 
 export async function POST(req: NextRequest) {
@@ -54,6 +62,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true })
   }
   if (TIPOS.indexOf(tipo) === -1) return NextResponse.json({ error: 'Aviso invalido.' }, { status: 400 })
+  if (b.excluir !== undefined) {
+    let lista = await lerExcluidos(admin)
+    lista = b.excluir ? (lista.indexOf(tipo) === -1 ? lista.concat(tipo) : lista) : lista.filter(function(x) { return x !== tipo })
+    const up = await admin.from('wa_settings').upsert({ key: 'push_auto_excluidos', value: { lista }, updated_at: new Date().toISOString() })
+    if (up.error) return NextResponse.json({ error: 'Nao foi possivel excluir.' }, { status: 500 })
+    // Excluida = desligada (nao sai mais). Ao restaurar, volta desligada; o admin liga quando quiser.
+    await admin.from('push_auto_config').update({ ativo: false, atualizado_em: new Date().toISOString() }).eq('tipo', tipo)
+    return NextResponse.json({ ok: true })
+  }
   const titulo = String(b.titulo || '').trim()
   const mensagem = String(b.mensagem || '').trim()
   let url = String(b.url || '').trim() || '/dashboard'

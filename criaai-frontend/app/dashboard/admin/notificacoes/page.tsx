@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
+import EmojiBotao from '@/components/admin/EmojiBotao'
 import { createClient } from '@/lib/supabase-browser'
 import { useRouter } from 'next/navigation'
 import styles from '../admin.module.css'
@@ -204,10 +205,10 @@ export default function NotificacoesPage() {
           <div className={styles.tableCard} style={{ padding: 20 }}>
             <div className={styles.tableTitle} style={{ marginBottom: 16 }}>Nova notificação</div>
 
-            <label style={label}>Título ({title.length}/65)</label>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}><label style={label}>Título ({title.length}/65)</label><EmojiBotao onEscolher={function(e) { setTitle(function(t) { return (t + e).slice(0, 65) }) }} /></div>
             <input style={input} maxLength={65} value={title} onChange={function(e) { setTitle(e.target.value) }} placeholder="Ex: Nova plataforma liberada! 🎉" />
 
-            <label style={{ ...label, marginTop: 14 }}>Mensagem ({message.length}/240)</label>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 }}><label style={label}>Mensagem ({message.length}/240)</label><EmojiBotao onEscolher={function(e) { setMessage(function(t) { return (t + e).slice(0, 240) }) }} /></div>
             <textarea style={{ ...input, minHeight: 90, resize: 'vertical' }} maxLength={240} value={message} onChange={function(e) { setMessage(e.target.value) }} placeholder="Ex: Acabamos de liberar uma nova plataforma para você. Toque para conferir." />
 
             <label style={{ ...label, marginTop: 14 }}>Ao tocar, abrir</label>

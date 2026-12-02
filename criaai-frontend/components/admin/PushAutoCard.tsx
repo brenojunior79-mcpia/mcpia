@@ -79,6 +79,7 @@ export default function PushAutoCard() {
   const [rodando, setRodando] = useState(false)
   const [aberto, setAberto] = useState('')
   const [agora, setAgora] = useState(Date.now())
+  const [excluidos, setExcluidos] = useState<string[]>([])
 
   async function carregar() {
     try {
@@ -87,6 +88,7 @@ export default function PushAutoCard() {
       if (!r.ok) { setErro(j.error || 'Não foi possível carregar.'); return }
       setErro('')
       setVendaOn(!(j.vendaAdmin && j.vendaAdmin.ativo === false))
+      setExcluidos(Array.isArray(j.excluidos) ? j.excluidos : [])
       setItens((j.itens || []).map(function(i: any) { return { ...i, form: { ...(i.config || {}) } } }))
     } catch (e) { setErro('Sem conexão.') }
   }
@@ -95,6 +97,17 @@ export default function PushAutoCard() {
 
   function mudar(tipo: string, campo: string, valor: any) {
     setItens(function(ant) { return (ant || []).map(function(i) { return i.tipo === tipo ? { ...i, form: { ...i.form, [campo]: valor } } : i }) })
+  }
+  async function excluir(tipo: string, sim: boolean) {
+    if (sim && !window.confirm('Excluir esta notificação automática? Ela para de ser enviada e some daqui. Você pode restaurar depois.')) return
+    setBusy(tipo + 'x')
+    try {
+      const r = await fetch('/api/push/auto/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tipo, excluir: sim }) })
+      const j = await r.json().catch(function() { return {} })
+      if (!r.ok) alert(j.error || 'Não foi possível.')
+      await carregar()
+    } catch (e) { alert('Sem conexão.') }
+    setBusy('')
   }
   function aviso(tipo: string, ok: boolean, t: string) { setMsg(function(m) { return { ...m, [tipo]: { ok, t } } }) }
 
@@ -280,6 +293,7 @@ export default function PushAutoCard() {
                 <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
                   <button className="pa-btn" onClick={function() { testar(i) }} disabled={busy !== ''} style={botao}>{busy === i.tipo + 't' ? 'Enviando…' : '📲 Testar no meu celular'}</button>
                   <button className="pa-btn" onClick={function() { setAberto(edit ? '' : i.tipo) }} style={botao}>{edit ? '✕ Fechar' : '✎ Editar'}</button>
+                  <button className="pa-btn" onClick={function() { excluir(i.tipo, true) }} disabled={busy !== ''} style={{ ...botao, color: '#ef4444', borderColor: '#ef4444' }}>🗑 Excluir</button>
                   <button className="pa-btn" onClick={function() { enviarUm(i) }} disabled={busy !== '' || !on} title={on ? '' : 'Ligue o aviso para enviar'} style={{ ...botao, border: 0, color: '#fff', background: 'linear-gradient(135deg,' + inf.cor + ',' + inf.cor2 + ')' }}>{busy === i.tipo + 'e' ? 'Enviando…' : '⚡ Enviar agora'}</button>
                 </div>
                 {m && <div style={{ marginTop: 8, fontSize: 12, fontWeight: 700, color: m.ok ? 'var(--green)' : 'var(--red)' }}>{m.t}</div>}
@@ -329,6 +343,20 @@ export default function PushAutoCard() {
             <button className="pa-btn" onClick={testarVenda} disabled={busy !== ''} style={botao}>{busy === 'vt' ? 'Enviando…' : '📲 Ver exemplo'}</button>
             <button className={'pa-sw' + (vendaOn ? ' on' : '')} title={vendaOn ? 'Desligar' : 'Ligar'} disabled={busy !== ''} onClick={function() { ligarVenda(!vendaOn) }} style={{ background: vendaOn ? '#22c55e' : 'var(--border2)' }} />
           </div>
+        </div>
+      )}
+      {excluidos.length > 0 && (
+        <div style={{ marginTop: 14, padding: '12px 16px', borderRadius: 12, border: '1px dashed var(--border2)' }}>
+          <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--muted2)', marginBottom: 6 }}>Notificações automáticas excluídas</div>
+          {excluidos.map(function(t) {
+            const nome = ({ sentimos_falta: 'Sentimos sua falta', oferta_express: 'Oferta da Estrutura Express', ranking_diario: 'Ranking do dia' } as Record<string, string>)[t] || t
+            return (
+              <div key={t} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 0', fontSize: 13.5 }}>
+                <span style={{ flex: 1 }}>{nome}</span>
+                <button className="pa-btn" onClick={function() { excluir(t, false) }} disabled={busy !== ''} style={{ border: '1px solid var(--border2)', background: 'var(--surface2)', color: 'var(--text)', borderRadius: 8, padding: '5px 10px', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' }}>Restaurar</button>
+              </div>
+            )
+          })}
         </div>
       )}
     </div>
