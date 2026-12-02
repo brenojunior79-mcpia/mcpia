@@ -77,9 +77,9 @@ export default function JornadaMapa() {
     async function carregar() {
       try {
         const supabase = createClient()
-        const u = await supabase.auth.getUser()
-        if (!u.data.user) return
-        const r = await supabase.from('profiles').select('avatar_url').eq('id', u.data.user.id).maybeSingle()
+        const u = await supabase.auth.getSession()
+        if (!u.data.session) return
+        const r = await supabase.from('profiles').select('avatar_url').eq('id', u.data.session.user.id).maybeSingle()
         const url = (r.data as any)?.avatar_url
         if (vivo && url) { setFoto(String(url)); setFotoFalhou(false) }
       } catch (e) { /* sem foto: fica o bonequinho */ }

@@ -33,6 +33,8 @@ export default function CarrosselResultados({ onOpen }: { onOpen: (src: string) 
                 src={src}
                 alt={'Resultado de aluno ' + n}
                 draggable={false}
+                decoding="async"
+                loading={i >= 2 ? 'lazy' : undefined}
                 style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
               />
             </div>

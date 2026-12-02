@@ -48,8 +48,9 @@ export default function DashboardPage() {
 
   useEffect(function() {
     async function load() {
-      const userResult = await supabase.auth.getUser()
-      const user = userResult.data.user
+      // getSession le o login guardado no aparelho (sem ir ao servidor); o painel ja confirmou o login no servidor
+      const sessao = await supabase.auth.getSession()
+      const user = sessao.data.session ? sessao.data.session.user : null
       if (!user) return
 
       const profileResult = await supabase
@@ -64,14 +65,8 @@ export default function DashboardPage() {
     load()
   }, [])
 
-  const firstName = (profile?.full_name || '').split(' ')[0] || 'Bem-vindo'
-
-  if (loading) return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <i className="ti ti-loader" style={{ fontSize: 32, color: 'var(--accent2)', animation: 'spin 1s linear infinite' }} />
-      <style>{animations}</style>
-    </div>
-  )
+  // A tela abre na hora: os cards (comissoes, jornada, ranking) ja comecam a carregar junto, sem esperar o nome
+  const firstName = (profile?.full_name || '').split(' ')[0] || (loading ? '' : 'Bem-vindo')
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg)', position: 'relative', overflow: 'hidden' }}>
@@ -89,7 +84,7 @@ export default function DashboardPage() {
         <div className="anim-fadeDown" style={{ marginBottom: 28 }}>
           <div style={{ fontSize: 26, fontFamily: 'Syne, sans-serif', fontWeight: 800, marginBottom: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
             <span style={{ animation: 'pulse 2s ease infinite', display: 'inline-block' }}>👋</span>
-            Ola, {firstName}!
+            Ola{firstName ? ', ' + firstName : ''}!
           </div>
         </div>
 
