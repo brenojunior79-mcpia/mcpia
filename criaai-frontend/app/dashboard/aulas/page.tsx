@@ -77,6 +77,22 @@ const aulas: { id: string; titulo: string; descricao: string; material?: { label
 ]
 
 export default function AulasPage() {
+  const [ocultas, setOcultas] = useState<string[]>([])
+  const [admin, setAdmin] = useState(false)
+  const [pronto, setPronto] = useState(false)
+  useEffect(function() {
+    fetch('/api/aulas/ocultas', { cache: 'no-store' }).then(function(r) { return r.json() }).then(function(j) {
+      setOcultas(j && Array.isArray(j.ocultas) ? j.ocultas : []); setAdmin(!!(j && j.admin))
+    }).catch(function() {}).finally(function() { setPronto(true) })
+  }, [])
+  function mudar(id: string, voltar: boolean) {
+    if (!voltar && !window.confirm('Remover esta aula? Os alunos deixam de ver. Você pode voltar com ela depois.')) return
+    fetch('/api/aulas/ocultas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, voltar }) })
+      .then(function(r) { return r.json() }).then(function(j) { if (j && j.ocultas) setOcultas(j.ocultas); else alert((j && j.error) || 'Não foi possível.') })
+      .catch(function() { alert('Não foi possível.') })
+  }
+  const visiveis = aulas.filter(function(a) { return ocultas.indexOf(a.id) === -1 })
+  const removidas = aulas.filter(function(a) { return ocultas.indexOf(a.id) !== -1 })
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg)' }}>
       <div style={{ padding: '20px 32px', borderBottom: '1px solid var(--border)', background: 'var(--surface)' }}>
@@ -86,12 +102,13 @@ export default function AulasPage() {
 
       <div style={{ padding: '28px 32px', maxWidth: 720 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20, marginBottom: 28 }}>
-          {aulas.map(function(aula) {
+          {pronto && visiveis.map(function(aula) {
             return (
               <div key={aula.id} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 18, overflow: 'hidden', boxShadow: 'var(--shadow-sm)' }}>
                 <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)' }}>
                   <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{aula.titulo}</div>
                   <div style={{ fontSize: 12, color: 'var(--muted2)', marginTop: 2 }}>{aula.descricao}</div>
+                  {admin && <button onClick={function() { mudar(aula.id, false) }} style={{ marginTop: 8, display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 8, border: '1px solid #ef4444', background: 'none', color: '#ef4444', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' }}><i className="ti ti-trash" /> Remover aula</button>}
                 </div>
                 <div style={{ padding: 20 }}>
                   <VideoLesson videoId={aula.id} title={aula.titulo} color="#7c5cfc" />
@@ -108,6 +125,20 @@ export default function AulasPage() {
             )
           })}
         </div>
+
+        {admin && removidas.length > 0 && (
+          <div style={{ marginBottom: 24, padding: '14px 18px', borderRadius: 14, border: '1px solid var(--border)', background: 'var(--surface)' }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--muted2)', marginBottom: 8 }}>Aulas removidas (só você vê)</div>
+            {removidas.map(function(a) {
+              return (
+                <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', fontSize: 13.5 }}>
+                  <span style={{ flex: 1 }}>{a.titulo}</span>
+                  <button onClick={function() { mudar(a.id, true) }} style={{ padding: '5px 10px', borderRadius: 8, border: '1px solid var(--border2)', background: 'var(--surface2)', color: 'var(--text)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' }}>Voltar com a aula</button>
+                </div>
+              )
+            })}
+          </div>
+        )}
 
         <div style={{ background: 'var(--surface)', border: '1px dashed var(--border)', borderRadius: 16, padding: '24px', textAlign: 'center' }}>
           <div style={{ fontSize: 13, color: 'var(--muted2)', marginBottom: 14 }}>Mais aulas ao vivo em breve. Entre no grupo para ser avisado quando lançar uma nova.</div>

@@ -7,6 +7,7 @@ export const MENUS_ABERTOS_SEM_PLANO = [
   '/dashboard/produtos',
   '/dashboard/vendas',
   '/dashboard/estrutura-express', // comprada a parte
+  '/dashboard/criativos-manuais', // liberado para todos
   '/dashboard/planos',
   '/dashboard/perfil',
   '/dashboard/configuracoes',
