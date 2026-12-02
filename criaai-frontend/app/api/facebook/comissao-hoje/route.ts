@@ -33,6 +33,10 @@ export async function GET() {
   if (pf.data && (pf.data as any).is_admin) {
     try {
       const admin: any = createAdmin(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } })
+      // Esconder o card por um tempo (pedido do Breno): wa_settings chave "ocultar_comissoes" = { ate: "data e hora" }. Passou a hora, volta sozinho.
+      const ocultar = await admin.from('wa_settings').select('value').eq('key', 'ocultar_comissoes').maybeSingle()
+      const ateOculto = Date.parse(String((ocultar.data as any)?.value?.ate || ''))
+      if (ateOculto > Date.now()) return NextResponse.json({ status: 'oculto', ate: new Date(ateOculto).toISOString() })
       const hoje = new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10) // dia em Brasilia
       const inicio = new Date(hoje + 'T03:00:00.000Z').toISOString()
       const inicioOntem = new Date(new Date(inicio).getTime() - 86400000).toISOString()

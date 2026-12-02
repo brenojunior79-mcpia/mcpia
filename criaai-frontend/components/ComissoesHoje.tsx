@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 
-type Resp = { status: 'ok' | 'conectar' | 'sem_acesso' | 'erro'; valor?: number; pix?: number; pixVendas?: number; pendente?: number; ontem?: number; semana?: number; fonte?: string }
+type Resp = { status: 'ok' | 'conectar' | 'sem_acesso' | 'erro' | 'oculto'; ate?: string; valor?: number; pix?: number; pixVendas?: number; pendente?: number; ontem?: number; semana?: number; fonte?: string }
 
 function reais(v: number) {
   return 'R$ ' + (v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -32,6 +32,16 @@ export default function ComissoesHoje() {
     document.addEventListener('visibilitychange', aoVoltar)
     return function() { vivoRef.current = false; clearInterval(t); document.removeEventListener('visibilitychange', aoVoltar) }
   }, [carregar])
+
+  // Card escondido de proposito por um tempo: volta sozinho quando a hora passa
+  useEffect(function() {
+    if (!d || d.status !== 'oculto' || !d.ate) return
+    const espera = Math.max(1000, new Date(d.ate).getTime() - Date.now() + 1500)
+    const t = setTimeout(function() { carregar() }, espera)
+    return function() { clearTimeout(t) }
+  }, [d, carregar])
+
+  if (d && d.status === 'oculto') return null
 
   const valor = d && d.status === 'ok' ? reais(d.valor || 0) : d && d.status === 'erro' ? '—' : d ? reais(0) : '...'
 
