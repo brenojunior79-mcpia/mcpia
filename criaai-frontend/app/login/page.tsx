@@ -1,5 +1,6 @@
 'use client'
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
+import { startAuthentication } from '@simplewebauthn/browser'
 import { createClient } from '@/lib/supabase-browser'
 import { useRouter } from 'next/navigation'
 import s from './login.module.css'
@@ -79,6 +80,34 @@ export default function LoginPage() {
   const [resetLoading, setResetLoading] = useState(false)
   const [verSenha, setVerSenha] = useState(false)
   const supabase = createClient()
+  const [temRosto, setTemRosto] = useState(false)
+  const [rostoLoading, setRostoLoading] = useState(false)
+
+  useEffect(function() {
+    try { if (localStorage.getItem('mcpia_rosto_ok') && window.PublicKeyCredential) setTemRosto(true) } catch (e) {}
+  }, [])
+
+  // Entrar com o rosto/digital: o celular confere e o servidor devolve um codigo de login de uso unico.
+  async function entrarComRosto() {
+    setRostoLoading(true)
+    setError('')
+    try {
+      const opcoes = await fetch('/api/passkey/entrar').then(function(r) { return r.json() })
+      const resposta = await startAuthentication({ optionsJSON: opcoes })
+      const r = await fetch('/api/passkey/entrar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(resposta) })
+      const j = await r.json()
+      if (!r.ok || !j.token_hash) {
+        if (j && j.erro === 'nao_cadastrado') { try { localStorage.removeItem('mcpia_rosto_ok') } catch (x) {} setTemRosto(false) }
+        throw new Error('falhou')
+      }
+      const v = await supabase.auth.verifyOtp({ token_hash: j.token_hash, type: 'magiclink' })
+      if (v.error) throw new Error('sessao')
+      router.push('/dashboard')
+    } catch (e) {
+      setError('Não deu para entrar com o rosto. Tente de novo ou use e-mail e senha.')
+      setRostoLoading(false)
+    }
+  }
   const router = useRouter()
   const paginaRef = useRef<HTMLDivElement>(null)
 
@@ -325,6 +354,12 @@ export default function LoginPage() {
                 )}
 
                 {/* Formulario Login */}
+                {tab === 'login' && temRosto && (
+                  <button type="button" className={s.submit} onClick={entrarComRosto} disabled={rostoLoading} style={{ marginBottom: 14, width: '100%' }}>
+                    {rostoLoading ? <><span className={s.spinner} /> Olhe para o celular...</> : <><i className="ti ti-face-id" style={{ fontSize: 20, marginRight: 8 }} />Entrar com o rosto</>}
+                  </button>
+                )}
+
                 {tab === 'login' ? (
                   <form className={s.form} onSubmit={handleLogin} key="login">
                     <div className={s.field}>

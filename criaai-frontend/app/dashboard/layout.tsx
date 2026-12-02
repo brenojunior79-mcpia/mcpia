@@ -12,6 +12,7 @@ import { createClient as createAdminClient } from '@supabase/supabase-js'
 import ReferralClaim from '@/components/referral/ReferralClaim'
 import PopupPlano from '@/components/layout/PopupPlano'
 import GuardaPlano from '@/components/layout/GuardaPlano'
+import OfertaRosto from '@/components/layout/OfertaRosto'
 import { bloqueadoSemPlano } from '@/lib/acessoSemPlano'
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -55,6 +56,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       {/* Pop-up do dia: Black Friday da Estrutura Express 2.0 (antes era o da aula de anuncios: components/layout/PopupAnuncios.tsx) */}
       <PopupPlano user={user} ativo={semPlano7} nome={(profile?.full_name || '').split(' ')[0] || ''} />
       <GuardaPlano ativo={semPlano7} />
+      <OfertaRosto />
       <InstallTracker />
       <PresenceTracker />
       <ReferralClaim />
