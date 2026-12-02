@@ -62,11 +62,12 @@ function VideoLesson({ videoId, title, color }: { videoId: string; title: string
   )
 }
 
-const aulas = [
+const aulas: { id: string; titulo: string; descricao: string; material?: { label: string; url: string } }[] = [
   {
     id: '1251858672',
     titulo: 'Aula 01/12/2026 - Breno Junio',
     descricao: 'Aula ao vivo de 1 de dezembro com a comunidade',
+    material: { label: 'Checklist 5K - Etapas (PDF)', url: '/materiais/checklist-5k-etapas.pdf' },
   },
   {
     id: '1228228222',
@@ -94,6 +95,14 @@ export default function AulasPage() {
                 </div>
                 <div style={{ padding: 20 }}>
                   <VideoLesson videoId={aula.id} title={aula.titulo} color="#7c5cfc" />
+                  {aula.material && (
+                    <a href={aula.material.url} target="_blank" rel="noreferrer" download
+                      style={{ marginTop: 14, display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderRadius: 12, border: '1px solid var(--border2)', background: 'var(--surface2)', color: 'var(--text)', textDecoration: 'none', fontWeight: 700, fontSize: 14 }}>
+                      <i className="ti ti-file-text" style={{ fontSize: 22, color: '#7c5cfc' }} />
+                      <span style={{ flex: 1 }}>Material da aula: {aula.material.label}</span>
+                      <span style={{ fontSize: 12.5, color: '#7c5cfc' }}>Baixar</span>
+                    </a>
+                  )}
                 </div>
               </div>
             )
