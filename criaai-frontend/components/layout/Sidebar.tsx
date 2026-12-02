@@ -1,4 +1,5 @@
 'use client'
+import { bloqueadoSemPlano, menuAbertoSemPlano } from '@/lib/acessoSemPlano'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useState, useEffect, useRef, useSyncExternalStore } from 'react'
@@ -166,7 +167,8 @@ export default function Sidebar({ profile, user }: { profile: any, user: any }) 
   const firstName = (profile?.full_name || '').split(' ')[0] || 'Usuario'
   const videosRestantes = Math.max(0, videosLimit - videosUsed)
 
-  const navItems = [
+  const semPlano7 = bloqueadoSemPlano(profile)
+  const navItemsBase = [
     { href: '/dashboard', icon: 'ti-home', label: 'Painel do Aluno', locked: false },
     { href: '/dashboard/chat', icon: 'ti-brand-whatsapp', label: 'Suporte', locked: false, badge: 'NOVO', tone: 'whatsapp' },
     { href: '/dashboard/plataformas', icon: 'ti-building-store', label: 'Plataformas', locked: false },
@@ -187,6 +189,11 @@ export default function Sidebar({ profile, user }: { profile: any, user: any }) 
     ...(isAdmin ? [{ href: '/dashboard/admin/conversas', icon: 'ti-message-2', label: 'Conversas (Junior)', locked: false }] : []),
     ...(isAdmin ? [{ href: '/dashboard/admin/ranking', icon: 'ti-trophy', label: 'Ranking (conferência)', locked: false }] : []),
   ]
+  // Sem plano depois dos 7 dias: menus fechados mostram o cadeado e levam para Planos
+  const navItems = semPlano7 ? navItemsBase.map(function(it: any) {
+    if (menuAbertoSemPlano(it.href)) return it
+    return { ...it, href: '/dashboard/planos', locked: false, lockHint: true, fechado: true }
+  }) : navItemsBase
 
   return (
     <>
@@ -247,7 +254,7 @@ export default function Sidebar({ profile, user }: { profile: any, user: any }) 
             if (item.locked) {
               const status = (item as any).lockStatus || 'Em breve'
               return (
-                <div key={item.href} className={styles.navItemLocked} title={item.label + ' — ' + status}>
+                <div key={item.label} className={styles.navItemLocked} title={item.label + ' — ' + status}>
                   <i className={'ti ' + item.icon} />
                   <span>{item.label}</span>
                   <span className={styles.lockBadge}><i className="ti ti-lock" /> {status}</span>
@@ -256,7 +263,7 @@ export default function Sidebar({ profile, user }: { profile: any, user: any }) 
             }
             if ((item as any).semClique) {
               return (
-                <div key={item.href} className={styles.navItem} style={{ cursor: 'default' }}>
+                <div key={item.label} className={styles.navItem} style={{ cursor: 'default' }}>
                   <i className={'ti ' + item.icon} />
                   {item.label}
                 </div>
@@ -265,11 +272,11 @@ export default function Sidebar({ profile, user }: { profile: any, user: any }) 
             if ((item as any).highlight) {
               return (
                 <Link
-                  key={item.href}
+                  key={item.label}
                   href={item.href}
                   prefetch={false} onMouseEnter={function() { antecipar(item.href) }} onTouchStart={function() { antecipar(item.href) }}
                   onClick={function() { setMobileOpen(false) }}
-                  className={styles.navItem + ' ' + styles.navItemPromo + (pathname === item.href ? ' ' + styles.active : '')}
+                  className={styles.navItem + ' ' + styles.navItemPromo + (pathname === item.href && !(item as any).fechado ? ' ' + styles.active : '')}
                   title="Indique a plataforma e ganhe R$ 60 no Pix"
                 >
                   <span className={styles.promoIconWrap}>
@@ -283,11 +290,11 @@ export default function Sidebar({ profile, user }: { profile: any, user: any }) 
             }
             return (
               <Link
-                key={item.href}
+                key={item.label}
                 href={item.href}
                 prefetch={false} onMouseEnter={function() { antecipar(item.href) }} onTouchStart={function() { antecipar(item.href) }}
                 onClick={function() { setMobileOpen(false) }}
-                className={styles.navItem + (pathname === item.href ? ' ' + styles.active : '')}
+                className={styles.navItem + (pathname === item.href && !(item as any).fechado ? ' ' + styles.active : '')}
                 style={(item as any).badge ? ((item as any).tone === 'whatsapp' ? { background: 'linear-gradient(135deg,#25d366,#128c7e)', color: '#fff', fontWeight: 700, boxShadow: '0 4px 14px rgba(37,211,102,0.35)' } : (item as any).tone === 'green' ? { background: 'linear-gradient(135deg,#22c55e,#16a34a)', color: '#fff', fontWeight: 700, boxShadow: '0 4px 14px rgba(22,163,74,0.35)' } : (item as any).tone === 'blue' ? { background: 'linear-gradient(135deg,#3b82f6,#2563eb)', color: '#fff', fontWeight: 700, boxShadow: '0 4px 14px rgba(37,99,235,0.35)' } : { background: 'linear-gradient(135deg,#f59e0b,#f97316)', color: '#fff', fontWeight: 700, boxShadow: '0 4px 14px rgba(249,115,22,0.35)' }) : undefined}
               >
                 <i className={'ti ' + item.icon} />

@@ -1,0 +1,28 @@
+// Aluno SEM plano depois dos 7 primeiros dias: so ficam abertos os menus abaixo. O resto leva para a tela Planos.
+// Nos 7 primeiros dias tudo fica normal (e ele nao pode saber que existem planos). Admin e suporte nunca sao bloqueados.
+export const MENUS_ABERTOS_SEM_PLANO = [
+  '/dashboard', // Painel do Aluno
+  '/dashboard/chat', // Suporte
+  '/dashboard/plataformas',
+  '/dashboard/produtos',
+  '/dashboard/vendas',
+  '/dashboard/estrutura-express', // comprada a parte
+  '/dashboard/planos',
+  '/dashboard/perfil',
+  '/dashboard/configuracoes',
+]
+
+export function bloqueadoSemPlano(profile: any): boolean {
+  if (!profile || profile.is_admin || profile.is_support) return false
+  const st = profile.subscription_status
+  if (st === 'active' || st === 'trialing') return false
+  const criado = profile.created_at ? new Date(profile.created_at).getTime() : 0
+  if (!criado) return false
+  return Date.now() - criado >= 7 * 24 * 60 * 60 * 1000
+}
+
+export function menuAbertoSemPlano(path: string): boolean {
+  return MENUS_ABERTOS_SEM_PLANO.some(function(m) {
+    return m === '/dashboard' ? path === '/dashboard' : (path === m || path.startsWith(m + '/'))
+  })
+}

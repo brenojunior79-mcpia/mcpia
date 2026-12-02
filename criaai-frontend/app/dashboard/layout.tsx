@@ -10,7 +10,9 @@ import RefundBlocked from '@/components/layout/RefundBlocked'
 import PagamentoAtrasado from '@/components/layout/PagamentoAtrasado'
 import { createClient as createAdminClient } from '@supabase/supabase-js'
 import ReferralClaim from '@/components/referral/ReferralClaim'
-import PopupBlackFriday from '@/components/layout/PopupBlackFriday'
+import PopupPlano from '@/components/layout/PopupPlano'
+import GuardaPlano from '@/components/layout/GuardaPlano'
+import { bloqueadoSemPlano } from '@/lib/acessoSemPlano'
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const supabase = createClient()
@@ -43,12 +45,16 @@ export default async function DashboardLayout({ children }: { children: React.Re
     return <PagamentoAtrasado name={(profile?.full_name || '').split(' ')[0] || ''} planName={String((profile as any)?.plans?.name || '')} />
   }
 
+  // Sem plano depois dos 7 dias: so Plataformas, Produtos em Alta, Vendendo no Automatico e Estrutura Express
+  const semPlano7 = bloqueadoSemPlano(profile)
+
   return (
     <div style={{ display: 'flex', minHeight: '100vh' }}>
       <Sidebar profile={profile} user={user} />
       {/* Pop-up de plano (cupom FE10) desligado. Para voltar: importe PlanPopup de '@/components/layout/PlanPopup' e coloque <PlanPopup profile={profile} user={user} /> aqui. */}
       {/* Pop-up do dia: Black Friday da Estrutura Express 2.0 (antes era o da aula de anuncios: components/layout/PopupAnuncios.tsx) */}
-      <PopupBlackFriday user={user} />
+      <PopupPlano user={user} ativo={semPlano7} nome={(profile?.full_name || '').split(' ')[0] || ''} />
+      <GuardaPlano ativo={semPlano7} />
       <InstallTracker />
       <PresenceTracker />
       <ReferralClaim />
