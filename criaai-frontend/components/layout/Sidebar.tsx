@@ -148,6 +148,8 @@ export default function Sidebar({ profile, user }: { profile: any, user: any }) 
   const HIDDEN_FOR_ALL = ['/dashboard/indique']
   // Menus ocultos para todos, menos o admin (em teste). Gerenciador de Anuncios liberado para os alunos.
   const HIDDEN_NON_ADMIN: string[] = []
+  // Menus escondidos SO para o Breno (admin), por ordem dele, ate ele pedir para voltar. Para voltar: deixe a lista vazia []. Os alunos nao sao afetados.
+  const HIDDEN_ADMIN_ONLY: string[] = ['/dashboard/planos', '/dashboard/anuncios']
   const isNewUser = !isAdmin && createdAt > 0 && (Date.now() - createdAt) < HIDDEN_DAYS * 24 * 60 * 60 * 1000
   // Nos 7 primeiros dias, quem ainda nao tem plano nao ve nada sobre planos/creditos
   const hasActivePlan = profile?.subscription_status === 'active' || profile?.subscription_status === 'trialing'
@@ -248,7 +250,7 @@ export default function Sidebar({ profile, user }: { profile: any, user: any }) 
 
         {/* Nav */}
         <nav className={styles.nav}>
-          {navItems.filter(function(item) { return HIDDEN_FOR_ALL.indexOf(item.href) === -1 && !(item.href === '/dashboard/anuncios' && !verAnuncios) && !(item.href === '/dashboard/sazonais' && !verSazonais) &&!(!isAdmin && HIDDEN_NON_ADMIN.indexOf(item.href) !== -1) && !(hidePlans && HIDDEN_NEW_USER.indexOf(item.href) !== -1) }).map(function(item) {
+          {navItems.filter(function(item) { return HIDDEN_FOR_ALL.indexOf(item.href) === -1 && !(item.href === '/dashboard/anuncios' && !verAnuncios) && !(item.href === '/dashboard/sazonais' && !verSazonais) &&!(!isAdmin && HIDDEN_NON_ADMIN.indexOf(item.href) !== -1) && !(hidePlans && HIDDEN_NEW_USER.indexOf(item.href) !== -1) && !(isAdmin && HIDDEN_ADMIN_ONLY.indexOf(item.href) !== -1) }).map(function(item) {
             if (item.locked) {
               const status = (item as any).lockStatus || 'Em breve'
               return (
