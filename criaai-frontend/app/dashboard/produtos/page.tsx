@@ -3,6 +3,24 @@ import { useState, useRef } from 'react'
 
 const digitalProducts = [
   {
+    id: 'shake-na-garrafa',
+    name: 'Shake na Garrafa',
+    platform: 'cakto',
+    category: 'Alimentacao e Renda Extra',
+    description: 'Plano para ganhar R$10.000 em 30 dias vendendo shakes na garrafa. Vem com receitas, planilha e gerador de logo.',
+    audience: 'Mulheres empreendedoras, quem quer renda extra em casa',
+    ageRange: '25-55 anos',
+    dailySales: '🔥 Novo',
+    affiliateUrl: 'https://app.cakto.com.br/affiliate/invite/68128dd9-e451-4ac1-a2cc-5b2a228c65a3',
+    siteUrl: 'https://www.reinoemfoco.com/shakesoficial',
+    driveUrl: '',
+    materialBloqueado: true, // o botao Material aparece trancado ate o Breno soltar os criativos (depois: troque por driveUrl: 'link' e apague esta linha)
+    image: '/produtos/shake-na-garrafa.jpg',
+    imagePosition: 'center 65%',
+    color: '#be185d',
+    colorBg: 'rgba(190,24,93,0.08)',
+  },
+  {
     id: 'receitas-bolos',
     name: '700 Receitas de Bolos e Tortas',
     platform: 'cakto',
@@ -274,6 +292,15 @@ function ProductCard({ product, selected, onToggle }: { product: any; selected: 
               >
                 <i className="ti ti-brand-whatsapp" style={{ marginRight: 4 }} />Grupo
               </a>
+            )}
+            {!product.driveUrl && product.materialBloqueado && (
+              <div
+                onClick={function(e) { e.stopPropagation() }}
+                title="Os criativos deste produto serao liberados em breve"
+                style={{ flex: 1, background: 'var(--surface2)', border: '1px dashed var(--border)', color: 'var(--muted2)', fontWeight: 600, fontSize: 11, padding: '8px', borderRadius: 8, textAlign: 'center', cursor: 'not-allowed', opacity: 0.85 }}
+              >
+                🔒 Material em breve
+              </div>
             )}
             {product.driveUrl && (
               <a
