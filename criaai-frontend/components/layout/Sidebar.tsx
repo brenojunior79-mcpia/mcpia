@@ -149,7 +149,7 @@ export default function Sidebar({ profile, user }: { profile: any, user: any }) 
   // Menus ocultos para todos, menos o admin (em teste). Gerenciador de Anuncios liberado para os alunos.
   const HIDDEN_NON_ADMIN: string[] = []
   // Menus escondidos SO para o Breno (admin), por ordem dele, ate ele pedir para voltar. Para voltar: deixe a lista vazia []. Os alunos nao sao afetados.
-  const HIDDEN_ADMIN_ONLY: string[] = ['/dashboard/planos', '/dashboard/anuncios']
+  const HIDDEN_ADMIN_ONLY: string[] = []
   const isNewUser = !isAdmin && createdAt > 0 && (Date.now() - createdAt) < HIDDEN_DAYS * 24 * 60 * 60 * 1000
   // Nos 7 primeiros dias, quem ainda nao tem plano nao ve nada sobre planos/creditos
   const hasActivePlan = profile?.subscription_status === 'active' || profile?.subscription_status === 'trialing'
