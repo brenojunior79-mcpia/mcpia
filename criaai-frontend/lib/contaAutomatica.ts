@@ -59,9 +59,20 @@ export async function criarContaDaCompra(admin: any, opts: { email: string; nome
       console.error('[conta-automatica] erro ao criar conta:', cria.error.message)
       return 'erro'
     }
+    await enviarEmailAcesso(email, nome, senha)
+    return 'criada'
+  } catch (e) {
+    console.error('[conta-automatica] erro:', e)
+    return 'erro'
+  }
+}
+
+// Manda o e-mail com os dados de acesso. Devolve true se o servico de e-mail aceitou.
+export async function enviarEmailAcesso(email: string, nome: string, senha: string): Promise<boolean> {
+  try {
     const apiKey = process.env.RESEND_API_KEY
     if (apiKey) {
-      const primeiro = nome.split(' ')[0] || ''
+      const primeiro = String(nome || '').trim().split(' ')[0] || ''
       const corpo = emailBoasVindas(primeiro ? primeiro.charAt(0).toUpperCase() + primeiro.slice(1).toLowerCase() : '', email, senha)
       const r = await fetch('https://api.resend.com/emails', {
         method: 'POST',
@@ -74,10 +85,11 @@ export async function criarContaDaCompra(admin: any, opts: { email: string; nome
         }),
       })
       if (!r.ok) console.error('[conta-automatica] e-mail nao enviado, status', r.status)
+      return r.ok
     }
-    return 'criada'
+    return false
   } catch (e) {
-    console.error('[conta-automatica] erro:', e)
-    return 'erro'
+    console.error('[conta-automatica] erro no e-mail:', e)
+    return false
   }
 }
