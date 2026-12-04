@@ -71,6 +71,8 @@ export async function criarContaDaCompra(admin: any, opts: { email: string; nome
           to: [email], subject: 'Seu acesso à Plataforma do Cristão Próspero está liberado',
           html: corpo.html, text: corpo.text,
           reply_to: 'oficial@brenojunio.com.br', // respostas dos alunos vao para a caixa do Breno
+          // Chega 7 minutos depois da compra, para a pessoa assistir o video do upsell antes (pedido do Breno)
+          scheduled_at: new Date(Date.now() + 7 * 60 * 1000).toISOString(),
         }),
       })
       if (!r.ok) console.error('[conta-automatica] e-mail nao enviado, status', r.status)
