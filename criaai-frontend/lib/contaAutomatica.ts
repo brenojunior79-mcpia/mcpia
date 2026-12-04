@@ -67,10 +67,10 @@ export async function criarContaDaCompra(admin: any, opts: { email: string; nome
         method: 'POST',
         headers: { 'Authorization': 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          from: process.env.EMAIL_FROM || 'Cristão Próspero <novidades@mcpia.site>',
+          from: 'Breno | Cristão Próspero <contato@mcpia.site>',
           to: [email], subject: 'Seu acesso à Plataforma do Cristão Próspero está liberado',
           html: corpo.html, text: corpo.text,
-          ...(process.env.EMAIL_REPLY_TO ? { reply_to: process.env.EMAIL_REPLY_TO } : {}),
+          reply_to: 'oficial@brenojunio.com.br', // respostas dos alunos vao para a caixa do Breno
         }),
       })
       if (!r.ok) console.error('[conta-automatica] e-mail nao enviado, status', r.status)
