@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { recordPayment, clearBilling, firstFutureDate, toAmount } from '@/lib/billing'
 import { recordSale, markRefunded } from '@/lib/sales-ledger'
+import { criarContaDaCompra } from '@/lib/contaAutomatica'
 import { trackReferralSale, trackReferralRefund } from '@/lib/referrals'
 import { enviarBlackUtmify } from '@/lib/utmifyBlack'
 import { tratarEventoHubla, lerEvento } from '@/lib/waAuto'
@@ -231,6 +232,14 @@ export async function POST(req: NextRequest) {
           await admin.from('hubla_compras').upsert({ ...base, chave: chave + ':vip', cat: 'v', plano: null }, { onConflict: 'chave', ignoreDuplicates: true })
         }
       } catch (e) { console.error('[hubla-webhook] compra:', e) }
+    }
+
+    // Compra paga: cria a conta na plataforma e manda o e-mail com o acesso (se a pessoa ainda nao tiver conta)
+    if (eventType === 'invoice.payment_succeeded' && email) {
+      const u = payload.event?.user || {}
+      const nome = String(u.fullName || u.name || ((u.firstName || '') + ' ' + (u.lastName || '')) || '').trim()
+      const res = await criarContaDaCompra(admin, { email, nome, whatsapp: u.phone || null })
+      if (res === 'criada') await logEvent(eventType, planoDoAviso, email, null, 'conta_criada', 'conta criada sozinha e e-mail de acesso enviado')
     }
 
     // Fluxos de WhatsApp por evento (recuperacao). Nunca pode atrapalhar o resto do aviso.
