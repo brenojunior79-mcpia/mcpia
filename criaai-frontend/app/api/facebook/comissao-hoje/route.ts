@@ -41,13 +41,16 @@ export async function GET() {
       const inicio = new Date(hoje + 'T03:00:00.000Z').toISOString()
       const inicioOntem = new Date(new Date(inicio).getTime() - 86400000).toISOString()
       const inicio7 = new Date(new Date(inicio).getTime() - 6 * 86400000).toISOString() // hoje + 6 dias antes
-      const [pagas, pend, ontem, semana, pixRows] = await Promise.all([
+      const [pagas, pend, ontem, semana, pixRows, assin, admins] = await Promise.all([
         admin.from('sales_ledger').select('net').eq('provider', 'hubla').gte('paid_at', inicio),
         admin.from('hubla_faturas').select('valor').eq('status', 'pendente').gte('criado_em', inicio),
         admin.from('sales_ledger').select('net').eq('provider', 'hubla').gte('paid_at', inicioOntem).lt('paid_at', inicio),
         admin.from('sales_ledger').select('net').eq('provider', 'hubla').gte('paid_at', inicio7),
         // Vendas por Pix confirmadas pelo Junior no WhatsApp (comprovante lido): contam junto com as da Hubla
         admin.from('pix_comprovantes').select('valor, hash_arquivo, data_pagamento, created_at, dados, wa_id, plano').in('resultado', ['liberado', 'aguardando_conta', 'concluido_conta']).gte('created_at', inicio7).limit(2000),
+        // Pagamentos das assinaturas dos planos (mesma fonte do card Assinaturas do admin), sem contar o proprio admin
+        admin.from('billing_payments').select('amount, paid_at, user_id').gte('paid_at', inicio7).limit(5000),
+        admin.from('profiles').select('id').eq('is_admin', true),
       ])
       const soma = function(l: any[], k: string) { return (l || []).reduce(function(a: number, r: any) { return a + (Number(r[k]) || 0) }, 0) }
       // O mesmo pagamento pode ter mais de uma linha (aguardando conta, depois concluido): conta uma vez so
@@ -64,7 +67,17 @@ export async function GET() {
         if (quando >= inicio7) pixSemana += v
         if (quando >= inicio) { pixHoje += v; pixVendasHoje++ } else if (quando >= inicioOntem) pixOntem += v
       }
-      return NextResponse.json({ status: 'ok', fonte: 'hubla', valor: soma(pagas.data, 'net') + pixHoje, pendente: soma(pend.data, 'valor'), ontem: soma(ontem.data, 'net') + pixOntem, semana: soma(semana.data, 'net') + pixSemana, pix: pixHoje, pixVendas: pixVendasHoje })
+      const idsAdmin = ((admins.data || []) as any[]).map(function(a: any) { return a.id })
+      let asHoje = 0, asOntem = 0, asSemana = 0
+      for (const r of (assin.data || []) as any[]) {
+        if (idsAdmin.indexOf(r.user_id) >= 0) continue
+        const v = Number(r.amount) || 0
+        const quando = new Date(r.paid_at).toISOString()
+        asSemana += v
+        if (quando >= inicio) asHoje += v
+        else if (quando >= inicioOntem) asOntem += v
+      }
+      return NextResponse.json({ status: 'ok', fonte: 'hubla', valor: soma(pagas.data, 'net') + pixHoje + asHoje, pendente: soma(pend.data, 'valor'), ontem: soma(ontem.data, 'net') + pixOntem + asOntem, semana: soma(semana.data, 'net') + pixSemana + asSemana, pix: pixHoje, pixVendas: pixVendasHoje, assinaturas: asHoje })
     } catch (e) {
       return NextResponse.json({ status: 'erro' })
     }
