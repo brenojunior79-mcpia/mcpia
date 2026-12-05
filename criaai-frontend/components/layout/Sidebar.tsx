@@ -262,7 +262,7 @@ export default function Sidebar({ profile, user }: { profile: any, user: any }) 
           }, []).map(function(item: any) {
             if (item.cabecalho) return item.cabecalho === '-'
               ? <div key={item.label} style={{ height: 1, background: 'var(--border)', margin: '10px 10px' }} />
-              : <div key={item.label} style={{ fontSize: 12, color: 'var(--muted2)', fontWeight: 600, margin: '14px 12px 4px' }}>{item.cabecalho}</div>
+              : <div key={item.label} style={{ fontSize: 10.5, color: 'var(--muted2)', fontWeight: 500, margin: '12px 12px 3px', lineHeight: 1.3 }}>{item.cabecalho}</div>
             if (item.locked) {
               const status = (item as any).lockStatus || 'Em breve'
               return (
