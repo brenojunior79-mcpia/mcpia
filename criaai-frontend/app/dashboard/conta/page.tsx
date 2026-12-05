@@ -32,6 +32,7 @@ export default function ContaPage() {
   const [perfil, setPerfil] = useState<any>(null)
   const [email, setEmail] = useState('')
   const [resumo, setResumo] = useState<any>(null)
+  const [compras, setCompras] = useState<any[] | null>(null)
   const [nova, setNova] = useState('')
   const [confirma, setConfirma] = useState('')
   const [salvando, setSalvando] = useState(false)
@@ -44,6 +45,7 @@ export default function ContaPage() {
       setEmail(u.email || '')
       supabase.from('profiles').select('*, plans(name, credits_videos, credits_ebooks, is_unlimited)').eq('id', u.id).single().then(function(p) { setPerfil(p.data) })
     })
+    fetch('/api/conta/compras').then(function(r) { return r.json() }).then(function(j) { setCompras(j.compras || []) }).catch(function() { setCompras([]) })
     fetch('/api/conta/resumo').then(function(r) { return r.json() }).then(function(j) { if (!j.error) setResumo(j) }).catch(function() {})
   }, [])
 
@@ -112,6 +114,47 @@ export default function ContaPage() {
             </div>
           </div>
         )}
+
+        {!esconderPlanos && (
+          <div style={cartao}>
+            <h2 style={titulo}>🤖 Planos de IA</h2>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 14 }}>
+              <span>Seu plano: <b>{temPlano ? (plano?.name || 'Starter') : 'Nenhum plano ativo'}</b></span>
+              <span style={{ fontSize: 12, fontWeight: 800, padding: '3px 10px', borderRadius: 99, background: temPlano ? 'rgba(34,197,94,.14)' : 'var(--surface3)', color: temPlano ? 'var(--green)' : 'var(--muted2)' }}>{temPlano ? '● Ativo' : '● Inativo'}</span>
+            </div>
+          </div>
+        )}
+
+        <div style={cartao}>
+          <h2 style={titulo}>🛒 Minhas compras</h2>
+          {compras === null && <div style={{ fontSize: 13.5, color: 'var(--muted2)' }}>Carregando...</div>}
+          {compras !== null && compras.length === 0 && <div style={{ fontSize: 13.5, color: 'var(--muted2)' }}>Não encontramos compras com o e-mail {email}.</div>}
+          {compras !== null && compras.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {compras.map(function(c, i) {
+                return (
+                  <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, background: 'var(--surface2)', borderRadius: 12, padding: '12px 14px' }}>
+                    <div>
+                      <div style={{ fontSize: 14, fontWeight: 800 }}>{c.nome}</div>
+                      <div style={{ fontSize: 12.5, color: 'var(--muted2)', marginTop: 2 }}>{c.data ? new Date(c.data).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }) : ''}</div>
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      {c.valor !== null && <div style={{ fontSize: 14, fontWeight: 800 }}>{Number(c.valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</div>}
+                      <span style={{ fontSize: 11.5, fontWeight: 800, color: c.reembolsada ? 'var(--red)' : 'var(--green)' }}>{c.reembolsada ? 'Reembolsada' : 'Pago'}</span>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+          <div style={{ fontSize: 12.5, color: 'var(--muted2)', marginTop: 12 }}>Compras feitas com o e-mail <b>{email}</b></div>
+        </div>
+
+        <div style={cartao}>
+          <h2 style={titulo}>💬 Precisa de ajuda?</h2>
+          <div style={{ fontSize: 13.5, color: 'var(--muted2)', marginBottom: 12 }}>Dúvida com pagamento, acesso ou compra? Fale com o suporte pelo WhatsApp.</div>
+          <a href="https://wa.me/553791348869?text=Ol%C3%A1!%20Preciso%20de%20ajuda%20com%20o%20pagamento." target="_blank" rel="noopener noreferrer" style={{ ...botao, background: '#25D366', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 8 }}><i className="ti ti-brand-whatsapp" /> Ajuda com pagamento</a>
+        </div>
 
         <div style={cartao}>
           <h2 style={titulo}>📊 Resumo do que você já fez</h2>
