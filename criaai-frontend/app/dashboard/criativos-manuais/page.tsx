@@ -207,7 +207,7 @@ export default function CriativosManuaisPage() {
               </div>
               <div style={{ position: 'relative', width: 260, maxWidth: '70%', margin: '0 auto' }}>
                 <img src="/criativos/card-material.png" alt="Card do produto com o botão Material" style={{ width: '100%', borderRadius: 16, boxShadow: '0 12px 30px rgba(0,0,0,.12)', display: 'block' }} />
-                <div style={{ position: 'absolute', right: '3%', bottom: '3.5%', width: '38%', height: '7%', border: '3px solid #ef4444', borderRadius: 12 }} />
+                <div style={{ position: 'absolute', right: '14.5%', bottom: '5.3%', width: '37%', height: '7.5%', boxSizing: 'border-box', border: '3px solid #ef4444', borderRadius: 12 }} />
                 <svg viewBox="0 0 120 90" style={{ position: 'absolute', right: -64, bottom: 6, width: 110, height: 82 }}><path d="M110 8 C 80 10, 50 30, 22 62" stroke="#ef4444" strokeWidth="6" fill="none" strokeLinecap="round" /><path d="M10 74 L 36 66 L 18 46 Z" fill="#ef4444" /></svg>
                 <div style={{ position: 'absolute', right: -40, bottom: 88, background: '#ef4444', color: '#fff', fontWeight: 800, fontSize: 13, padding: '6px 10px', borderRadius: 10, whiteSpace: 'nowrap' }}>Clique aqui no Material</div>
               </div>
