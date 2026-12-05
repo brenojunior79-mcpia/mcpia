@@ -172,7 +172,7 @@ export default function Sidebar({ profile, user }: { profile: any, user: any }) 
   const semPlano7 = bloqueadoSemPlano(profile)
   const navItemsBase = [
     { href: '/dashboard', icon: 'ti-home', label: 'Painel do Aluno', locked: false },
-    { href: '/dashboard/chat', icon: 'ti-brand-whatsapp', label: 'Suporte', locked: false, badge: 'NOVO', tone: 'whatsapp' },
+    { href: '/dashboard/chat', icon: 'ti-brand-whatsapp', label: 'Suporte', locked: false },
     // Menu por passos (pedido do Breno em 05/12/2026): Passo 1, 2, 3 e Seu produto
     { href: '/dashboard/plataformas', icon: 'ti-building-store', label: 'Plataformas', locked: false, secao: 'Passo 1 · Plataformas e produtos' },
     { href: '/dashboard/produtos', icon: 'ti-flame', label: 'Produtos em Alta', locked: false, secao: 'Passo 1 · Plataformas e produtos' },
