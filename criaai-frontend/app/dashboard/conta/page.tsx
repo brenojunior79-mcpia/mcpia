@@ -87,9 +87,16 @@ export default function ContaPage() {
       <div style={{ padding: '28px 32px', maxWidth: 760, width: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 18 }}>
         <div style={cartao}>
           <h2 style={titulo}>👤 Meu perfil</h2>
-          <div style={{ fontSize: 16, fontWeight: 800 }}>{(perfil?.full_name || '').trim() || 'Aluno'}</div>
-          <div style={{ fontSize: 13.5, color: 'var(--muted2)', marginTop: 2, wordBreak: 'break-all' }}>{email}</div>
-          {criadoEm && <div style={{ fontSize: 12.5, color: 'var(--muted2)', marginTop: 6 }}>Na plataforma desde {criadoEm.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })}</div>}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+            {perfil?.avatar_url
+              ? <img src={perfil.avatar_url} alt="" style={{ width: 64, height: 64, borderRadius: '50%', objectFit: 'cover', flexShrink: 0, border: '2px solid var(--border)' }} />
+              : <div style={{ width: 64, height: 64, borderRadius: '50%', flexShrink: 0, background: 'var(--accent)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26, fontWeight: 800 }}>{((perfil?.full_name || '').trim().charAt(0) || 'A').toUpperCase()}</div>}
+            <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 16, fontWeight: 800 }}>{(perfil?.full_name || '').trim() || 'Aluno'}</div>
+            <div style={{ fontSize: 13.5, color: 'var(--muted2)', marginTop: 2, wordBreak: 'break-all' }}>{email}</div>
+            {criadoEm && <div style={{ fontSize: 12.5, color: 'var(--muted2)', marginTop: 6 }}>Na plataforma desde {criadoEm.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })}</div>}
+            </div>
+          </div>
         </div>
 
         {!esconderPlanos && (
