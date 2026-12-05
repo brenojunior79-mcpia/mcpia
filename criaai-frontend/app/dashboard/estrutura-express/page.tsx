@@ -140,9 +140,16 @@ export default function EstruturaExpressPage() {
 
   useEffect(function() {
     try { const s = localStorage.getItem(KEY_FEITAS); if (s) setFeitas(JSON.parse(s)) } catch (e) {}
-    fetch('/api/estrutura', { cache: 'no-store' })
-      .then(function(r) { return r.json() })
-      .then(function(j) {
+    // Se falhar, tenta de novo sozinho (ate 3 vezes) antes de mostrar qualquer aviso
+    ;(async function(): Promise<any> {
+      for (let i = 0; i < 3; i++) {
+        if (i) await new Promise(function(ok) { setTimeout(ok, 1500) })
+        const r = await fetch('/api/estrutura', { cache: 'no-store' }).catch(function() { return null })
+        if (r && r.ok) return r.json()
+      }
+      return null
+    })()
+      .then(function(j: any) {
         if (j && j.acesso) {
           setAulas(j.aulas || []); setIsAdmin(!!j.isAdmin); setPodeLiberar(!!j.podeLiberar || !!j.isAdmin); setLiberados(j.liberados || [])
           // Admin pode ver como o aluno sem acesso enxerga: /dashboard/estrutura-express?bloqueado=1

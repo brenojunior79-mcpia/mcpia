@@ -35,7 +35,7 @@ export default function ContaPage() {
       setEmail(u.email || '')
       supabase.from('profiles').select('*, plans(name, credits_videos, credits_ebooks, is_unlimited)').eq('id', u.id).single().then(function(p) { setPerfil(p.data) })
     })
-    fetch('/api/conta/compras').then(function(r) { return r.ok ? r.json() : Promise.reject() }).then(function(j) { setCompras(j.compras || []) }).catch(function() { setErroCompras(true); setCompras([]) })
+    ;(async function(): Promise<any> { for (let i = 0; i < 3; i++) { if (i) await new Promise(function(ok) { setTimeout(ok, 1500) }); const r = await fetch('/api/conta/compras').catch(function() { return null }); if (r && r.ok) return r.json() } throw new Error('falhou') })().then(function(j: any) { setCompras(j.compras || []) }).catch(function() { setErroCompras(true); setCompras([]) })
   }, [])
 
   async function trocarSenha() {

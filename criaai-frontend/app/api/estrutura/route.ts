@@ -12,8 +12,14 @@ export async function GET() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Nao autorizado' }, { status: 401 })
 
+  // Se o banco oscilar, tenta de novo sozinho (ate 3 vezes) antes de desistir
+  const conferir = async function() {
+    let r: any = await supabase.rpc('tem_estrutura_express')
+    for (let i = 0; i < 2 && r.error; i++) { await new Promise(function(ok) { setTimeout(ok, 700) }); r = await supabase.rpc('tem_estrutura_express') }
+    return r
+  }
   const [acessoR, perfilR] = await Promise.all([
-    supabase.rpc('tem_estrutura_express'),
+    conferir(),
     supabase.from('profiles').select('is_admin, is_support').eq('id', user.id).maybeSingle(),
   ])
   // Se a conferencia falhar, NAO mostra a pagina de compra para quem ja comprou
