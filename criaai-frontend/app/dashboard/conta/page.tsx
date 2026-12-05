@@ -8,16 +8,6 @@ const titulo: React.CSSProperties = { fontFamily: 'Inter, sans-serif', fontSize:
 const campo: React.CSSProperties = { width: '100%', padding: '11px 13px', borderRadius: 10, border: '1px solid var(--border2)', background: 'var(--surface2)', color: 'var(--text)', fontSize: 14, boxSizing: 'border-box' }
 const botao: React.CSSProperties = { cursor: 'pointer', border: 0, borderRadius: 10, padding: '11px 18px', fontWeight: 800, fontSize: 14, background: 'var(--accent)', color: '#fff' }
 
-function Numero({ icone, valor, rotulo }: { icone: string; valor: number | null; rotulo: string }) {
-  return (
-    <div style={{ background: 'var(--surface2)', borderRadius: 12, padding: '14px 14px' }}>
-      <i className={'ti ' + icone} style={{ fontSize: 20, color: 'var(--accent)' }} />
-      <div style={{ fontFamily: 'Syne, sans-serif', fontSize: 26, fontWeight: 800, marginTop: 4 }}>{valor === null ? '…' : valor.toLocaleString('pt-BR')}</div>
-      <div style={{ fontSize: 12.5, color: 'var(--muted2)' }}>{rotulo}</div>
-    </div>
-  )
-}
-
 function Barra({ usados, limite }: { usados: number; limite: number }) {
   const pct = limite > 0 ? Math.min(100, Math.round((usados / limite) * 100)) : 0
   return (
@@ -31,7 +21,6 @@ export default function ContaPage() {
   const supabase = createClient()
   const [perfil, setPerfil] = useState<any>(null)
   const [email, setEmail] = useState('')
-  const [resumo, setResumo] = useState<any>(null)
   const [compras, setCompras] = useState<any[] | null>(null)
   const [nova, setNova] = useState('')
   const [confirma, setConfirma] = useState('')
@@ -46,7 +35,6 @@ export default function ContaPage() {
       supabase.from('profiles').select('*, plans(name, credits_videos, credits_ebooks, is_unlimited)').eq('id', u.id).single().then(function(p) { setPerfil(p.data) })
     })
     fetch('/api/conta/compras').then(function(r) { return r.json() }).then(function(j) { setCompras(j.compras || []) }).catch(function() { setCompras([]) })
-    fetch('/api/conta/resumo').then(function(r) { return r.json() }).then(function(j) { if (!j.error) setResumo(j) }).catch(function() {})
   }, [])
 
   async function trocarSenha() {
@@ -101,8 +89,11 @@ export default function ContaPage() {
 
         {!esconderPlanos && (
           <div style={cartao}>
-            <h2 style={titulo}>💳 Plano e créditos</h2>
-            <div style={{ fontSize: 14, marginBottom: 14 }}>Plano atual: <b>{plano?.name || 'Starter'}</b></div>
+            <h2 style={titulo}>🤖 Planos de IA</h2>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 14, marginBottom: 14 }}>
+              <span>Seu plano: <b>{temPlano ? (plano?.name || 'Starter') : 'Nenhum plano ativo'}</b></span>
+              <span style={{ fontSize: 12, fontWeight: 800, padding: '3px 10px', borderRadius: 99, background: temPlano ? 'rgba(34,197,94,.14)' : 'var(--surface3)', color: temPlano ? 'var(--green)' : 'var(--muted2)' }}>{temPlano ? '● Ativo' : '● Inativo'}</span>
+            </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
               <div>
                 <div style={{ fontSize: 13, display: 'flex', justifyContent: 'space-between' }}><span>Créditos de criativo</span><b>{ilimitado ? '∞' : Math.max(0, videosLimite - videosUsados) + ' restantes'}</b></div>
@@ -118,16 +109,6 @@ export default function ContaPage() {
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 16 }}>
               <Link href="/dashboard/planos" style={{ ...botao, textDecoration: 'none', display: 'inline-block' }}>Ver planos</Link>
               <Link href="/dashboard/creditos" style={{ ...botao, textDecoration: 'none', display: 'inline-block', background: 'var(--surface2)', color: 'var(--text)', border: '1px solid var(--border2)' }}>Comprar créditos</Link>
-            </div>
-          </div>
-        )}
-
-        {!esconderPlanos && (
-          <div style={cartao}>
-            <h2 style={titulo}>🤖 Planos de IA</h2>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 14 }}>
-              <span>Seu plano: <b>{temPlano ? (plano?.name || 'Starter') : 'Nenhum plano ativo'}</b></span>
-              <span style={{ fontSize: 12, fontWeight: 800, padding: '3px 10px', borderRadius: 99, background: temPlano ? 'rgba(34,197,94,.14)' : 'var(--surface3)', color: temPlano ? 'var(--green)' : 'var(--muted2)' }}>{temPlano ? '● Ativo' : '● Inativo'}</span>
             </div>
           </div>
         )}
@@ -164,19 +145,6 @@ export default function ContaPage() {
           <h2 style={titulo}>💬 Precisa de ajuda?</h2>
           <div style={{ fontSize: 13.5, color: 'var(--muted2)', marginBottom: 12 }}>Dúvida com pagamento, acesso ou compra? Fale com o suporte pelo WhatsApp.</div>
           <a href="https://wa.me/553791348869?text=Ol%C3%A1!%20Preciso%20de%20ajuda%20com%20o%20pagamento." target="_blank" rel="noopener noreferrer" style={{ ...botao, background: '#25D366', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 8 }}><i className="ti ti-brand-whatsapp" /> Ajuda com pagamento</a>
-        </div>
-
-        <div style={cartao}>
-          <h2 style={titulo}>📊 Resumo do que você já fez</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
-            <Numero icone="ti-book-2" valor={resumo ? resumo.ebooks : null} rotulo="Ebooks criados" />
-            <Numero icone="ti-layout" valor={resumo ? resumo.sites : null} rotulo="Sites criados" />
-            <Numero icone="ti-eye" valor={resumo ? resumo.visitas : null} rotulo="Visitas nos seus sites" />
-            <Numero icone="ti-message-circle" valor={resumo ? resumo.perguntas : null} rotulo="Perguntas ao Assistente IA" />
-            <Numero icone="ti-sparkles" valor={resumo ? resumo.roteiros : null} rotulo="Roteiros de criativo" />
-            <Numero icone="ti-chart-bar" valor={resumo ? resumo.analises : null} rotulo="Análises de métricas" />
-            <Numero icone="ti-video" valor={resumo ? resumo.criativos : null} rotulo="Criativos gerados" />
-          </div>
         </div>
 
         <div style={cartao}>
