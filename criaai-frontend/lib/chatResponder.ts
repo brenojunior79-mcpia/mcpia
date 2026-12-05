@@ -41,7 +41,16 @@ export async function responderChatDoAluno(p: { db: any; userId: string; email: 
   const jaTemExpress = p.jaTemExpress
     const profileResult = await supabase.from('profiles').select('full_name, created_at, subscription_status, is_admin').eq('id', user.id).single()
     const firstName = ((profileResult.data?.full_name || '').split(' ')[0]) || ''
-    let systemContent = JUNIOR_PROMPT.split('{{firstName}}').join(firstName || 'você')
+    // Mesma base de conhecimento do Junior do WhatsApp (aba Base de conhecimento, chat de Suporte).
+    // Sem texto salvo, vale o prompt padrao (que e o mesmo que o WhatsApp usa). A parte "como conversar no WhatsApp" fica de fora.
+    let baseTexto = JUNIOR_PROMPT
+    try {
+      const dbBase: any = createAdmin(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } })
+      const rb = await dbBase.from('wa_conhecimento').select('texto').eq('canal', 'suporte').maybeSingle()
+      const salvo = String((rb.data as any)?.texto || '').split('=== ETAPA 3 - COMO CONVERSAR NO WHATSAPP ===')[0].trim()
+      if (salvo.length >= 200) baseTexto = salvo
+    } catch (e) {}
+    let systemContent = baseTexto.split('{{firstName}}').join(firstName || 'você')
     systemContent = systemContent + '\n\n' + FINAL_REMINDER + '\n\n' + REGRAS_ESTILO_CHAT
     systemContent = systemContent + '\n\n' + regraPrecoBlack()
     // Conversa ja em andamento (o Junior ja respondeu nesta conversa): sem nova saudacao e sem repetir "como posso te ajudar?"
