@@ -166,7 +166,7 @@ function VideoLesson({ videoId, title, color }: { videoId: string; title: string
   useEffect(function() {
     if (!videoId) return
     let active = true
-    fetch('https://vimeo.com/api/oembed.json?url=' + encodeURIComponent('https://vimeo.com/' + videoId))
+    fetch('https://vimeo.com/api/oembed.json?url=' + encodeURIComponent('https://vimeo.com/' + videoId) + '&width=1280')
       .then(function(res) { return res.ok ? res.json() : null })
       .then(function(data) { if (active && data && data.thumbnail_url) setThumb(data.thumbnail_url) })
       .catch(function() {})
@@ -187,9 +187,9 @@ function VideoLesson({ videoId, title, color }: { videoId: string; title: string
       style={{
         position: 'relative', width: '100%', paddingBottom: '56.25%', height: 0, borderRadius: 12,
         overflow: 'hidden', cursor: 'pointer',
-        background: thumb ? '#000' : 'linear-gradient(135deg,' + color + 'dd,' + color + '88)',
-        backgroundImage: thumb ? 'url(' + thumb + ')' : undefined,
-        backgroundSize: 'cover', backgroundPosition: 'center',
+        backgroundColor: '#000',
+        backgroundImage: thumb ? 'url(' + thumb + ')' : 'linear-gradient(135deg,' + color + 'dd,' + color + '88)',
+        backgroundSize: 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat',
       }}
     >
       <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(0deg, rgba(0,0,0,0.65) 0%, rgba(0,0,0,0.15) 40%, rgba(0,0,0,0.35) 100%)' }} />
