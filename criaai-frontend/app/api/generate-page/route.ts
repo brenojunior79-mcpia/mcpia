@@ -27,6 +27,7 @@ REGRAS OBRIGATÓRIAS:
 - NÃO use urgência ou escassez falsa.
 - Use o que o vendedor informou. Se faltar informação, escreva de forma honesta e genérica, sem inventar detalhes.
 - Frases curtas. Use **negrito** (dois asteriscos) em 1 a 3 trechos-chave dos textos longos.
+- Nunca use travessão (—). Uma ideia por frase. Fale de resultado, não de especificação.
 - Retorne APENAS JSON válido, sem comentários.`
 
 async function generateCopy(f: any): Promise<any> {
@@ -42,36 +43,45 @@ async function generateCopy(f: any): Promise<any> {
     'Bônus: ' + (f.bonus.length ? f.bonus.join(' | ') : 'nenhum') + '\n' +
     'Garantia: ' + f.guaranteeDays + ' dias\n' +
     (f.customPrompt ? 'INSTRUÇÕES EXTRAS DO VENDEDOR (siga com prioridade): ' + f.customPrompt + '\n' : '') +
-    '\nRetorne este JSON:\n' +
-    '{"tag":"frase curta acima do título, máx 5 palavras (ou vazio)",' +
-    '"headline":"promessa clara do resultado principal, máx 14 palavras",' +
-    '"subheadline":"máx 28 palavras, explica como",' +
-    '"cta":"botão, máx 5 palavras, começa com verbo",' +
-    '"painsTitle":"pergunta curta com a qual o público se identifica",' +
-    '"pains":["4 a 5 dores concretas, 1 frase cada, na voz do público"],' +
-    '"contentsTitle":"título do sumário, máx 8 palavras",' +
-    '"contents":[{"title":"nome do item","text":"1 frase: o que a pessoa ganha com ele"}],' +
-    '"painTitle":"título que liga a dor à solução, máx 12 palavras",' +
-    '"painText":"3 parágrafos curtos separados por linha em branco: 1) toca na dor com empatia 2) mostra o custo de continuar assim 3) apresenta o produto como o caminho",' +
-    '"howtoTitle":"título da seção, máx 6 palavras",' +
-    '"steps":[{"title":"verbo + ação","text":"1 frase"}],' +
+    '\nRetorne este JSON (estrutura Página PRO):\n' +
+    '{"topBar":"faixa de urgência honesta em MAIÚSCULAS, máx 7 palavras, sem prazo inventado (ex: ACESSO IMEDIATO NO SEU E-MAIL)",' +
+    '"tag":"selo discreto acima do título, máx 5 palavras",' +
+    '"headline":"promessa do RESULTADO FINAL que o público deseja, máx 14 palavras. Coloque entre **asteriscos** de 2 a 4 palavras do ganho principal",' +
+    '"subheadline":"máx 28 palavras: como o produto entrega isso, de forma simples",' +
+    '"cta":"botão em 1ª pessoa, máx 5 palavras (ex: Quero o meu agora)",' +
+    '"valueStrip":["4 destaques curtíssimos, 2 a 4 palavras cada (ex: Acesso imediato)"],' +
+    '"problemTitle":"título da dor no molde: [Ação] não precisa ser um sofrimento. Máx 12 palavras",' +
+    '"problemChips":["6 dores concretas do público, 2 a 4 palavras cada"],' +
+    '"problemClosing":"1 frase: quem consegue usa um caminho simples e pronto",' +
+    '"mechEyebrow":"olho curto em MAIÚSCULAS, máx 4 palavras",' +
+    '"mechTitle":"nome do método/caminho do produto, máx 10 palavras",' +
+    '"mechText":"1 ou 2 frases: por que esse caminho funciona",' +
+    '"mechSteps":[{"title":"passo curto","text":"1 frase"}],' +
+    '"contentsTitle":"título do que a pessoa recebe, máx 8 palavras",' +
+    '"contents":[{"title":"GANHO em frase curta e firme","text":"1 frase de detalhe que sustenta"}],' +
+    '"forWhoTitle":"Este material é para você que…",' +
+    '"forWho":[{"title":"situação do público, curta","text":"o que muda para ela"}],' +
     '"bonus":[{"title":"nome","text":"1 frase do valor"}],' +
-    '"offerTitle":"máx 8 palavras",' +
-    '"offerItems":["até 6 itens curtos resumindo o que a pessoa leva"],' +
+    '"offerTitle":"máx 9 palavras",' +
+    '"offerStack":["nome curto de cada item liberado hoje: o produto principal e cada bônus"],' +
     '"offerNote":"frase curta de segurança no pagamento",' +
-    '"guaranteeTitle":"máx 6 palavras",' +
+    '"guaranteeTitle":"máx 7 palavras",' +
     '"guaranteeText":"2 frases, tom tranquilizador",' +
-    '"faq":[{"question":"","answer":""}]}\n' +
-    'Regras do JSON: "contents" deve ter exatamente ' + f.benefits.length + ' itens (reescreva cada conteúdo informado, na mesma ordem). ' +
-    '"steps" com 3 ou 4 itens. "bonus" com exatamente ' + f.bonus.length + ' itens (vazio se nenhum). "faq" com 4 itens sobre dúvidas comuns de compra, acesso e uso.'
+    '"faq":[{"question":"","answer":""}],' +
+    '"closingEyebrow":"máx 4 palavras em MAIÚSCULAS",' +
+    '"closingTitle":"fecho emocional: a decisão é dela, máx 12 palavras, com **destaque**",' +
+    '"closingText":"1 ou 2 frases sem preço"}\n' +
+    'Regras do JSON: "contents" com exatamente ' + f.benefits.length + ' itens (reescreva cada conteúdo informado, na mesma ordem). ' +
+    '"mechSteps" com 4 itens. "forWho" com 4 ou 5 itens. "bonus" com exatamente ' + f.bonus.length + ' itens (vazio se nenhum). ' +
+    '"faq" com 5 ou 6 itens sobre compra, acesso e uso. Sem travessão (—) em nenhum texto. Frases curtas e afirmativas, verbo na frente.'
 
   const res = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
     headers: { 'Authorization': 'Bearer ' + process.env.OPENAI_API_KEY, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      model: process.env.PAGE_COPY_MODEL || 'gpt-4o-mini',
+      model: process.env.PAGE_COPY_MODEL || 'gpt-4o',
       messages: [{ role: 'system', content: COPY_RULES }, { role: 'user', content: user }],
-      max_tokens: 2800, temperature: 0.7, response_format: { type: 'json_object' },
+      max_tokens: 4000, temperature: 0.7, response_format: { type: 'json_object' },
     }),
   })
   const data = await res.json()
@@ -203,17 +213,26 @@ export async function POST(req: NextRequest) {
     })
     const ctaText = clean(copy.cta, 40) || 'Quero garantir o meu'
 
+    const tirarTraco = function(t: string) { return t.replace(/\s*[—–]\s*/g, ', ') }
+    const lista = function(v: any, n: number, m: number) { return cleanList(v, n, m).map(tirarTraco) }
+    const pares = function(v: any, n: number) { return (Array.isArray(v) ? v : []).slice(0, n).map(function(x: any) { return { title: tirarTraco(clean(x && x.title, 120)), text: tirarTraco(clean(x && x.text, 240)) } }).filter(function(x: any) { return x.title }) }
+    const stack = lista(copy.offerStack, 8, 100).map(function(n) { return { name: n, value: '' } })
+
+    // Estrutura Página PRO (v1): heroi > destaques > problema > mecanismo > recebe > para quem > bonus > depoimentos > oferta > garantia > perguntas > fecho
     const sections: Section[] = [
-      { id: 'headline', type: 'headline', visible: true, data: { topBar: '', tag: clean(copy.tag, 40) || f.audience.slice(0, 40), title: clean(copy.headline, 160), subtitle: clean(copy.subheadline, 260), btnText: ctaText, btnUrl: f.checkoutUrl, note: 'Compra segura' } },
+      { id: 'headline', type: 'headline', visible: true, data: { topBar: tirarTraco(clean(copy.topBar, 70)).toUpperCase(), tag: tirarTraco(clean(copy.tag, 40)) || f.audience.slice(0, 40), title: tirarTraco(clean(copy.headline, 160)), subtitle: tirarTraco(clean(copy.subheadline, 260)), btnText: ctaText, btnUrl: f.checkoutUrl, note: 'Acesso imediato após o pagamento' } },
       { id: 'media', type: 'media', visible: f.mediaType !== 'none' && (f.mediaType === 'video' || !!mediaImage), data: { mode: f.mediaType === 'video' ? 'video' : (mediaImage ? 'image' : 'none'), image: mediaImage, videoUrl: f.mediaType === 'video' ? f.mediaUrl : '', caption: '' } },
-      { id: 'contents', type: 'contents', visible: true, data: { painsTitle: clean(copy.painsTitle, 120) || 'Isso acontece com você?', pains: cleanList(copy.pains, 5, 220).length ? cleanList(copy.pains, 5, 220) : f.pains, title: clean(copy.contentsTitle, 100) || 'O que você vai encontrar', items: contents } },
-      { id: 'painText', type: 'painText', visible: true, data: { eyebrow: 'A verdade', title: clean(copy.painTitle, 160), text: String(copy.painText || '').slice(0, 1800) } },
-      { id: 'testimonials', type: 'testimonials', visible: f.testimonials.length > 0, data: { title: 'O que dizem quem já usou', items: f.testimonials.length ? f.testimonials.map(function(t: any) { return { ...t, stars: 5 } }) : [{ name: '', role: '', text: '', stars: 5 }] } },
-      { id: 'howto', type: 'howto', visible: true, data: { title: clean(copy.howtoTitle, 80) || 'Como usar', steps: (copy.steps || []).slice(0, 5).map(function(s: any) { return { title: clean(s && s.title, 120), text: clean(s && s.text, 240) } }).filter(function(s: any) { return s.title }) } },
-      { id: 'bonus', type: 'bonus', visible: bonusItems.length > 0, data: { title: 'Bônus exclusivos', items: bonusItems.length ? bonusItems : [{ title: '', text: '', image: '' }] } },
-      { id: 'offer', type: 'offer', visible: true, data: { title: clean(copy.offerTitle, 100) || 'Garanta o seu acesso', price: f.price, oldPrice: f.oldPrice, period: f.period, items: cleanList(copy.offerItems, 6, 120), btnText: ctaText, btnUrl: f.checkoutUrl, note: clean(copy.offerNote, 80) || 'Pagamento seguro' } },
-      { id: 'guarantee', type: 'guarantee', visible: true, data: { title: clean(copy.guaranteeTitle, 80) || 'Garantia', days: f.guaranteeDays, text: clean(copy.guaranteeText, 400) } },
-      { id: 'faq', type: 'faq', visible: true, data: { title: 'Perguntas frequentes', items: (copy.faq || []).slice(0, 6).map(function(q: any) { return { question: clean(q && q.question, 160), answer: clean(q && q.answer, 400) } }).filter(function(q: any) { return q.question }) } },
+      { id: 'valueStrip', type: 'valueStrip', visible: true, data: { items: lista(copy.valueStrip, 4, 40) } },
+      { id: 'problem', type: 'problem', visible: true, data: { title: tirarTraco(clean(copy.problemTitle, 140)), items: lista(copy.problemChips, 6, 50).length ? lista(copy.problemChips, 6, 50) : f.pains.slice(0, 6), closing: tirarTraco(clean(copy.problemClosing, 220)) } },
+      { id: 'mechanism', type: 'mechanism', visible: true, data: { eyebrow: tirarTraco(clean(copy.mechEyebrow, 40)), title: tirarTraco(clean(copy.mechTitle, 140)), text: tirarTraco(clean(copy.mechText, 320)), steps: pares(copy.mechSteps, 4) } },
+      { id: 'contents', type: 'contents', visible: true, data: { eyebrow: 'O QUE VOCÊ RECEBE', painsTitle: '', pains: [], title: tirarTraco(clean(copy.contentsTitle, 100)) || 'Tudo o que você recebe', items: contents.map(function(c) { return { title: tirarTraco(c.title), text: tirarTraco(c.text) } }) } },
+      { id: 'forWho', type: 'forWho', visible: true, data: { title: tirarTraco(clean(copy.forWhoTitle, 100)) || 'Este material é para você que…', items: pares(copy.forWho, 5) } },
+      { id: 'bonus', type: 'bonus', visible: bonusItems.length > 0, data: { title: 'E você ainda leva estes bônus', items: bonusItems.length ? bonusItems.map(function(b) { return { ...b, value: '' } }) : [{ title: '', text: '', image: '', value: '' }] } },
+      { id: 'testimonials', type: 'testimonials', visible: f.testimonials.length > 0, data: { title: 'Quem já está usando conta.', items: f.testimonials.length ? f.testimonials.map(function(t: any) { return { ...t, stars: 5 } }) : [{ name: '', role: '', text: '', stars: 5 }] } },
+      { id: 'offer', type: 'offer', visible: true, data: { title: tirarTraco(clean(copy.offerTitle, 100)) || 'Tudo o que será liberado para você hoje', price: f.price, oldPrice: f.oldPrice, period: f.period, stack: stack, items: stack.map(function(x) { return x.name }), btnText: ctaText, btnUrl: f.checkoutUrl, note: tirarTraco(clean(copy.offerNote, 80)) || 'Pagamento seguro' } },
+      { id: 'guarantee', type: 'guarantee', visible: true, data: { title: tirarTraco(clean(copy.guaranteeTitle, 80)) || ('Garantia de ' + f.guaranteeDays + ' dias'), days: f.guaranteeDays, text: tirarTraco(clean(copy.guaranteeText, 400)) } },
+      { id: 'faq', type: 'faq', visible: true, data: { title: 'Perguntas frequentes', items: (copy.faq || []).slice(0, 6).map(function(q: any) { return { question: tirarTraco(clean(q && q.question, 160)), answer: tirarTraco(clean(q && q.answer, 400)) } }).filter(function(q: any) { return q.question }) } },
+      { id: 'cta', type: 'cta', visible: true, data: { eyebrow: tirarTraco(clean(copy.closingEyebrow, 40)), title: tirarTraco(clean(copy.closingTitle, 160)) || 'A decisão é sua.', subtitle: tirarTraco(clean(copy.closingText, 260)), btnText: ctaText, btnUrl: '#oferta', note: '' } },
     ]
 
     const html = renderSalesPage(sections, { theme: f.theme as 'light' | 'dark', accent: f.accent, pixelId: f.pixelId, title: productName })

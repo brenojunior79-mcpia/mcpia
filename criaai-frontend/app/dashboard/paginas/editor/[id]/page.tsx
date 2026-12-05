@@ -8,7 +8,7 @@ import { renderSalesPage, normalizeSections, newSection, SECTION_LABELS, Section
 interface ImageItem { id: string; url: string; thumb: string; small: string; alt: string; author: string }
 
 const ACCENTS = ['#7c5cfc', '#2563eb', '#16a34a', '#ea580c', '#e11d48', '#0f766e']
-const ADDABLE: SectionType[] = ['media', 'contents', 'painText', 'testimonials', 'howto', 'bonus', 'offer', 'guarantee', 'faq', 'cta', 'image']
+const ADDABLE: SectionType[] = ['valueStrip', 'problem', 'mechanism', 'forWho', 'media', 'contents', 'painText', 'testimonials', 'howto', 'bonus', 'offer', 'guarantee', 'faq', 'cta', 'image']
 
 const inp: React.CSSProperties = { width: '100%', background: '#0a120a', border: '1px solid #1e3a1e', borderRadius: 8, padding: '9px 12px', color: '#fff', fontSize: 13, outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit' }
 const lbl: React.CSSProperties = { display: 'block', fontSize: 11, color: '#9ca3af', marginBottom: 5, fontWeight: 500 }
@@ -159,13 +159,15 @@ function SectionForm({ section, images, onUpdate, onSearchImages }: { section: S
     case 'bonus': return (
       <div>
         {text('Título da seção', 'title')}
-        {objList('Bônus', 'items', 6, 'Adicionar bônus', [{ k: 'title', label: 'Nome do bônus' }, { k: 'text', label: 'Descrição', area: true }, { k: 'image', label: 'Link de imagem (opcional)' }], { title: '', text: '', image: '' })}
+        {objList('Bônus', 'items', 6, 'Adicionar bônus', [{ k: 'title', label: 'Nome do bônus' }, { k: 'text', label: 'Descrição', area: true }, { k: 'image', label: 'Link de imagem (opcional)' }, { k: 'value', label: 'Valor do bônus em R$ (opcional, só se for verdade)' }], { title: '', text: '', image: '', value: '' })}
       </div>
     )
     case 'offer': return (
       <div>
         {text('Título', 'title')}
-        {strList('O que a pessoa leva (lista)', 'items', 7, 'Adicionar item')}
+        {Array.isArray(d.stack)
+          ? objList('O que é liberado hoje (lista)', 'stack', 8, 'Adicionar item', [{ k: 'name', label: 'Nome do item' }, { k: 'value', label: 'Valor em R$ (opcional, aparece riscado)' }], { name: '', value: '' })
+          : strList('O que a pessoa leva (lista)', 'items', 7, 'Adicionar item')}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
           {text('Preço (R$)', 'price')}
           {text('Preço "de" (riscado)', 'oldPrice')}
@@ -174,6 +176,32 @@ function SectionForm({ section, images, onUpdate, onSearchImages }: { section: S
         {text('Texto do botão', 'btnText')}
         {text('Link do botão (checkout)', 'btnUrl')}
         {text('Texto abaixo do botão', 'note')}
+      </div>
+    )
+    case 'valueStrip': return (
+      <div>
+        {strList('Destaques da faixa escura (até 4, bem curtos)', 'items', 4, 'Adicionar destaque')}
+      </div>
+    )
+    case 'problem': return (
+      <div>
+        {area('Título', 'title', 2, 'Use **duas estrelas** para destacar uma palavra.')}
+        {strList('Dores do público (2 a 4 palavras cada)', 'items', 6, 'Adicionar dor')}
+        {area('Frase de fechamento', 'closing', 2)}
+      </div>
+    )
+    case 'mechanism': return (
+      <div>
+        {text('Palavra acima do título', 'eyebrow')}
+        {area('Título', 'title', 2, 'Use **duas estrelas** para destacar uma palavra.')}
+        {area('Texto', 'text', 3)}
+        {objList('Passos do método', 'steps', 4, 'Adicionar passo', [{ k: 'title', label: 'Passo' }, { k: 'text', label: 'Explicação (opcional)', area: true }], { title: '', text: '' })}
+      </div>
+    )
+    case 'forWho': return (
+      <div>
+        {text('Título', 'title')}
+        {objList('Para quem é', 'items', 6, 'Adicionar item', [{ k: 'title', label: 'Situação da pessoa' }, { k: 'text', label: 'O que muda para ela (opcional)', area: true }], { title: '', text: '' })}
       </div>
     )
     case 'guarantee': return (

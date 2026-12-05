@@ -1,3 +1,4 @@
+import { renderProPage } from './sales-page-pro'
 // Montador unico das paginas de vendas.
 // O gerador, o editor (preview e salvar) e a pagina publica usam este mesmo arquivo,
 // entao o que o aluno ve no editor e' exatamente o que vai pro ar.
@@ -9,6 +10,13 @@
 export type SectionType =
   | 'headline' | 'media' | 'contents' | 'painText' | 'testimonials'
   | 'howto' | 'bonus' | 'offer' | 'guarantee' | 'faq' | 'cta' | 'image'
+  | 'valueStrip' | 'problem' | 'mechanism' | 'forWho'
+
+// Blocos que so existem no modelo Pagina PRO (estrutura v1). Pagina que tem algum deles usa o visual PRO.
+export const PRO_TYPES: SectionType[] = ['valueStrip', 'problem', 'mechanism', 'forWho']
+export function isProPage(sections: any[]): boolean {
+  return Array.isArray(sections) && sections.some(function(s: any) { return s && PRO_TYPES.indexOf(s.type) > -1 })
+}
 
 export interface Section {
   id: string
@@ -38,6 +46,10 @@ export const SECTION_LABELS: Record<SectionType, string> = {
   faq: '❓ Perguntas frequentes',
   cta: '🚀 Chamada final',
   image: '🖼️ Imagem extra',
+  valueStrip: '✨ Faixa de destaques',
+  problem: '😟 Problema (dores)',
+  mechanism: '🔑 Como funciona (mecanismo)',
+  forWho: '🙋 Para quem é',
 }
 
 export const DEFAULT_ACCENT = '#7c5cfc'
@@ -51,7 +63,7 @@ export function esc(v: any): string {
 }
 
 // texto com **negrito** e quebra de linha
-function rich(v: any): string {
+export function rich(v: any): string {
   return esc(v).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>')
 }
 
@@ -62,7 +74,7 @@ export function safeUrl(u: any): string {
   return '#'
 }
 
-function safeImg(u: any): string {
+export function safeImg(u: any): string {
   const s = String(u || '').trim()
   if (/^https?:\/\/[^\s"'<>]+$/i.test(s)) return s
   if (/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(s)) return s
@@ -79,18 +91,18 @@ export function safePixel(p: any): string {
   return /^\d{6,20}$/.test(s) ? s : ''
 }
 
-function hexToRgb(hex: string): [number, number, number] {
+export function hexToRgb(hex: string): [number, number, number] {
   const n = parseInt(hex.slice(1), 16)
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
 }
 
-function darken(hex: string, k: number): string {
+export function darken(hex: string, k: number): string {
   const [r, g, b] = hexToRgb(hex)
   const f = function(x: number) { return Math.max(0, Math.min(255, Math.round(x * (1 - k)))).toString(16).padStart(2, '0') }
   return '#' + f(r) + f(g) + f(b)
 }
 
-function priceNumber(p: any): number | null {
+export function priceNumber(p: any): number | null {
   const s = String(p || '').replace(/[^\d,.]/g, '')
   if (!s) return null
   const n = s.indexOf(',') > -1 ? Number(s.replace(/\./g, '').replace(',', '.')) : Number(s)
@@ -108,7 +120,7 @@ export function formatPrice(p: any): string {
 // A pagina publicada roda isolada (sandbox) por seguranca, e o isolamento tambem trava o player do YouTube/Vimeo
 // dentro dela (ficava uma caixa preta). Por isso YouTube e Vimeo aparecem como capa do video com o botao de play:
 // ao tocar, o video abre no proprio YouTube/Vimeo. Arquivo .mp4 continua tocando dentro da pagina.
-function videoEmbed(url: string): { kind: 'link' | 'file'; src: string; thumb?: string; vertical?: boolean } | null {
+export function videoEmbed(url: string): { kind: 'link' | 'file'; src: string; thumb?: string; vertical?: boolean } | null {
   const u = String(url || '').trim()
   const yt = u.match(/(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/)
   if (yt) {
@@ -144,6 +156,7 @@ export function normalizeSections(input: any): Section[] {
         break
       case 'headline': case 'media': case 'contents': case 'painText': case 'testimonials':
       case 'howto': case 'offer': case 'guarantee': case 'faq': case 'cta': case 'image':
+      case 'valueStrip': case 'problem': case 'mechanism': case 'forWho':
         out.push({ ...base, type: s.type, data: d })
         break
       default:
@@ -168,6 +181,10 @@ export function newSection(type: SectionType): Section {
     faq: { title: 'Perguntas frequentes', items: [{ question: '', answer: '' }] },
     cta: { title: 'Pronto para começar?', subtitle: '', btnText: 'Quero começar agora', btnUrl: '#', note: '' },
     image: { image: '', caption: '' },
+    valueStrip: { items: ['', '', '', ''] },
+    problem: { title: '', items: ['', '', '', '', '', ''], closing: '' },
+    mechanism: { eyebrow: '', title: '', text: '', steps: [{ title: '', text: '' }, { title: '', text: '' }, { title: '', text: '' }, { title: '', text: '' }] },
+    forWho: { title: 'Este material é para você que…', items: [{ title: '', text: '' }, { title: '', text: '' }, { title: '', text: '' }] },
   }
   return { id, type, visible: true, data: data[type] }
 }
@@ -330,6 +347,7 @@ function renderSection(s: Section, ctx: { firstCta: { label: string; url: string
 // ---------- pagina completa ----------
 
 export function renderSalesPage(sectionsIn: Section[], opts: RenderOptions): string {
+  if (isProPage(sectionsIn)) return renderProPage(normalizeSections(sectionsIn).filter(function(s) { return s.visible }), opts)
   const sections = normalizeSections(sectionsIn).filter(function(s) { return s.visible })
   const dark = opts.theme === 'dark'
   const accent = safeAccent(opts.accent)
