@@ -49,6 +49,17 @@ export default function ContaPage() {
     setMsg({ ok: true, texto: 'Senha alterada com sucesso!' })
   }
 
+  const [envioMsg, setEnvioMsg] = useState<{ ok: boolean; texto: string } | null>(null)
+  const [enviando, setEnviando] = useState(false)
+  async function esqueciSenha() {
+    if (!email) return
+    setEnvioMsg(null); setEnviando(true)
+    const r = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + '/auth/callback?type=recovery' })
+    setEnviando(false)
+    if (r.error) { setEnvioMsg({ ok: false, texto: 'Não foi possível enviar agora. Espere 1 minuto e tente de novo.' }); return }
+    setEnvioMsg({ ok: true, texto: 'Pronto! Enviamos um link para ' + email + '. Abra seu e-mail (veja também o Spam) e clique no link para criar uma senha nova.' })
+  }
+
   async function sair() {
     await supabase.auth.signOut()
     window.location.href = '/login'
@@ -154,6 +165,11 @@ export default function ContaPage() {
             <input type="password" placeholder="Repita a nova senha" value={confirma} onChange={function(e) { setConfirma(e.target.value) }} autoComplete="new-password" style={campo} />
             <div><button onClick={trocarSenha} disabled={salvando || !nova} style={{ ...botao, opacity: salvando || !nova ? 0.6 : 1 }}>{salvando ? 'Salvando...' : 'Salvar nova senha'}</button></div>
             {msg && <div style={{ fontSize: 13, fontWeight: 600, color: msg.ok ? 'var(--green)' : 'var(--red)' }}>{msg.texto}</div>}
+          </div>
+          <div style={{ borderTop: '1px solid var(--border)', marginTop: 18, paddingTop: 16, maxWidth: 380 }}>
+            <div style={{ fontSize: 13.5, color: 'var(--muted2)', marginBottom: 10 }}>Esqueceu sua senha? Mandamos um link para o seu e-mail para você criar uma nova.</div>
+            <button onClick={esqueciSenha} disabled={enviando || !email} style={{ ...botao, background: 'transparent', color: 'var(--accent)', border: '1px solid var(--accent)', opacity: enviando ? 0.6 : 1 }}>{enviando ? 'Enviando...' : 'Esqueci minha senha'}</button>
+            {envioMsg && <div style={{ fontSize: 13, fontWeight: 600, marginTop: 10, color: envioMsg.ok ? 'var(--green)' : 'var(--red)' }}>{envioMsg.texto}</div>}
           </div>
         </div>
 

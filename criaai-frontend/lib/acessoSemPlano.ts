@@ -11,6 +11,7 @@ export const MENUS_ABERTOS_SEM_PLANO = [
   '/dashboard/aulas', // Aulas ao Vivo: gratis para todos
   '/dashboard/planos',
   '/dashboard/perfil',
+  '/dashboard/conta', // Minha conta: sempre abre
   '/dashboard/configuracoes',
 ]
 

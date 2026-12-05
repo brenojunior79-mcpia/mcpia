@@ -186,6 +186,16 @@ export default function CriativosManuaisPage() {
           <p style={{ fontSize: 14, color: 'var(--muted2)', margin: 0 }}>
             Aprenda a criar seus proprios criativos manualmente, do zero. Arraste ou use as setas para ver as proximas aulas.
           </p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12, marginTop: 16 }}>
+            <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14, padding: '14px 16px' }}>
+              <div style={{ fontWeight: 800, fontSize: 14.5, marginBottom: 4 }}>✍️ Aprenda a fazer criativos do zero</div>
+              <div style={{ fontSize: 13.5, color: 'var(--muted2)', lineHeight: 1.5 }}>Assista as aulas abaixo e faça seus criativos com as suas próprias mãos, passo a passo.</div>
+            </div>
+            <a href="/dashboard/criativo" style={{ background: 'var(--surface)', border: '1px solid var(--accent)', borderRadius: 14, padding: '14px 16px', textDecoration: 'none', color: 'var(--text)', display: 'block' }}>
+              <div style={{ fontWeight: 800, fontSize: 14.5, marginBottom: 4 }}>⚡ Quer fazer mais rápido?</div>
+              <div style={{ fontSize: 13.5, color: 'var(--muted2)', lineHeight: 1.5 }}>Caso queira automatizar a criação dos criativos, vá no <b style={{ color: 'var(--accent)' }}>Gerador de Criativos</b> e gere vários criativos em minutos.</div>
+            </a>
+          </div>
         </div>
 
         {/* Carrossel */}
