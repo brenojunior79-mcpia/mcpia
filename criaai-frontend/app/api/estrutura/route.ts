@@ -16,6 +16,8 @@ export async function GET() {
     supabase.rpc('tem_estrutura_express'),
     supabase.from('profiles').select('is_admin, is_support').eq('id', user.id).maybeSingle(),
   ])
+  // Se a conferencia falhar, NAO mostra a pagina de compra para quem ja comprou
+  if (acessoR.error) return NextResponse.json({ error: 'Nao foi possivel conferir agora. Atualize a pagina.' }, { status: 503 })
   // Atendentes (equipe de suporte) tambem tem acesso ao menu, sem precisar de compra
   const isSupport = !!(perfilR.data as any)?.is_support
   const acesso = acessoR.data === true || isSupport

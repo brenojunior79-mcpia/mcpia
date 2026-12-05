@@ -20,7 +20,7 @@ export async function GET() {
   const [vendas, planos, hubla] = await Promise.all([
     admin.from('sales_ledger').select('product, amount, paid_at, refunded_at').eq('email_hash', hash).order('paid_at', { ascending: false }).limit(50),
     admin.from('billing_payments').select('amount, paid_at').eq('user_id', user.id).order('paid_at', { ascending: false }).limit(50),
-    admin.from('hubla_compras').select('produto, cat, paid_at, reembolsado').ilike('email', email).order('paid_at', { ascending: false }).limit(50),
+    admin.from('hubla_compras').select('produto, cat, paid_at, reembolsado').eq('email', email).order('paid_at', { ascending: false }).limit(50),
   ])
 
   const compras: { nome: string; valor: number | null; data: string; reembolsada: boolean }[] = []

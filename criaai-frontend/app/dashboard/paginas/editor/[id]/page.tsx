@@ -280,9 +280,9 @@ export default function PageEditorPage() {
   useEffect(() => { loadPage() }, [params.id])
 
   async function loadPage() {
-    const res = await fetch('/api/get-page?id=' + params.id)
-    const data = await res.json()
-    if (!data.page) return
+    const res = await fetch('/api/get-page?id=' + params.id).catch(function() { return null })
+    const data = res && res.ok ? await res.json().catch(function() { return null }) : null
+    if (!data || !data.page) { setError('Não foi possível abrir seu site. Atualize a página (aperte F5).'); return }
     const p = data.page
     setPageData(p)
     setTheme(p.theme === 'dark' ? 'dark' : 'light')
@@ -355,7 +355,7 @@ export default function PageEditorPage() {
   }
 
   async function save() {
-    if (!pageData) return
+    if (!pageData) { setError('Não foi possível abrir seu site. Atualize a página (aperte F5).'); return }
     setSaving(true); setError('')
     try {
       const res = await fetch('/api/save-page-sections', {

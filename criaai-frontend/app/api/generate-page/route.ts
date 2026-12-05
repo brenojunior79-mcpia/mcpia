@@ -83,11 +83,13 @@ async function generateCopy(f: any): Promise<any> {
       messages: [{ role: 'system', content: COPY_RULES }, { role: 'user', content: user }],
       max_tokens: 4000, temperature: 0.7, response_format: { type: 'json_object' },
     }),
-  })
-  const data = await res.json()
+    signal: AbortSignal.timeout(120000),
+  }).catch(function() { throw new Error('A IA demorou demais. Tente de novo.') })
+  const data: any = res.ok ? await res.json().catch(function() { return {} }) : {}
   const raw = data.choices?.[0]?.message?.content
   if (!raw) throw new Error('A IA não respondeu. Tente de novo.')
-  const copy = JSON.parse(raw)
+  let copy: any
+  try { copy = JSON.parse(raw) } catch (e) { throw new Error('A IA respondeu com erro. Tente de novo.') }
   if (!copy.headline) throw new Error('A IA não conseguiu montar o título. Tente de novo.')
   return copy
 }
@@ -194,7 +196,7 @@ export async function POST(req: NextRequest) {
 
     const [copy, imageB64] = await Promise.all([
       generateCopy(f),
-      f.mediaType === 'ai' ? generateImage(f) : Promise.resolve(null),
+      f.mediaType === 'ai' ? Promise.race([generateImage(f), new Promise<null>(function(ok) { setTimeout(function() { ok(null) }, 100000) })]) : Promise.resolve(null),
     ])
 
     const slug = slugify(productName) + '-' + Date.now().toString(36)
@@ -252,6 +254,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ slug, url: (process.env.NEXT_PUBLIC_APP_URL || 'https://mcpia.site') + '/p/' + slug })
   } catch (err: any) {
     console.error('generate-page error:', err)
-    return NextResponse.json({ error: err.message || 'Erro interno' }, { status: 500 })
+    const m = String(err && err.message || '')
+    return NextResponse.json({ error: m.indexOf('Tente de novo') > -1 ? m : 'Não foi possível criar o site agora. Tente de novo em alguns minutos.' }, { status: 500 })
   }
 }

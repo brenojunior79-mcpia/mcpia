@@ -109,6 +109,7 @@ export default function PaginasPage() {
   const [loading, setLoading] = useState<boolean>(false)
   const [result, setResult] = useState<{ slug: string; url: string } | null>(null)
   const [hasSubscription, setHasSubscription] = useState<boolean | null>(null)
+  const [novoSemPlano, setNovoSemPlano] = useState(false)
   const [form, setForm] = useState<FormState>({
     productName: '',
     description: '',
@@ -142,11 +143,15 @@ export default function PaginasPage() {
     const userResult = await supabase.auth.getUser()
     const user = userResult.data.user
     if (!user) { router.push('/login'); return }
-    const result = await supabase.from('profiles').select('subscription_status').eq('id', user.id).single()
+    const result = await supabase.from('profiles').select('subscription_status, created_at, is_admin').eq('id', user.id).single()
     const status = result.data?.subscription_status
-    const active = status === 'active' || status === 'trialing'
+    const active = status === 'active' || status === 'trialing' || result.data?.is_admin === true
+    // Aluno sem plano nos 7 primeiros dias nao pode saber que existem planos
+    const criado = result.data?.created_at ? new Date(result.data.created_at).getTime() : Date.now()
+    const novo = !active && Date.now() - criado < 7 * 24 * 60 * 60 * 1000
+    setNovoSemPlano(novo)
     setHasSubscription(active)
-    if (!active) { router.push('/dashboard/planos') }
+    if (!active && !novo) { router.push('/dashboard/planos') }
   }
 
   async function loadPages() {
@@ -198,6 +203,7 @@ export default function PaginasPage() {
 
   async function gerar() {
     if (!hasSubscription) {
+      if (novoSemPlano) { alert('O Gerador de Site está em atualização. Volte em breve.'); return }
       window.location.href = '/dashboard/planos'
       return
     }
@@ -229,9 +235,13 @@ export default function PaginasPage() {
           testimonials: form.testimonials.filter(function(t) { return t.name.trim() && t.text.trim() }),
         })),
       })
-      const data = await res.json()
-      if (data.requiresPlan) {
-        window.location.href = '/dashboard/planos'
+      const data = await res.json().catch(function() { return null })
+      if (!data) {
+        alert('Demorou mais que o normal. Veja em "Meus sites" se ele já apareceu antes de tentar de novo.')
+        loadPages()
+      } else if (data.requiresPlan) {
+        if (novoSemPlano) alert('O Gerador de Site está em atualização. Volte em breve.')
+        else window.location.href = '/dashboard/planos'
       } else if (data.url) {
         setResult(data)
       } else {
@@ -292,7 +302,10 @@ export default function PaginasPage() {
         </div>
       </div>
 
-      {hasSubscription === false && (
+      {hasSubscription === false && novoSemPlano && (
+        <div style={{ margin: '0 24px 16px', padding: 16, borderRadius: 12, background: 'var(--surface2)', border: '1px solid var(--border)', fontSize: 14 }}>🔧 O Gerador de Site está em atualização. Volte em breve.</div>
+      )}
+      {hasSubscription === false && !novoSemPlano && (
         <div style={{ margin: '0 24px 16px', display: 'flex', gap: 12, padding: 16, borderRadius: 12, background: 'rgba(124,92,252,0.08)', border: '1px solid rgba(124,92,252,0.25)' }}>
           <span>🔒</span>
           <div>
@@ -495,7 +508,7 @@ export default function PaginasPage() {
                 style={{ background: hasSubscription === false ? 'linear-gradient(135deg, #7c5cfc, #9b6dfc)' : undefined }}
               >
                 <i className="ti ti-wand" />
-                {hasSubscription === false ? 'Assinar para criar paginas' : loading ? 'Gerando sua pagina...' : 'Gerar pagina com IA'}
+                {hasSubscription === false ? (novoSemPlano ? 'Em atualização' : 'Assinar para criar paginas') : loading ? 'Gerando sua pagina...' : 'Gerar pagina com IA'}
               </button>
             </div>
           )}

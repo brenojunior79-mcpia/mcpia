@@ -25,6 +25,7 @@ export default function ContaPage() {
   const [nova, setNova] = useState('')
   const [confirma, setConfirma] = useState('')
   const [salvando, setSalvando] = useState(false)
+  const [erroCompras, setErroCompras] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null)
 
   useEffect(function() {
@@ -34,7 +35,7 @@ export default function ContaPage() {
       setEmail(u.email || '')
       supabase.from('profiles').select('*, plans(name, credits_videos, credits_ebooks, is_unlimited)').eq('id', u.id).single().then(function(p) { setPerfil(p.data) })
     })
-    fetch('/api/conta/compras').then(function(r) { return r.json() }).then(function(j) { setCompras(j.compras || []) }).catch(function() { setCompras([]) })
+    fetch('/api/conta/compras').then(function(r) { return r.ok ? r.json() : Promise.reject() }).then(function(j) { setCompras(j.compras || []) }).catch(function() { setErroCompras(true); setCompras([]) })
   }, [])
 
   async function trocarSenha() {
@@ -42,8 +43,7 @@ export default function ContaPage() {
     if (nova.length < 6) { setMsg({ ok: false, texto: 'A senha precisa ter pelo menos 6 caracteres.' }); return }
     if (nova !== confirma) { setMsg({ ok: false, texto: 'As duas senhas não são iguais.' }); return }
     setSalvando(true)
-    const r = await supabase.auth.updateUser({ password: nova })
-    setSalvando(false)
+    const r = await supabase.auth.updateUser({ password: nova }).catch(function() { return { error: true } as any }).finally(function() { setSalvando(false) })
     if (r.error) { setMsg({ ok: false, texto: 'Não foi possível trocar a senha. Saia e entre de novo e tente outra vez.' }); return }
     setNova(''); setConfirma('')
     setMsg({ ok: true, texto: 'Senha alterada com sucesso!' })
@@ -54,8 +54,7 @@ export default function ContaPage() {
   async function esqueciSenha() {
     if (!email) return
     setEnvioMsg(null); setEnviando(true)
-    const r = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + '/auth/callback?type=recovery' })
-    setEnviando(false)
+    const r = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + '/auth/callback?type=recovery' }).catch(function() { return { error: true } as any }).finally(function() { setEnviando(false) })
     if (r.error) { setEnvioMsg({ ok: false, texto: 'Não foi possível enviar agora. Espere 1 minuto e tente de novo.' }); return }
     setEnvioMsg({ ok: true, texto: 'Pronto! Enviamos um link para ' + email + '. Abra seu e-mail (veja também o Spam) e clique no link para criar uma senha nova.' })
   }
@@ -80,7 +79,7 @@ export default function ContaPage() {
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100%' }}>
       <div style={{ padding: '20px 32px', borderBottom: '1px solid var(--border)', background: 'var(--surface)' }}>
         <div style={{ fontFamily: 'Syne, sans-serif', fontSize: 18, fontWeight: 700 }}>Minha conta</div>
-        <div style={{ fontSize: 13, color: 'var(--muted2)', marginTop: 2 }}>Seu perfil, senha, plano, créditos e tudo o que você já fez na plataforma</div>
+        <div style={{ fontSize: 13, color: 'var(--muted2)', marginTop: 2 }}>{esconderPlanos ? 'Seu perfil, suas compras e sua senha' : 'Seu perfil, plano, créditos, compras e senha'}</div>
       </div>
 
       <div style={{ padding: '28px 32px', maxWidth: 760, width: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 18 }}>
@@ -98,7 +97,7 @@ export default function ContaPage() {
           </div>
         </div>
 
-        {!esconderPlanos && (
+        {perfil && !esconderPlanos && (
           <div style={cartao}>
             <h2 style={titulo}>🤖 Planos de IA</h2>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 14, marginBottom: 14 }}>
@@ -127,7 +126,7 @@ export default function ContaPage() {
         <div style={cartao}>
           <h2 style={titulo}>🛒 Minhas compras</h2>
           {compras === null && <div style={{ fontSize: 13.5, color: 'var(--muted2)' }}>Carregando...</div>}
-          {compras !== null && compras.length === 0 && <div style={{ fontSize: 13.5, color: 'var(--muted2)' }}>Não encontramos compras com o e-mail {email}.</div>}
+          {compras !== null && compras.length === 0 && <div style={{ fontSize: 13.5, color: 'var(--muted2)' }}>{erroCompras ? 'Não foi possível carregar suas compras agora. Atualize a página.' : 'Não encontramos compras com o e-mail ' + email + '.'}</div>}
           {compras !== null && compras.length > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {compras.map(function(c, i) {

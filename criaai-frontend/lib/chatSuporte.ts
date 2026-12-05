@@ -269,6 +269,7 @@ async function responder() {
     // Falha de internet (comum no celular quando o aluno sai do app): nao mostra erro; tenta de novo sozinho daqui a pouco
     falhas++
     if (falhas <= 5) { retentar = true; setTimeout(function() { responder() }, 15000 * falhas) }
+    else { falhas = 0; marcarLido(); adicionarMensagem({ role: 'assistant', content: 'Minha internet oscilou aqui. Pode mandar sua mensagem de novo?', hora: agora() }) }
   } finally {
     mudar({ status: 'online' })
     ocupado = false
