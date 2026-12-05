@@ -360,7 +360,7 @@ export default function AnunciosPage() {
 
                     <CriativosAnuncios criativos={criativos} carregando={criativosLoading} erro={criativosErro} />
 
-                    <AnalisandoMetricas embutido />
+                    {/* Card de analisar metricas (preencher numeros / enviar print) oculto por enquanto (pedido do Breno, 05/12/2026) */}
                   </>
                 )}
                 {campaignsLoading && <p style={{ color: 'var(--muted2)', fontSize: 13 }}>Carregando campanhas...</p>}

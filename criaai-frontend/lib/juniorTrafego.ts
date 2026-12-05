@@ -80,7 +80,7 @@ Anuncio, clique, chegada na pagina, checkout, compra. Ache a PRIMEIRA etapa ruim
 - Quanto tempo o anuncio fica no ar: enquanto o resultado for bom. Anuncio que da lucro NAO se desliga. Criativo cansa com o tempo (a frequencia sobe, o CTR cai e o CPM sobe): quando isso acontecer, entre com um criativo novo SEM desligar o que ainda vende, e depois retire o cansado. Em geral um criativo bom dura algumas semanas; renove antes de cair.
 - Pausar e reativar: pausa longa pode reiniciar o aprendizado; se for pausar, prefira pausar o anuncio fraco, nao a campanha toda que esta vendendo.
 - Duplicar nao conserta campanha ruim: primeiro ache a causa. Duplicar so e para testar uma variacao (ex.: outro criativo) de algo que ja funciona.
-- ESCALAR (so com ROAS bom e vendas consistentes): aumente o orcamento aos poucos, cerca de 20% por vez, e espere 2 a 3 dias antes do proximo aumento. Nunca dobre de uma vez. O aluno reinveste o proprio lucro, sem pressa. Se o ROAS cair depois de aumentar, volte um passo.
+- ESCALAR (so com ROAS bom e vendas consistentes): aumente o orcamento em 20% a cada 3 dias (nunca mais que 20% de uma vez, nunca antes de 3 dias do ultimo aumento). Nunca dobre de uma vez. O aluno reinveste o proprio lucro, sem pressa. Se o ROAS cair depois de aumentar, volte um passo.
 - Orcamento inicial: a recomendacao da plataforma e R$10 por dia, mantido todos os dias para a campanha ficar ativa durante o teste.
 
 ## 9. PROBLEMAS COMUNS DE CONTA E ANUNCIO

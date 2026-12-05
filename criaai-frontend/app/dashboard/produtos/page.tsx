@@ -429,7 +429,7 @@ export default function ProdutosAltaPage() {
         <ProductCarousel title="Produtos Digitais" icon="💻" products={digitalProducts} selected={selected} onToggle={toggle} />
 
         {/* Carrossel: Produtos Fisicos */}
-        <ProductCarousel title="Produtos Fisicos" icon="📦" products={physicalProducts} selected={selected} onToggle={toggle} />
+        {false && <ProductCarousel title="Produtos Fisicos" icon="📦" products={physicalProducts} selected={selected} onToggle={toggle} />}
 
         {/* Dica */}
         <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 16, padding: '20px 24px', display: 'flex', alignItems: 'center', gap: 16, boxShadow: 'var(--shadow-sm)', marginBottom: 16 }}>
@@ -462,7 +462,7 @@ export default function ProdutosAltaPage() {
               boxShadow: '0 0 12px rgba(239,68,68,0.5)',
             }} />
           </div>
-          <p style={{ fontSize: 11, color: 'var(--muted)', marginTop: 8, margin: '8px 0 0' }}>Novos produtos digitais e fisicos serao adicionados em breve nos carrosseis. Fique ligado!</p>
+          <p style={{ fontSize: 11, color: 'var(--muted)', marginTop: 8, margin: '8px 0 0' }}>Novos produtos digitais serao adicionados em breve nos carrosseis. Fique ligado!</p>
         </div>
 
         <style>{`

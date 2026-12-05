@@ -391,7 +391,8 @@ export default function VendasAutoPage() {
         </div>
 
         {/* 3 blocos de aulas em carrossel */}
-        {blocks.map(function(block) {
+        {/* Produtos fisicos oculto por enquanto (pedido do Breno, 05/12/2026) */}
+        {blocks.filter(function(b) { return b.id !== 'fisicos' }).map(function(block) {
           return <LessonCarousel key={block.id} block={block} />
         })}
 

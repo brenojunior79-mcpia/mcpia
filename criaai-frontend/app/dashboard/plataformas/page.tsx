@@ -190,7 +190,7 @@ function PlatformCard({ p }: { p: typeof platforms[number] }) {
 export default function PlataformasPage() {
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg)', color: 'var(--text)', padding: '32px 24px', fontFamily: 'Inter, sans-serif' }}>
-      <div style={{ maxWidth: 860, margin: '0 auto' }}>
+      <div style={{ maxWidth: 1000, margin: '0 auto' }}>
 
         {/* Header */}
         <div style={{ marginBottom: 32 }}>
@@ -215,8 +215,9 @@ export default function PlataformasPage() {
         </div>
 
         {/* Cards */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          {platforms.map(function(p) {
+        {/* Cakto e Kiwify lado a lado. Kaiross (produtos fisicos) oculta por enquanto (pedido do Breno, 05/12/2026) */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 20, alignItems: 'start' }}>
+          {platforms.filter(function(p) { return p.id !== 'kaiross' }).map(function(p) {
             return <PlatformCard key={p.id} p={p} />
           })}
         </div>
@@ -224,7 +225,7 @@ export default function PlataformasPage() {
         <div style={{ marginTop: 24, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 16, padding: '18px 22px', display: 'flex', alignItems: 'center', gap: 14, boxShadow: 'var(--shadow-sm)' }}>
           <div style={{ fontSize: 28 }}>💡</div>
           <p style={{ fontSize: 13, color: 'var(--muted2)', margin: 0, lineHeight: 1.6 }}>
-            Crie suas contas nas 3 plataformas para ter acesso ao maior numero de produtos e maximizar seus ganhos como afiliado!
+            Crie suas contas nas 2 plataformas para ter acesso ao maior numero de produtos e maximizar seus ganhos como afiliado!
           </p>
         </div>
 

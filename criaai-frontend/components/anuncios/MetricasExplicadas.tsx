@@ -39,29 +39,20 @@ export default function MetricasExplicadas({ m, nome, periodo }: { m: Metricas; 
       <div style={{ fontSize: 13, color: 'var(--muted2)', marginBottom: 12 }}>
         Quatro números que mostram se o anúncio está funcionando. Valem para: <b>{nome}</b> ({periodo}). A cor mostra se está bom, em atenção ou ruim.
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: 12 }}>
+      {/* As 4 na mesma linha, compactas (pedido do Breno, 05/12/2026). No celular ficam 2 por linha. */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
         {ITENS.map(function(it) {
           const a = avaliar(it.id, m)
           const c = COR[a.nivel]
           return (
-            <div key={it.id} style={{ ...cartao, padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                  <span style={{ fontSize: 22 }} aria-hidden="true">{it.icone}</span>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontFamily: 'Syne, sans-serif', fontWeight: 800, fontSize: 16, lineHeight: 1.15 }}>{it.nome}</div>
-                    <div style={{ fontSize: 11.5, color: 'var(--muted2)', fontWeight: 700 }}>{it.sigla}</div>
-                  </div>
-                </div>
-                <span style={{ background: c.bg, color: c.fg, border: '1px solid ' + c.borda, borderRadius: 999, padding: '3px 10px', fontSize: 11.5, fontWeight: 800, whiteSpace: 'nowrap' }}>{c.rotulo}</span>
+            <div key={it.id} title={it.oQue + ' ' + it.meta} style={{ ...cartao, padding: 12, display: 'flex', flexDirection: 'column', gap: 6, borderTop: '3px solid ' + c.fg }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                <span style={{ fontSize: 15 }} aria-hidden="true">{it.icone}</span>
+                <span style={{ fontWeight: 800, fontSize: 13.5, lineHeight: 1.15 }}>{it.nome}</span>
               </div>
-              <div style={{ fontSize: 30, fontWeight: 800, letterSpacing: '-0.5px', lineHeight: 1 }}>{valorMetrica(it.id, m)}</div>
-              <div style={{ fontSize: 13, lineHeight: 1.55 }}>{it.oQue}</div>
-              <div style={{ fontSize: 12.5, lineHeight: 1.5, color: 'var(--muted2)', background: 'var(--surface2)', borderRadius: 10, padding: '8px 10px' }}>
-                <b>Exemplo:</b> {it.exemplo}
-              </div>
-              <div style={{ fontSize: 12.5, fontWeight: 700, lineHeight: 1.5 }}>🎯 {it.meta}</div>
-              <div style={{ fontSize: 12.5, lineHeight: 1.5, color: c.fg, fontWeight: 600 }}>{a.dica}</div>
+              <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: '-0.5px', lineHeight: 1 }}>{valorMetrica(it.id, m)}</div>
+              <span style={{ alignSelf: 'flex-start', background: c.bg, color: c.fg, border: '1px solid ' + c.borda, borderRadius: 999, padding: '2px 9px', fontSize: 11, fontWeight: 800, whiteSpace: 'nowrap' }}>{c.rotulo}</span>
+              <div style={{ fontSize: 11.5, lineHeight: 1.4, color: 'var(--muted2)' }}>🎯 {it.meta}</div>
             </div>
           )
         })}
