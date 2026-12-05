@@ -487,7 +487,7 @@ export default function EbookPage() {
           themeId: form.themeId || undefined,
         }),
       })
-      const data = await res.json()
+      const data = await res.json().catch(function() { return { error: 'O ebook está demorando mais que o normal. Espere alguns minutos e veja em Meus ebooks antes de tentar de novo.' } })
       if (!res.ok) {
         if (data.requiresPlan) { setHasSubscription(false) }
         else if (data.upgradeRequired) { setUpgradeRequired(true); setError(data.details ?? 'Limite atingido.') }
@@ -533,7 +533,7 @@ export default function EbookPage() {
           author: capaAuthor || undefined,
         }),
       })
-      const data = await res.json()
+      const data = await res.json().catch(function() { return { error: 'A capa demorou demais. Tente de novo.' } })
       if (!res.ok) {
         setCapaError(data.error ?? 'Erro ao gerar a capa.')
         return

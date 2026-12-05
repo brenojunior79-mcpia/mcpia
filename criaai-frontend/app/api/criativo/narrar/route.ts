@@ -4,7 +4,7 @@ import { usuarioCriativo, msgBloqueioCriativo } from '@/lib/criativoAuth'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
-export const maxDuration = 60
+export const maxDuration = 180
 
 // Vozes da OpenAI (todas falam portugues)
 const VOZES = ['onyx', 'echo', 'ash', 'verse', 'nova', 'shimmer', 'coral', 'sage']

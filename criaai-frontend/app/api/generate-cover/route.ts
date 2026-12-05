@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+export const maxDuration = 180
 import { createClient } from '@/lib/supabase-server'
 import { gerarImagemOpenAI, mensagemAmigavelImagem } from '@/lib/openaiImage'
 

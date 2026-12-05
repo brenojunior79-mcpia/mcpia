@@ -5,7 +5,7 @@ import { alinharPalavras } from '@/lib/criativoAlinhar'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
-export const maxDuration = 60
+export const maxDuration = 180
 
 // Recebe o audio da narracao e devolve cada palavra com o tempo em que e falada (para as legendas)
 export async function POST(req: NextRequest) {

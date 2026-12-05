@@ -3,6 +3,7 @@ import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { createClient as createAdminClient } from '@supabase/supabase-js'
 
+export const maxDuration = 300
 const GAMMA_API_URL = 'https://public-api.gamma.app/v1.0/generations'
 const GAMMA_API_KEY = process.env.GAMMA_API_KEY!
 
@@ -32,7 +33,7 @@ async function startGammaGeneration(prompt: string, title: string, targetAudienc
     textOptions: {
       language: getGammaLanguage(language),
       tone: tone || 'professional',
-      audience: targetAudience || 'general audience',
+      audience: String(targetAudience || 'general audience').slice(0, 480),
     },
   }
   if (themeId) body.themeId = themeId

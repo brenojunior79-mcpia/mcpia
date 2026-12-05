@@ -36,11 +36,20 @@ export function videosQueCabem(duracaoNarracao: number, quantos: number): number
 
 let ffmpegPronto: FFmpeg | null = null
 
+// Nao deixa uma etapa travar para sempre (o aluno ficava parado em 93%)
+export function comLimite<T>(p: Promise<T>, ms: number, aoEstourar?: () => void): Promise<T> {
+  return new Promise<T>(function(ok, falha) {
+    const t = setTimeout(function() { aoEstourar && aoEstourar(); falha(new Error('Demorou demais')) }, ms)
+    p.then(function(v) { clearTimeout(t); ok(v) }, function(e) { clearTimeout(t); falha(e) })
+  })
+}
+
 export async function carregarEditor(onEtapa?: (t: string) => void): Promise<FFmpeg> {
   if (ffmpegPronto) return ffmpegPronto
   onEtapa && onEtapa('Carregando o editor (so na primeira vez)...')
   const ff = new FFmpeg()
-  await ff.load({ coreURL: '/ffmpeg/ffmpeg-core.js', wasmURL: '/ffmpeg/ffmpeg-core.wasm' })
+  // Em computador fraco ou navegador antigo o carregamento pode travar: desiste depois de 60 s
+  await comLimite(ff.load({ coreURL: '/ffmpeg/ffmpeg-core.js', wasmURL: '/ffmpeg/ffmpeg-core.wasm' }), 60000, function() { try { ff.terminate() } catch (e) {} })
   ffmpegPronto = ff
   return ff
 }
@@ -111,6 +120,7 @@ export function duracaoDoAudio(blob: Blob): Promise<number> {
     a.onloadedmetadata = function() { const d = a.duration; URL.revokeObjectURL(url); isFinite(d) && d > 0 ? resolve(d) : reject(new Error('duracao invalida')) }
     a.onerror = function() { URL.revokeObjectURL(url); reject(new Error('audio invalido')) }
     a.src = url
+    setTimeout(function() { reject(new Error('Não consegui ler o áudio. Tente outro arquivo.')) }, 15000)
   })
 }
 
@@ -127,7 +137,7 @@ export async function montarCriativo(ff: FFmpeg, o: OpcoesRender): Promise<Blob>
   const seg = total / n
   const d = n > 1 ? Math.min(DURACAO_TRANSICAO, seg / 3) : 0
   const arquivos: string[] = []
-  const grava = async function(nome: string, dados: Uint8Array | string) { await ff.writeFile(nome, dados as any); arquivos.push(nome) }
+  const grava = async function(nome: string, dados: Uint8Array | string) { await comLimite(ff.writeFile(nome, dados as any), 45000, function() { try { ff.terminate() } catch (e) {} ffmpegPronto = null }); arquivos.push(nome) }
 
   const aoLog = function(e: { message: string }) {
     const m = /time=(\d+):(\d+):(\d+\.?\d*)/.exec(e.message)
@@ -148,7 +158,7 @@ export async function montarCriativo(ff: FFmpeg, o: OpcoesRender): Promise<Blob>
     if (comLegenda) {
       try { await ff.createDir('/fonts') } catch (e) {}
       const fonte = new Uint8Array(await (await fetch('/fonts/Montserrat-ExtraBold.ttf')).arrayBuffer())
-      await ff.writeFile('/fonts/Montserrat-ExtraBold.ttf', fonte); arquivos.push('/fonts/Montserrat-ExtraBold.ttf')
+      await comLimite(ff.writeFile('/fonts/Montserrat-ExtraBold.ttf', fonte), 30000, function() { try { ff.terminate() } catch (e) {} ffmpegPronto = null }); arquivos.push('/fonts/Montserrat-ExtraBold.ttf')
       await grava('legenda.ass', gerarAss(o.palavras as Palavra[], w, h, o.estiloLegenda, !!o.avatar))
     }
 
@@ -215,29 +225,29 @@ export async function montarCriativo(ff: FFmpeg, o: OpcoesRender): Promise<Blob>
       '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', '-y', 'saida.mp4')
 
     o.onProgresso(0.02, 'Montando o video...')
-    const code = await ff.exec(args)
+    const code = await comLimite(ff.exec(args), Math.max(240000, total * 20000), function() { try { ff.terminate() } catch (e) {} ffmpegPronto = null })
     if (code !== 0) throw new Error('O editor nao conseguiu montar o video (codigo ' + code + ').')
-    const out = (await ff.readFile('saida.mp4')) as Uint8Array
+    const out = (await comLimite(ff.readFile('saida.mp4'), 30000, function() { try { ff.terminate() } catch (e) {} ffmpegPronto = null })) as Uint8Array
     arquivos.push('saida.mp4')
     o.onProgresso(1, 'Pronto!')
     return new Blob([out as any], { type: 'video/mp4' })
   } finally {
     ff.off('log', aoLog)
-    for (const a of arquivos) { try { await ff.deleteFile(a) } catch (e) {} }
+    for (const a of arquivos) { try { await comLimite(ff.deleteFile(a), 2000) } catch (e) {} }
   }
 }
 
 // Reduz o audio (mono, 48 kbps) para caber no envio das legendas (limite de 4 MB)
 export async function compactarAudio(ff: FFmpeg, blob: Blob): Promise<Blob> {
-  await ff.writeFile('in.aud', new Uint8Array(await blob.arrayBuffer()))
+  await comLimite(ff.writeFile('in.aud', new Uint8Array(await blob.arrayBuffer())), 20000, function() { try { ff.terminate() } catch (e) {} ffmpegPronto = null })
   try {
-    const code = await ff.exec(['-i', 'in.aud', '-vn', '-ac', '1', '-ar', '16000', '-b:a', '48k', '-y', 'out.mp3'])
+    const code = await comLimite(ff.exec(['-i', 'in.aud', '-vn', '-ac', '1', '-ar', '16000', '-b:a', '48k', '-y', 'out.mp3']), 60000, function() { try { ff.terminate() } catch (e) {} ffmpegPronto = null })
     if (code !== 0) throw new Error('Nao foi possivel preparar o audio.')
-    const out = (await ff.readFile('out.mp3')) as Uint8Array
+    const out = (await comLimite(ff.readFile('out.mp3'), 20000, function() { try { ff.terminate() } catch (e) {} ffmpegPronto = null })) as Uint8Array
     return new Blob([out as any], { type: 'audio/mpeg' })
   } finally {
-    try { await ff.deleteFile('in.aud') } catch (e) {}
-    try { await ff.deleteFile('out.mp3') } catch (e) {}
+    try { await comLimite(ff.deleteFile('in.aud'), 2000) } catch (e) {}
+    try { await comLimite(ff.deleteFile('out.mp3'), 2000) } catch (e) {}
   }
 }
 
@@ -245,14 +255,14 @@ export async function compactarAudio(ff: FFmpeg, blob: Blob): Promise<Blob> {
 export async function acelerarAudio(ff: FFmpeg, blob: Blob, velocidade: number): Promise<Blob> {
   const v = Math.min(2, Math.max(0.5, velocidade))
   if (Math.abs(v - 1) < 0.001) return blob
-  await ff.writeFile('vel_in.aud', new Uint8Array(await blob.arrayBuffer()))
+  await comLimite(ff.writeFile('vel_in.aud', new Uint8Array(await blob.arrayBuffer())), 15000, function() { try { ff.terminate() } catch (e) {} ffmpegPronto = null })
   try {
-    const code = await ff.exec(['-i', 'vel_in.aud', '-vn', '-filter:a', 'atempo=' + v.toFixed(3), '-ar', '44100', '-b:a', '128k', '-y', 'vel_out.mp3'])
+    const code = await comLimite(ff.exec(['-i', 'vel_in.aud', '-vn', '-filter:a', 'atempo=' + v.toFixed(3), '-ar', '44100', '-b:a', '128k', '-y', 'vel_out.mp3']), 40000, function() { try { ff.terminate() } catch (e) {} ffmpegPronto = null })
     if (code !== 0) throw new Error('Nao foi possivel mudar a velocidade do audio.')
-    const out = (await ff.readFile('vel_out.mp3')) as Uint8Array
+    const out = (await comLimite(ff.readFile('vel_out.mp3'), 20000, function() { try { ff.terminate() } catch (e) {} ffmpegPronto = null })) as Uint8Array
     return new Blob([out as any], { type: 'audio/mpeg' })
   } finally {
-    try { await ff.deleteFile('vel_in.aud') } catch (e) {}
-    try { await ff.deleteFile('vel_out.mp3') } catch (e) {}
+    try { await comLimite(ff.deleteFile('vel_in.aud'), 2000) } catch (e) {}
+    try { await comLimite(ff.deleteFile('vel_out.mp3'), 2000) } catch (e) {}
   }
 }

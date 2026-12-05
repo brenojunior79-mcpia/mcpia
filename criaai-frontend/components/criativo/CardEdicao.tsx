@@ -155,7 +155,7 @@ export default function CardEdicao({ clipes, narracao, onIrVideos, onIrNarracao,
         const fd = new FormData()
         fd.append('audio', para, 'narracao.mp3')
         if (audioFonte.texto) fd.append('dica', audioFonte.texto.slice(0, 3500))
-        const r = await fetch('/api/criativo/legendas', { method: 'POST', body: fd })
+        const r = await fetch('/api/criativo/legendas', { method: 'POST', body: fd, signal: AbortSignal.timeout(120000) }).catch(function() { throw new Error('A internet demorou para criar as legendas. Tente de novo ou desligue as legendas.') })
         const j = await r.json().catch(function() { return {} })
         if (!r.ok) throw new Error(j.error || 'Não foi possível criar as legendas. Tente de novo ou desligue as legendas.')
         palavras = j.palavras
@@ -163,7 +163,11 @@ export default function CardEdicao({ clipes, narracao, onIrVideos, onIrNarracao,
 
       let musica: Blob | null = null
       if (faixa === 'minha') musica = minhaMusica
-      else if (faixa) musica = await (await fetch(faixa)).blob()
+      else if (faixa) {
+        const rm = await fetch(faixa, { signal: AbortSignal.timeout(60000) }).catch(function() { return null })
+        if (!rm || !rm.ok) throw new Error('Não consegui baixar a música. Escolha outra ou tente sem música.')
+        musica = await rm.blob()
+      }
 
       // Videos da galeria / links: baixa agora (so os escolhidos)
       const blobsClipes: Blob[] = []
@@ -172,7 +176,7 @@ export default function CardEdicao({ clipes, narracao, onIrVideos, onIrNarracao,
         let b: Blob | undefined = c.blob || blobsBaixados.current[c.id]
         if (!b) {
           setEtapa('Baixando os vídeos (' + (i + 1) + ' de ' + clipes.length + ')...'); setFracao(0.02 + 0.03 * (i / clipes.length))
-          const r = await fetch(c.origem === 'vecteezy' ? '/api/criativo/videos/arquivo?id=' + encodeURIComponent(c.fonte || '') : (c.fonte || c.url))
+          const r = await fetch(c.origem === 'vecteezy' ? '/api/criativo/videos/arquivo?id=' + encodeURIComponent(c.fonte || '') : (c.fonte || c.url), { signal: AbortSignal.timeout(90000) }).catch(function() { throw new Error('A internet demorou para baixar o vídeo "' + c.nome + '". Tente de novo.') })
           if (!r.ok) throw new Error('Não consegui baixar o vídeo "' + c.nome + '". Tire-o da lista e tente de novo.')
           b = await r.blob()
           blobsBaixados.current[c.id] = b

@@ -56,7 +56,7 @@ export default function CardRoteiro({ roteiro, setRoteiro, roteiroId, setRoteiro
       try {
         await fetch('/api/criativo/roteiros', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, ...novo }) })
         setSalvos(function(l) { return l ? l.map(function(x) { return x.id === id ? { ...x, ...novo } : x }) : l })
-      } catch (e) {} finally { setSalvando(false) }
+      } catch (e) { setMsg('Não consegui salvar. Confira sua internet e tente de novo.') } finally { setSalvando(false) }
     }, 1200)
   }
 
