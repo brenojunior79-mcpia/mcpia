@@ -1044,6 +1044,8 @@ export default function AtendimentoPage() {
         .at-input { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border2); background: var(--surface2); color: var(--text); font-size: 14px; outline: none; font-family: inherit; transition: border-color .15s, box-shadow .15s; caret-color: #16a34a; }
         .at-input:focus { border-color: #16a34a; box-shadow: 0 0 0 3px rgba(22,163,74,0.15); }
         .at-input::placeholder { color: var(--muted2); }
+        /* iPhone: campo com letra menor que 16px faz o navegador dar zoom ao tocar e a tela fica desenquadrada */
+        @media (max-width: 900px) { .at-input, input, textarea, select { font-size: 16px !important; } }
         @media (max-width: 760px) {
           .at-list { width: 100%; border-right: 0; ${sel ? 'display: none;' : ''} }
           .at-chat { ${sel ? '' : 'display: none;'} }
