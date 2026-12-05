@@ -191,6 +191,16 @@ export default function PlanosPage() {
 
         {isAdmin && <EventosPagamento />}
 
+        <div style={{ marginBottom: 24 }}>
+        <div style={{ background: 'linear-gradient(135deg,rgba(91,78,248,0.10),rgba(91,78,248,0.03))', border: '1px solid rgba(91,78,248,0.22)', borderRadius: 16, padding: '16px 20px', display: 'flex', gap: 14, alignItems: 'flex-start' }}>
+          <div style={{ fontSize: 26, flexShrink: 0, lineHeight: 1 }}>🚀</div>
+          <div>
+            <div style={{ fontWeight: 800, fontSize: 15, color: 'var(--text)', marginBottom: 4 }}>Para que serve o plano?</div>
+            <div style={{ fontSize: 13.5, color: 'var(--muted2)', lineHeight: 1.6 }}>O plano serve para <b>acelerar os seus resultados</b>. Com ele, a inteligência artificial faz o trabalho pesado por você:<br />• <b>Criativos:</b> cria os vídeos dos seus anúncios, prontos para subir no Facebook.<br />• <b>Ebooks:</b> cria o seu próprio produto, do jeito que você quiser.<br />• <b>Sites:</b> cria a página de vendas do seu produto em poucos segundos.<br />• <b>Pro e Premium:</b> acompanham os seus anúncios aqui dentro, no menu Gerenciando seus anúncios, com análise da IA.<br />• <b>Premium:</b> também tem o Grupo VIP no WhatsApp com o Breno.<br />Assim você economiza tempo e coloca os anúncios no ar mais rápido.</div>
+          </div>
+        </div>
+        </div>
+
         {/* Banner cronometro de boas-vindas */}
         {showTimer && timer && (
           <div style={{

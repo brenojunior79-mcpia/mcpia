@@ -631,6 +631,16 @@ export default function EbookPage() {
           )}
         </div>
 
+        <div style={{ marginBottom: 24 }}>
+        <div style={{ background: 'linear-gradient(135deg,rgba(91,78,248,0.10),rgba(91,78,248,0.03))', border: '1px solid rgba(91,78,248,0.22)', borderRadius: 16, padding: '16px 20px', display: 'flex', gap: 14, alignItems: 'flex-start' }}>
+          <div style={{ fontSize: 26, flexShrink: 0, lineHeight: 1 }}>💡</div>
+          <div>
+            <div style={{ fontWeight: 800, fontSize: 15, color: 'var(--text)', marginBottom: 4 }}>Você tem duas opções</div>
+            <div style={{ fontSize: 13.5, color: 'var(--muted2)', lineHeight: 1.6 }}>Caso não queira trabalhar com os produtos do menu <b>Produtos em Alta</b>, você pode trabalhar com o <b>seu próprio produto</b>. Aqui a IA cria o seu produto do jeito que você quiser.<br />Então você escolhe: <b>1)</b> trabalhar com os Produtos em Alta, se afiliando a eles, ou <b>2)</b> trabalhar com o seu próprio produto, criado aqui.</div>
+          </div>
+        </div>
+        </div>
+
         {/* Aula */}
         <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 18, overflow: 'hidden', boxShadow: 'var(--shadow-sm)', marginBottom: 24 }}>
           <div style={{ padding: '16px 20px', display: 'flex', alignItems: 'center', gap: 12, borderBottom: '1px solid var(--border)' }}>

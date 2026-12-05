@@ -357,7 +357,7 @@ export default function EstruturaExpressPage() {
                   <PlayerVimeo videoId={aula.video_id} title={aula.titulo} radius={0} />
                 ) : (
                 <div className="ee-poster" style={{ position: 'relative', width: '100%', paddingBottom: '56.25%', height: 0, background: 'linear-gradient(135deg,#1e1b4b,#7c2d12)' }}>
-                    <div onClick={function() { setTocando(aula.id) }} role="button" aria-label={'Assistir ' + aula.titulo} style={{ position: 'absolute', inset: 0, cursor: 'pointer', backgroundImage: th ? 'url(' + th.img + ')' : undefined, backgroundSize: 'cover', backgroundPosition: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <div onClick={function() { setTocando(aula.id) }} role="button" aria-label={'Assistir ' + aula.titulo} style={{ position: 'absolute', inset: 0, cursor: 'pointer', backgroundImage: th ? 'url(' + th.img + ')' : undefined, backgroundSize: 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                       <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(0,0,0,0.05), rgba(0,0,0,0.55))' }} />
                       <div className="ee-play ee-cta" style={{ position: 'relative', width: 78, height: 78, borderRadius: '50%', background: 'linear-gradient(135deg,#f59e0b,#f97316)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 32, paddingLeft: 6 }}>▶</div>
                       <div style={{ position: 'absolute', left: 16, bottom: 12, right: 16, color: '#fff', fontWeight: 800, fontSize: 'clamp(14px, 2.4vw, 19px)', textShadow: '0 2px 8px rgba(0,0,0,0.6)' }}>Aula {atual + 1} · {aula.titulo}</div>
@@ -405,7 +405,7 @@ export default function EstruturaExpressPage() {
                     const t = thumbs[a.video_id]
                     return (
                       <div key={a.id} onClick={function() { irPara(i) }} className="ee-item ee-in" style={{ animationDelay: (0.1 + i * 0.07) + 's', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 12, padding: 10, borderRadius: 14, border: on ? '2px solid #f97316' : '2px solid transparent', background: on ? 'rgba(249,115,22,0.10)' : 'var(--surface2)' }}>
-                        <div style={{ position: 'relative', width: 84, height: 48, borderRadius: 8, flexShrink: 0, overflow: 'hidden', background: 'linear-gradient(135deg,#1e1b4b,#7c2d12)', backgroundImage: t ? 'url(' + t.img + ')' : undefined, backgroundSize: 'cover', backgroundPosition: 'center' }}>
+                        <div style={{ position: 'relative', width: 84, height: 48, borderRadius: 8, flexShrink: 0, overflow: 'hidden', background: 'linear-gradient(135deg,#1e1b4b,#7c2d12)', backgroundImage: t ? 'url(' + t.img + ')' : undefined, backgroundSize: 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' }}>
                           <div style={{ position: 'absolute', left: 4, top: 4, width: 22, height: 22, borderRadius: '50%', background: feitas[a.id] ? '#16a34a' : 'rgba(0,0,0,0.62)', color: '#fff', fontSize: 12, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                             {feitas[a.id] ? <span className="ee-pop">✓</span> : i + 1}
                           </div>

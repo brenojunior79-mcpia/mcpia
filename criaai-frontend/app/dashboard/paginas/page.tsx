@@ -255,6 +255,15 @@ export default function PaginasPage() {
         <div className={styles.title}>Criador de site</div>
         <div className={styles.sub}>Crie paginas de alta conversao com IA em segundos</div>
       </div>
+      <div style={{ margin: '0 24px 20px' }}>
+        <div style={{ background: 'linear-gradient(135deg,rgba(91,78,248,0.10),rgba(91,78,248,0.03))', border: '1px solid rgba(91,78,248,0.22)', borderRadius: 16, padding: '16px 20px', display: 'flex', gap: 14, alignItems: 'flex-start' }}>
+          <div style={{ fontSize: 26, flexShrink: 0, lineHeight: 1 }}>🌐</div>
+          <div>
+            <div style={{ fontWeight: 800, fontSize: 15, color: 'var(--text)', marginBottom: 4 }}>Próximo passo: o seu site</div>
+            <div style={{ fontSize: 13.5, color: 'var(--muted2)', lineHeight: 1.6 }}>Depois de gerar o seu produto no <b>Gerador de Ebook</b>, agora você precisa gerar o <b>site</b> dele. É a página de vendas: o lugar onde a pessoa conhece o seu produto e compra. A IA monta tudo para você em poucos segundos.</div>
+          </div>
+        </div>
+      </div>
 
       <div style={{ margin: '0 24px 20px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 18, overflow: 'hidden', boxShadow: 'var(--shadow-sm)' }}>
         <div style={{ padding: '16px 20px', display: 'flex', alignItems: 'center', gap: 12, borderBottom: '1px solid var(--border)' }}>
