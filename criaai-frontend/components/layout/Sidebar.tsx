@@ -179,7 +179,7 @@ export default function Sidebar({ profile, user }: { profile: any, user: any }) 
     { href: '/dashboard/criativos-manuais', icon: 'ti-video', label: 'Criativos Manuais', locked: false, secao: 'Passo 2 · Crie seus criativos' },
     { href: '/dashboard/criativo', icon: 'ti-sparkles', label: 'Gerador de Criativos', locked: novoSemPlano && videosUsed >= 2 + videosExtra, lockStatus: 'Em atualizacao', secao: 'Passo 2 · Crie seus criativos' },
     { href: '/dashboard/vendas', icon: 'ti-rocket', label: 'Vendendo no Automatico', locked: false, secao: 'Passo 3 · Ative e venda' },
-    { href: '/dashboard/anuncios', icon: 'ti-brand-meta', label: 'Gerenciando seus anúncios', locked: anunciosSemClique, lockStatus: 'Em atualizacao', lockHint: statusAnu === 'plano', badge: 'NOVO', tone: 'blue', secao: 'Passo 3 · Ative e venda' },
+    { href: '/dashboard/anuncios', icon: 'ti-cash', label: 'Gerenciando seus anúncios', locked: anunciosSemClique, lockStatus: 'Em atualizacao', lockHint: statusAnu === 'plano', badge: 'NOVO', tone: 'blue', secao: 'Passo 3 · Ative e venda' },
     { href: '/dashboard/ebook', icon: 'ti-book-2', label: 'Gerador de Ebook', locked: false, secao: 'Seu produto · Venda o seu próprio produto' },
     { href: '/dashboard/paginas', icon: 'ti-layout', label: 'Gerador de Site', locked: novoSemPlano, lockStatus: 'Em atualizacao', secao: 'Seu produto · Venda o seu próprio produto' },
     { href: '/dashboard/criativo', icon: 'ti-sparkles', label: 'Gerador de Criativos', locked: novoSemPlano && videosUsed >= 2 + videosExtra, lockStatus: 'Em atualizacao', secao: 'Seu produto · Venda o seu próprio produto' },
