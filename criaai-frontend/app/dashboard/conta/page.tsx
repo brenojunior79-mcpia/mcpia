@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase-browser'
 
 const cartao: React.CSSProperties = { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 16, padding: 20, boxShadow: 'var(--shadow-sm)' }
-const titulo: React.CSSProperties = { fontFamily: 'Syne, sans-serif', fontSize: 16, fontWeight: 800, margin: '0 0 14px' }
+const titulo: React.CSSProperties = { fontFamily: 'Inter, sans-serif', fontSize: 17, fontWeight: 700, letterSpacing: '-0.01em', margin: '0 0 14px' }
 const campo: React.CSSProperties = { width: '100%', padding: '11px 13px', borderRadius: 10, border: '1px solid var(--border2)', background: 'var(--surface2)', color: 'var(--text)', fontSize: 14, boxSizing: 'border-box' }
 const botao: React.CSSProperties = { cursor: 'pointer', border: 0, borderRadius: 10, padding: '11px 18px', fontWeight: 800, fontSize: 14, background: 'var(--accent)', color: '#fff' }
 
@@ -133,12 +133,15 @@ export default function ContaPage() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {compras.map(function(c, i) {
                 return (
-                  <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, background: 'var(--surface2)', borderRadius: 12, padding: '12px 14px' }}>
-                    <div>
-                      <div style={{ fontSize: 14, fontWeight: 800 }}>{c.nome}</div>
+                  <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, background: 'var(--surface2)', borderRadius: 14, padding: '12px 14px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
+                      <img src={c.nome === 'Estrutura Express' ? '/express/logo-express-icone.png' : '/icon-192.png'} alt="" style={{ width: 56, height: 56, borderRadius: 12, objectFit: 'cover', flexShrink: 0, background: c.nome === 'Estrutura Express' ? 'linear-gradient(135deg,#2a1b05,#5a3208)' : '#0b0d2a', padding: c.nome === 'Estrutura Express' ? 6 : 0, boxSizing: 'border-box' }} />
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontFamily: 'Inter, sans-serif', fontSize: 15, fontWeight: 700, letterSpacing: '-0.01em' }}>{c.nome}</div>
                       <div style={{ fontSize: 12.5, color: 'var(--muted2)', marginTop: 2 }}>{c.data ? new Date(c.data).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }) : ''}</div>
                     </div>
-                    <div style={{ textAlign: 'right' }}>
+                    </div>
+                    <div style={{ textAlign: 'right', whiteSpace: 'nowrap', flexShrink: 0 }}>
                       {c.valor !== null && <div style={{ fontSize: 14, fontWeight: 800 }}>{Number(c.valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</div>}
                       <span style={{ fontSize: 11.5, fontWeight: 800, color: c.reembolsada ? 'var(--red)' : 'var(--green)' }}>{c.reembolsada ? 'Reembolsada' : 'Pago'}</span>
                     </div>
