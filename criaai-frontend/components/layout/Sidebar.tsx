@@ -180,10 +180,10 @@ export default function Sidebar({ profile, user }: { profile: any, user: any }) 
     { href: '/dashboard/criativo', icon: 'ti-sparkles', label: 'Gerador de Criativos', locked: novoSemPlano && videosUsed >= 2 + videosExtra, lockStatus: 'Em atualizacao', secao: 'Passo 2 · Crie seus criativos' },
     { href: '/dashboard/vendas', icon: 'ti-rocket', label: 'Vendendo no Automatico', locked: false, secao: 'Passo 3 · Ative e venda' },
     { href: '/dashboard/anuncios', icon: 'ti-cash', label: 'Gerenciando seus anúncios', locked: anunciosSemClique, lockStatus: 'Em atualizacao', lockHint: statusAnu === 'plano', secao: 'Passo 3 · Ative e venda' },
-    { href: '/dashboard/ebook', icon: 'ti-book-2', label: 'Gerador de Ebook', locked: false, secao: 'Seu produto · Venda o seu próprio produto' },
-    { href: '/dashboard/paginas', icon: 'ti-layout', label: 'Gerador de Site', locked: novoSemPlano, lockStatus: 'Em atualizacao', secao: 'Seu produto · Venda o seu próprio produto' },
-    { href: '/dashboard/criativo', icon: 'ti-sparkles', label: 'Gerador de Criativos', locked: novoSemPlano && videosUsed >= 2 + videosExtra, lockStatus: 'Em atualizacao', secao: 'Seu produto · Venda o seu próprio produto' },
-    { href: '/dashboard/estrutura-express', icon: 'ti-bolt', label: 'Estrutura Express', locked: false, secao: 'Seu produto · Venda o seu próprio produto' },
+    { href: '/dashboard/ebook', icon: 'ti-book-2', label: 'Gerador de Ebook', locked: false, secao: 'Venda o seu próprio produto' },
+    { href: '/dashboard/paginas', icon: 'ti-layout', label: 'Gerador de Site', locked: novoSemPlano, lockStatus: 'Em atualizacao', secao: 'Venda o seu próprio produto' },
+    { href: '/dashboard/criativo', icon: 'ti-sparkles', label: 'Gerador de Criativos', locked: novoSemPlano && videosUsed >= 2 + videosExtra, lockStatus: 'Em atualizacao', secao: 'Venda o seu próprio produto' },
+    { href: '/dashboard/estrutura-express', icon: 'ti-bolt', label: 'Estrutura Express', locked: false, secao: 'Venda o seu próprio produto' },
     { href: '/dashboard/aulas', icon: 'ti-device-tv', label: 'Aulas ao Vivo', locked: false, secao: '-' },
     { href: '/dashboard/planos', icon: 'ti-credit-card', label: 'Planos', locked: false, secao: '-' },
     ...((isAdmin || profile?.is_support) ? [{ href: '/dashboard/atendimento', icon: 'ti-brand-whatsapp', label: 'Atendimento WhatsApp', locked: false, badge: 'NOVO', tone: 'green' }] : []),
@@ -262,7 +262,7 @@ export default function Sidebar({ profile, user }: { profile: any, user: any }) 
           }, []).map(function(item: any) {
             if (item.cabecalho) return item.cabecalho === '-'
               ? <div key={item.label} style={{ height: 1, background: 'var(--border)', margin: '10px 10px' }} />
-              : <div key={item.label} style={{ fontSize: 10.5, color: 'var(--muted2)', fontWeight: 500, margin: '12px 12px 3px', lineHeight: 1.3 }}>{item.cabecalho}</div>
+              : <div key={item.label} style={{ fontSize: 10.5, color: 'var(--muted2)', fontWeight: 500, margin: '22px 12px 4px', lineHeight: 1.3 }}>{item.cabecalho}</div>
             if (item.locked) {
               const status = (item as any).lockStatus || 'Em breve'
               return (
