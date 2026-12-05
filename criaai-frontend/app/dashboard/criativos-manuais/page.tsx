@@ -186,15 +186,32 @@ export default function CriativosManuaisPage() {
           <p style={{ fontSize: 14, color: 'var(--muted2)', margin: 0 }}>
             Aprenda a criar seus proprios criativos manualmente, do zero. Arraste ou use as setas para ver as proximas aulas.
           </p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12, marginTop: 16 }}>
-            <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14, padding: '14px 16px' }}>
-              <div style={{ fontWeight: 800, fontSize: 14.5, marginBottom: 4 }}>✍️ Aprenda a fazer criativos do zero</div>
-              <div style={{ fontSize: 13.5, color: 'var(--muted2)', lineHeight: 1.5 }}>Assista as aulas abaixo e faça seus criativos com as suas próprias mãos, passo a passo.</div>
+          {/* Destaque: os 3 jeitos de ter criativos (pedido do Breno em 05/12/2026) */}
+          <div style={{ marginTop: 18, background: 'var(--surface)', border: '2px solid #7c5cfc', borderRadius: 18, padding: 22, boxShadow: '0 10px 30px rgba(124,92,252,.12)' }}>
+            <div style={{ fontWeight: 800, fontSize: 18, marginBottom: 4 }}>✨ Você tem 3 jeitos de ter os seus criativos</div>
+            <div style={{ fontSize: 14, color: 'var(--muted2)', marginBottom: 18 }}>Escolha o que for mais fácil para você. Pode usar os três juntos.</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 22, alignItems: 'start' }}>
+              <div>
+              <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 14, padding: '14px 16px', marginBottom: 10 }}>
+                <div style={{ flex: 'none', width: 30, height: 30, borderRadius: '50%', background: '#7c5cfc', color: '#fff', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>1</div>
+                <div><div style={{ fontWeight: 800, fontSize: 15, marginBottom: 2 }}>Pegue o material pronto do produto</div><div style={{ fontSize: 13.5, color: 'var(--muted2)', lineHeight: 1.45 }}>Vá em <a href="/dashboard/produtos" style={{ color: '#7c5cfc', fontWeight: 700 }}>Produtos em Alta</a> e clique no botão <b>Material</b> embaixo do produto. Abre uma pasta com imagens, vídeos e depoimentos prontos para usar.</div></div>
+              </div>
+              <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 14, padding: '14px 16px', marginBottom: 10 }}>
+                <div style={{ flex: 'none', width: 30, height: 30, borderRadius: '50%', background: '#7c5cfc', color: '#fff', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>2</div>
+                <div><div style={{ fontWeight: 800, fontSize: 15, marginBottom: 2 }}>Faça você mesmo</div><div style={{ fontSize: 13.5, color: 'var(--muted2)', lineHeight: 1.45 }}>Assista às aulas aqui embaixo e crie seus criativos passo a passo.</div></div>
+              </div>
+              <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 14, padding: '14px 16px', marginBottom: 10 }}>
+                <div style={{ flex: 'none', width: 30, height: 30, borderRadius: '50%', background: '#7c5cfc', color: '#fff', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>3</div>
+                <div><div style={{ fontWeight: 800, fontSize: 15, marginBottom: 2 }}>Deixe a IA fazer por você</div><div style={{ fontSize: 13.5, color: 'var(--muted2)', lineHeight: 1.45 }}>No <a href="/dashboard/criativo" style={{ color: '#7c5cfc', fontWeight: 700 }}>Gerador de Criativos</a> você gera vários criativos em minutos.</div></div>
+              </div>
+              </div>
+              <div style={{ position: 'relative', width: 260, maxWidth: '70%', margin: '0 auto' }}>
+                <img src="/criativos/card-material.png" alt="Card do produto com o botão Material" style={{ width: '100%', borderRadius: 16, boxShadow: '0 12px 30px rgba(0,0,0,.12)', display: 'block' }} />
+                <div style={{ position: 'absolute', right: '3%', bottom: '3.5%', width: '38%', height: '7%', border: '3px solid #ef4444', borderRadius: 12 }} />
+                <svg viewBox="0 0 120 90" style={{ position: 'absolute', right: -64, bottom: 6, width: 110, height: 82 }}><path d="M110 8 C 80 10, 50 30, 22 62" stroke="#ef4444" strokeWidth="6" fill="none" strokeLinecap="round" /><path d="M10 74 L 36 66 L 18 46 Z" fill="#ef4444" /></svg>
+                <div style={{ position: 'absolute', right: -40, bottom: 88, background: '#ef4444', color: '#fff', fontWeight: 800, fontSize: 13, padding: '6px 10px', borderRadius: 10, whiteSpace: 'nowrap' }}>Clique aqui no Material</div>
+              </div>
             </div>
-            <a href="/dashboard/criativo" style={{ background: 'var(--surface)', border: '1px solid var(--accent)', borderRadius: 14, padding: '14px 16px', textDecoration: 'none', color: 'var(--text)', display: 'block' }}>
-              <div style={{ fontWeight: 800, fontSize: 14.5, marginBottom: 4 }}>⚡ Quer fazer mais rápido?</div>
-              <div style={{ fontSize: 13.5, color: 'var(--muted2)', lineHeight: 1.5 }}>Caso queira automatizar a criação dos criativos, vá no <b style={{ color: 'var(--accent)' }}>Gerador de Criativos</b> e gere vários criativos em minutos.</div>
-            </a>
           </div>
         </div>
 

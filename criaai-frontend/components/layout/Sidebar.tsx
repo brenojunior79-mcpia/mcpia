@@ -173,17 +173,19 @@ export default function Sidebar({ profile, user }: { profile: any, user: any }) 
   const navItemsBase = [
     { href: '/dashboard', icon: 'ti-home', label: 'Painel do Aluno', locked: false },
     { href: '/dashboard/chat', icon: 'ti-brand-whatsapp', label: 'Suporte', locked: false, badge: 'NOVO', tone: 'whatsapp' },
-    { href: '/dashboard/plataformas', icon: 'ti-building-store', label: 'Plataformas', locked: false },
-    { href: '/dashboard/produtos', icon: 'ti-flame', label: 'Produtos em Alta', locked: false },
-    { href: '/dashboard/ebook', icon: 'ti-book-2', label: 'Gerador de Ebook', locked: false },
-    { href: '/dashboard/paginas', icon: 'ti-layout', label: 'Gerador de Site', locked: novoSemPlano, lockStatus: 'Em atualizacao' },
-    { href: '/dashboard/criativo', icon: 'ti-sparkles', label: 'Gerador de Criativos', locked: novoSemPlano && videosUsed >= 2 + videosExtra, lockStatus: 'Em atualizacao' },
-    { href: '/dashboard/criativos-manuais', icon: 'ti-video', label: 'Criativos Manuais', locked: false },
-    { href: '/dashboard/vendas', icon: 'ti-rocket', label: 'Vendendo no Automatico', locked: false },
-    { href: '/dashboard/estrutura-express', icon: 'ti-bolt', label: 'Estrutura Express', locked: false },
-    { href: '/dashboard/anuncios', icon: 'ti-brand-meta', label: 'Gerenciando seus anúncios', locked: anunciosSemClique, lockStatus: 'Em atualizacao', lockHint: statusAnu === 'plano', badge: 'NOVO', tone: 'blue' },
-    { href: '/dashboard/aulas', icon: 'ti-device-tv', label: 'Aulas ao Vivo', locked: false },
-    { href: '/dashboard/planos', icon: 'ti-credit-card', label: 'Planos', locked: false },
+    // Menu por passos (pedido do Breno em 05/12/2026): Passo 1, 2, 3 e Seu produto
+    { href: '/dashboard/plataformas', icon: 'ti-building-store', label: 'Plataformas', locked: false, secao: 'Passo 1 · Plataformas e produtos' },
+    { href: '/dashboard/produtos', icon: 'ti-flame', label: 'Produtos em Alta', locked: false, secao: 'Passo 1 · Plataformas e produtos' },
+    { href: '/dashboard/criativos-manuais', icon: 'ti-video', label: 'Criativos Manuais', locked: false, secao: 'Passo 2 · Crie seus criativos' },
+    { href: '/dashboard/criativo', icon: 'ti-sparkles', label: 'Gerador de Criativos', locked: novoSemPlano && videosUsed >= 2 + videosExtra, lockStatus: 'Em atualizacao', secao: 'Passo 2 · Crie seus criativos' },
+    { href: '/dashboard/vendas', icon: 'ti-rocket', label: 'Vendendo no Automatico', locked: false, secao: 'Passo 3 · Ative e venda' },
+    { href: '/dashboard/anuncios', icon: 'ti-brand-meta', label: 'Gerenciando seus anúncios', locked: anunciosSemClique, lockStatus: 'Em atualizacao', lockHint: statusAnu === 'plano', badge: 'NOVO', tone: 'blue', secao: 'Passo 3 · Ative e venda' },
+    { href: '/dashboard/ebook', icon: 'ti-book-2', label: 'Gerador de Ebook', locked: false, secao: 'Seu produto · Venda o seu próprio produto' },
+    { href: '/dashboard/paginas', icon: 'ti-layout', label: 'Gerador de Site', locked: novoSemPlano, lockStatus: 'Em atualizacao', secao: 'Seu produto · Venda o seu próprio produto' },
+    { href: '/dashboard/criativo', icon: 'ti-sparkles', label: 'Gerador de Criativos', locked: novoSemPlano && videosUsed >= 2 + videosExtra, lockStatus: 'Em atualizacao', secao: 'Seu produto · Venda o seu próprio produto' },
+    { href: '/dashboard/estrutura-express', icon: 'ti-bolt', label: 'Estrutura Express', locked: false, secao: 'Seu produto · Venda o seu próprio produto' },
+    { href: '/dashboard/aulas', icon: 'ti-device-tv', label: 'Aulas ao Vivo', locked: false, secao: '-' },
+    { href: '/dashboard/planos', icon: 'ti-credit-card', label: 'Planos', locked: false, secao: '-' },
     ...((isAdmin || profile?.is_support) ? [{ href: '/dashboard/atendimento', icon: 'ti-brand-whatsapp', label: 'Atendimento WhatsApp', locked: false, badge: 'NOVO', tone: 'green' }] : []),
     ...(isAdmin ? [{ href: '/dashboard/admin', icon: 'ti-shield', label: 'Admin', locked: false }] : []),
     ...(isAdmin ? [{ href: '/dashboard/admin/conversas', icon: 'ti-message-2', label: 'Conversas (Junior)', locked: false }] : []),
@@ -250,11 +252,21 @@ export default function Sidebar({ profile, user }: { profile: any, user: any }) 
 
         {/* Nav */}
         <nav className={styles.nav}>
-          {navItems.filter(function(item) { return HIDDEN_FOR_ALL.indexOf(item.href) === -1 && !(item.href === '/dashboard/anuncios' && !verAnuncios) && !(item.href === '/dashboard/sazonais' && !verSazonais) &&!(!isAdmin && HIDDEN_NON_ADMIN.indexOf(item.href) !== -1) && !(hidePlans && HIDDEN_NEW_USER.indexOf(item.href) !== -1) && !(isAdmin && HIDDEN_ADMIN_ONLY.indexOf(item.href) !== -1) }).map(function(item) {
+          {navItems.filter(function(item) { return HIDDEN_FOR_ALL.indexOf(item.href) === -1 && !(item.href === '/dashboard/anuncios' && !verAnuncios) && !(item.href === '/dashboard/sazonais' && !verSazonais) &&!(!isAdmin && HIDDEN_NON_ADMIN.indexOf(item.href) !== -1) && !(hidePlans && HIDDEN_NEW_USER.indexOf(item.href) !== -1) && !(isAdmin && HIDDEN_ADMIN_ONLY.indexOf(item.href) !== -1) }).reduce(function(acc: any[], item: any) {
+            // Titulo da secao (Passo 1, 2, 3, Seu produto) antes do primeiro item de cada uma
+            const sec = item.secao || ''
+            const ant = acc.length ? (acc[acc.length - 1].secao || '') : ''
+            if (sec && sec !== ant) acc.push({ cabecalho: sec, secao: sec, label: 'sec:' + sec })
+            acc.push(item)
+            return acc
+          }, []).map(function(item: any) {
+            if (item.cabecalho) return item.cabecalho === '-'
+              ? <div key={item.label} style={{ height: 1, background: 'var(--border)', margin: '10px 10px' }} />
+              : <div key={item.label} style={{ fontSize: 12, color: 'var(--muted2)', fontWeight: 600, margin: '14px 12px 4px' }}>{item.cabecalho}</div>
             if (item.locked) {
               const status = (item as any).lockStatus || 'Em breve'
               return (
-                <div key={item.label} className={styles.navItemLocked} title={item.label + ' — ' + status}>
+                <div key={item.label + (item.secao || "")} className={styles.navItemLocked} title={item.label + ' — ' + status}>
                   <i className={'ti ' + item.icon} />
                   <span>{item.label}</span>
                   <span className={styles.lockBadge}><i className="ti ti-lock" /> {status}</span>
@@ -263,7 +275,7 @@ export default function Sidebar({ profile, user }: { profile: any, user: any }) 
             }
             if ((item as any).semClique) {
               return (
-                <div key={item.label} className={styles.navItem} style={{ cursor: 'default' }}>
+                <div key={item.label + (item.secao || "")} className={styles.navItem} style={{ cursor: 'default' }}>
                   <i className={'ti ' + item.icon} />
                   {item.label}
                 </div>
@@ -272,7 +284,7 @@ export default function Sidebar({ profile, user }: { profile: any, user: any }) 
             if ((item as any).highlight) {
               return (
                 <Link
-                  key={item.label}
+                  key={item.label + (item.secao || "")}
                   href={item.href}
                   prefetch={false} onMouseEnter={function() { antecipar(item.href) }} onTouchStart={function() { antecipar(item.href) }}
                   onClick={function() { setMobileOpen(false) }}
@@ -290,7 +302,7 @@ export default function Sidebar({ profile, user }: { profile: any, user: any }) 
             }
             return (
               <Link
-                key={item.label}
+                key={item.label + (item.secao || "")}
                 href={item.href}
                 prefetch={false} onMouseEnter={function() { antecipar(item.href) }} onTouchStart={function() { antecipar(item.href) }}
                 onClick={function() { setMobileOpen(false) }}
