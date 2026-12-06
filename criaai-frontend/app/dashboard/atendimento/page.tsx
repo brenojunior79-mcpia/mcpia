@@ -1462,7 +1462,6 @@ export default function AtendimentoPage() {
                         )}
                         {mostrarEmoji && <EmojiPicker onPick={inserirEmoji} />}
                         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6 }}>
-                          <button title="Emojis" aria-label="Abrir emojis" onClick={function() { setMostrarEmoji(!mostrarEmoji) }} className={'at-ico' + (mostrarEmoji ? ' on' : '')} style={{ width: 42, height: 42, padding: 0, borderRadius: 12, flexShrink: 0 }}><i className="ti ti-mood-smile" style={{ fontSize: 21 }} /></button>
                         <div style={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex' }}>
                         <textarea className="at-input" data-msg="1" rows={2} placeholder={anexo ? 'Legenda (opcional)…' : 'Digite a resposta…'} value={texto} onChange={function(e) { setTexto(e.target.value) }}
                           onKeyDown={function(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (anexo) enviarArquivo(anexo, anexo.name, mimeDe(anexo), texto); else enviar() } }} style={{ resize: 'none', flex: 1, minWidth: 0, borderRadius: 14, padding: '10px 84px 10px 14px', background: 'var(--surface2)' }} />
