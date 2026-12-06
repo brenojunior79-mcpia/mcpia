@@ -72,3 +72,27 @@ function semLinkNemRepeticao(texto: string, primeiro: string, linhasAsc: any[]):
   return 'Entendo' + (primeiro && primeiro !== 'voce' ? ', ' + primeiro : '') + '. Quando fizer sentido pra você, é só me chamar aqui 🙏'
 }
 
+
+// ---------- Trava "so oferece desconto quando a pessoa falar de falta de dinheiro" (ordem do Breno, 05/12/2026) ----------
+// Caso Rosangela: ela so perguntou "e voce mesmo?" e o Junior ja ofereceu desconto. O desconto so pode aparecer se a PESSOA
+// falou de dinheiro curto, de valor alto, de nao ter o valor total ou perguntou por desconto. Se nao falou, qualquer trecho de desconto sai da resposta.
+const FALTA_DINHEIRO = /(sem|n[aã]o\s+(tenho|tem|t[oô]|estou|to|consigo|posso|dou)|falta|faltando|zerad\w*|quebrad\w*|dif[ií]cil)\s+[^.?!\n]{0,28}(dinheiro|grana|valor|condi[cç]|pagar|bolso|din)|dinheiro\s+(t[aá]|est[aá]|anda|ta)\s+(curto|apertad\w*|escasso)|\b(caro|cara|pesa|pesado|apertad[oa]|barato|baratinho|desconto|promo[cç][aã]o|abater|abaixar|diminuir|reduzir|parcel\w+|valor total|mais em conta)\b/i
+
+export function falouDeDinheiro(linhasAsc: any[]): boolean {
+  return (linhasAsc || []).some(function(m: any) {
+    return m && m.direction === 'in' && m.type !== 'system' && FALTA_DINHEIRO.test(corpo(m))
+  })
+}
+
+function jaOfereceuDesconto(linhasAsc: any[]): boolean {
+  return (linhasAsc || []).some(function(m: any) { return m && m.direction !== 'in' && /desconto/i.test(corpo(m)) && /(ajudaria|ajudar[aá]|ajuda).{0,40}entrar|entrar agora|R\$\s?197/i.test(corpo(m)) })
+}
+
+// Tira da resposta qualquer parte de desconto quando a pessoa NAO falou de dinheiro. Se a conversa ja estava no meio da oferta, nao mexe.
+export function barrarDescontoSemPedido(texto: string, linhasAsc: any[]): string {
+  if (!texto) return texto
+  if (!/desconto|R\$\s?197|icnB8VD8AfKqIV1SHX3h/i.test(texto)) return texto
+  if (falouDeDinheiro(linhasAsc) || jaOfereceuDesconto(linhasAsc)) return texto
+  const sobra = limpar(texto)
+  return sobra || 'Posso te ajudar com alguma dúvida sobre a mentoria? 🙏'
+}
