@@ -218,13 +218,10 @@ export async function tratarEventoSequencias(admin: any, eventType: string, payl
       const evs: string[] = Array.isArray(g.eventos) && g.eventos.length ? g.eventos : [g.evento]
       if (g.tipo !== 'evento' || evs.indexOf(eventType) < 0) continue
       if (!passaFiltro({ metodo: g.metodo, produto: g.produto }, info)) continue
-      // Fluxo com varios eventos: quem ja esta dentro dele nao entra de novo por outro evento (ex.: carrinho abandonado e depois Pix gerado)
-      if (evs.length > 1) {
-        const dentro = await admin.from('wa_seq_runs').select('id').eq('seq_id', s.id).eq('wa_id', info.wa).eq('is_test', false).eq('status', 'ativo').limit(1)
-        if (dentro.data && dentro.data.length > 0) continue
-      }
-      // Cobranca gerada ou paga: a mesma pessoa nao entra duas vezes no mesmo fluxo em 24 h (gerou duas cobrancas = recebia a mesma mensagem em dobro)
-      if (eventType === 'invoice.payment_succeeded' || eventType === 'invoice.created') {
+      // A mesma pessoa nao entra de novo no mesmo fluxo em 24 h, por nenhum evento (ativo OU ja concluido).
+      // Antes so barrava quem ainda estava dentro: o fluxo do Pix terminou, passou para o Junior, e minutos depois o
+      // "carrinho abandonado" da mesma pessoa abriu o fluxo de novo e mandou o "Esta ai?" outra vez (caso Mychael, 06/12/2026).
+      {
         const desde = new Date(agora - 24 * 3600 * 1000).toISOString()
         const ja = await admin.from('wa_seq_runs').select('id').eq('seq_id', s.id).eq('wa_id', info.wa).eq('is_test', false).in('status', ['ativo', 'concluido']).gte('created_at', desde).limit(1)
         if (ja.data && ja.data.length > 0) continue
