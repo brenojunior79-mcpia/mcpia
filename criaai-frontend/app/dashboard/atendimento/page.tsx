@@ -217,7 +217,7 @@ export default function AtendimentoPage() {
   const [isAdmin, setIsAdmin] = useState(false)
   const [iaGeral, setIaGeral] = useState(false)
   const [iaAgenda, setIaAgenda] = useState<{ agenda: boolean; inicio: string; fim: string; resumo?: string }>({ agenda: false, inicio: '09:00', fim: '18:00', resumo: '' })
-  const [tab, setTab] = useState<'conversas' | 'atendentes' | 'modelos' | 'disparo' | 'contatos' | 'fluxos' | 'produtos' | 'conhecimento' | 'eventos' | 'webhooks' | 'conexoes'>('conversas')
+  const [tab, setTab] = useState<'conversas' | 'atendentes' | 'modelos' | 'disparo' | 'contatos' | 'fluxos' | 'produtos' | 'conhecimento' | 'eventos' | 'assistente' | 'webhooks' | 'conexoes'>('conversas')
   const [tpls, setTpls] = useState<Tpl[] | null>(null)
   const [disparoAberto, setDisparoAberto] = useState(false)
   const [tplErro, setTplErro] = useState('')
@@ -1088,7 +1088,7 @@ export default function AtendimentoPage() {
 
       {/* Abas */}
       <div className="at-tabs" role="tablist">
-        {([['conversas', 'Conversas', 'messages'], ['eventos', 'Eventos', 'bell'], ['modelos', 'Modelos', 'template'], ['disparo', 'Disparo', 'speakerphone'], ['contatos', 'Contatos', 'address-book'], ['fluxos', 'Fluxos', 'bolt'], ['produtos', 'Produtos', 'shopping-cart'], ['conhecimento', 'Base de conhecimento', 'brain'], ['webhooks', 'Webhooks', 'webhook'], ['conexoes', 'Conexões', 'plug-connected']] as const).filter(function(t) { return (t[0] !== 'fluxos' && t[0] !== 'produtos' && t[0] !== 'conhecimento' && t[0] !== 'disparo' && t[0] !== 'contatos' && t[0] !== 'eventos' && t[0] !== 'webhooks' && t[0] !== 'conexoes') || isAdmin }).map(function(t) {
+        {([['conversas', 'Conversas', 'messages'], ['eventos', 'Eventos', 'bell'], ['assistente', 'Assistente', 'robot'], ['modelos', 'Modelos', 'template'], ['disparo', 'Disparo', 'speakerphone'], ['contatos', 'Contatos', 'address-book'], ['fluxos', 'Fluxos', 'bolt'], ['produtos', 'Produtos', 'shopping-cart'], ['conhecimento', 'Base de conhecimento', 'brain'], ['webhooks', 'Webhooks', 'webhook'], ['conexoes', 'Conexões', 'plug-connected']] as const).filter(function(t) { return (t[0] !== 'fluxos' && t[0] !== 'produtos' && t[0] !== 'conhecimento' && t[0] !== 'disparo' && t[0] !== 'contatos' && t[0] !== 'eventos' && t[0] !== 'assistente' && t[0] !== 'webhooks' && t[0] !== 'conexoes') || isAdmin }).map(function(t) {
           const on = tab === t[0]
           return <button key={t[0]} role="tab" aria-selected={on} className={'at-tab' + (on ? ' on' : '')} onClick={function() { setTab(t[0]); if (t[0] === 'modelos') carregarTpls(); if (t[0] === 'disparo') setDisparoAberto(true) }}><i className={'ti ti-' + t[2]} />{t[1]}{t[0] === 'conversas' && totalNaoLidas > 0 && <span className="at-n">{totalNaoLidas}</span>}</button>
         })}
@@ -1109,6 +1109,24 @@ export default function AtendimentoPage() {
       {tab === 'produtos' && isAdmin && <Produtos />}
       {tab === 'conhecimento' && isAdmin && <BaseConhecimento />}
       {tab === 'eventos' && isAdmin && <Eventos onAbrir={abrirDeEvento} />}
+      {tab === 'assistente' && isAdmin && (
+        <div style={{ padding: '16px 14px', maxWidth: 620 }}>
+          <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 4 }}>Assistente (Júnior)</div>
+          <div style={{ fontSize: 13, color: 'var(--muted2)', marginBottom: 12 }}>Liga ou desliga o assistente de IA nas conversas do WhatsApp.</div>
+          <div className="at-ias">
+            <div className="at-ia-linha">
+              <i className="ti ti-robot" />
+              <div style={{ flex: 1, minWidth: 0 }}>Assistente em todas as conversas<small>{iaGeral ? 'Respondendo sozinho agora' : 'Desligado'}</small></div>
+              <button className={'at-sw' + (iaGeral ? ' on' : '')} role="switch" aria-checked={iaGeral} aria-label="Assistente em todas as conversas" title="Liga ou desliga o assistente de IA em todas as conversas de uma vez (inclusive as novas)" onClick={alternarIAGeral} />
+            </div>
+            <div className="at-ia-linha">
+              <i className="ti ti-clock" />
+              <div style={{ flex: 1, minWidth: 0 }}>Ligar sozinho no horário<small>{iaAgenda.resumo || (iaAgenda.inicio.slice(0, 2) + 'h às ' + iaAgenda.fim.slice(0, 2) + 'h')}</small></div>
+              <button className={'at-sw' + (iaAgenda.agenda ? ' on' : '')} role="switch" aria-checked={iaAgenda.agenda} aria-label="Ligar o assistente sozinho no horário" title="O assistente liga sozinho no horário de atendimento da semana. Fora dele vale o aviso de horário de atendimento." onClick={alternarAgenda} />
+            </div>
+          </div>
+        </div>
+      )}
       {tab === 'contatos' && isAdmin && <Contatos onVoltar={function() { setTab('conversas') }} />}
       {tab === 'webhooks' && isAdmin && <Webhooks onVoltar={function() { setTab('conversas') }} />}
       {tab === 'conexoes' && isAdmin && <Conexoes />}
@@ -1164,20 +1182,6 @@ export default function AtendimentoPage() {
                     <button onClick={function() { setNovaConv(null) }} disabled={novaConv.abrindo} style={{ padding: '10px 14px', borderRadius: 10, border: '1px solid var(--border2)', background: 'transparent', color: 'var(--text)', cursor: 'pointer' }}>Cancelar</button>
                     <button onClick={criarNovaConversa} disabled={novaConv.abrindo || !novaConv.numero.trim()} style={{ padding: '10px 16px', borderRadius: 10, border: 0, background: '#16a34a', color: '#fff', fontWeight: 700, cursor: 'pointer', opacity: novaConv.abrindo || !novaConv.numero.trim() ? .6 : 1 }}>{novaConv.abrindo ? 'Abrindo…' : 'Abrir conversa'}</button>
                   </div>
-                </div>
-              </div>
-            )}
-            {isAdmin && (
-              <div className="at-ias">
-                <div className="at-ia-linha">
-                  <i className="ti ti-robot" />
-                  <div style={{ flex: 1, minWidth: 0 }}>Assistente em todas as conversas<small>{iaGeral ? 'Respondendo sozinho agora' : 'Desligado'}</small></div>
-                  <button className={'at-sw' + (iaGeral ? ' on' : '')} role="switch" aria-checked={iaGeral} aria-label="Assistente em todas as conversas" title="Liga ou desliga o assistente de IA em todas as conversas de uma vez (inclusive as novas)" onClick={alternarIAGeral} />
-                </div>
-                <div className="at-ia-linha">
-                  <i className="ti ti-clock" />
-                  <div style={{ flex: 1, minWidth: 0 }}>Ligar sozinho no horário<small>{iaAgenda.resumo || (iaAgenda.inicio.slice(0, 2) + 'h às ' + iaAgenda.fim.slice(0, 2) + 'h')}</small></div>
-                  <button className={'at-sw' + (iaAgenda.agenda ? ' on' : '')} role="switch" aria-checked={iaAgenda.agenda} aria-label="Ligar o assistente sozinho no horário" title="O assistente liga sozinho no horário de atendimento da semana. Fora dele vale o aviso de horário de atendimento." onClick={alternarAgenda} />
                 </div>
               </div>
             )}
