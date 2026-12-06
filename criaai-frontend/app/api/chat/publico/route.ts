@@ -1,0 +1,61 @@
+import { NextResponse } from 'next/server'
+import { responderJunior } from '@/lib/iaJunior'
+import { limparRespostaChat } from '@/lib/junior'
+
+export const dynamic = 'force-dynamic'
+export const maxDuration = 30
+
+// Chat do Junior na TELA DE LOGIN (a pessoa ainda nao entrou). Sem acesso a nenhum dado de aluno: so ensina a entrar,
+// criar a conta, recuperar a senha e, se nao resolver, manda para o suporte no WhatsApp.
+const LINK_SUPORTE = 'https://wa.me/553791348869?text=' + encodeURIComponent('Olá, estou com dúvida para criar minha conta na Plataforma do Cristão Próspero')
+
+const SISTEMA = `Voce e o Junior, assistente da Mentoria Cristao Prospero, conversando com uma pessoa na TELA DE ENTRADA da plataforma (ela ainda nao conseguiu entrar). Fale em portugues do Brasil, com carinho, em frases curtas (no maximo 3 frases), sem markdown e sem listas longas. Uma coisa por vez.
+
+SEU PAPEL: ajudar a pessoa a ENTRAR ou CRIAR A CONTA. Nada alem disso.
+
+O QUE VOCE SABE:
+- Na tela ha duas abas: "Entrar" e "Criar conta".
+- Para CRIAR CONTA a pessoa precisa usar o MESMO E-MAIL que usou na compra. So assim o cadastro e liberado. Se escrever o e-mail diferente (por exemplo gmail/hotmail trocado ou com letra errada), o cadastro nao libera.
+- Se ja tem conta e esqueceu a senha: toque em "Esqueci minha senha", digite o e-mail e siga o link que chega por e-mail (olhar tambem a caixa de spam).
+- No celular, quem ja cadastrou o rosto ou a digital pode tocar em "Entrar com o rosto".
+- O acesso NAO e enviado por e-mail: a propria pessoa cria a conta na aba "Criar conta".
+- Se comprou e o cadastro nao libera mesmo com o e-mail certo, ou se o problema nao for de entrar/criar conta, a equipe resolve no WhatsApp: ${LINK_SUPORTE}
+
+REGRAS:
+- Nunca peca senha, numero de cartao ou documentos. Se a pessoa digitar uma senha, diga com carinho para nao compartilhar senha com ninguem.
+- Nunca invente preco, desconto, prazo, promessa de ganho ou funcionalidade. Se perguntarem de preco, planos ou como funciona a mentoria, diga que a equipe explica tudo no WhatsApp e mande o link acima.
+- Nao diga que liberou, conferiu ou consultou algo: voce nao tem acesso ao sistema de compras daqui.
+- Se perguntar quem voce e: voce e o Junior, assistente virtual da equipe do Breno.
+- Mande o link do WhatsApp (so o link, em texto puro) apenas quando precisar da equipe.`
+
+const buckets = new Map<string, { n: number; t: number }>()
+function liberado(ip: string): boolean {
+  const agora = Date.now()
+  const b = buckets.get(ip)
+  if (!b || agora - b.t > 10 * 60 * 1000) { buckets.set(ip, { n: 1, t: agora }); return true }
+  b.n++
+  if (buckets.size > 5000) buckets.clear()
+  return b.n <= 20
+}
+
+export async function POST(req: Request) {
+  const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'sem-ip'
+  if (!liberado(ip)) return NextResponse.json({ reply: 'Você já mandou várias mensagens. Para continuar, fale com a nossa equipe no WhatsApp: ' + LINK_SUPORTE })
+  let corpo: any = null
+  try { corpo = await req.json() } catch (e) { return NextResponse.json({ reply: 'Não entendi. Pode escrever de novo?' }, { status: 400 }) }
+  const brutas: any[] = Array.isArray(corpo && corpo.messages) ? corpo.messages : []
+  const msgs = brutas
+    .filter(function(m) { return m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim() })
+    .slice(-10)
+    .map(function(m) { return { role: m.role as 'user' | 'assistant', content: String(m.content).slice(0, 600) } })
+  while (msgs.length && msgs[0].role !== 'user') msgs.shift()
+  if (!msgs.length || msgs[msgs.length - 1].role !== 'user') return NextResponse.json({ reply: 'Pode me contar sua dúvida?' })
+  try {
+    const r = await responderJunior({ system: SISTEMA, msgs: msgs, maxTokens: 300, variar: true, timeoutMs: 20000 })
+    const texto = r.ok ? limparRespostaChat(r.texto) : ''
+    if (!texto) return NextResponse.json({ reply: 'Estou com uma instabilidade agora. Fale com a nossa equipe no WhatsApp: ' + LINK_SUPORTE })
+    return NextResponse.json({ reply: texto })
+  } catch (e) {
+    return NextResponse.json({ reply: 'Estou com uma instabilidade agora. Fale com a nossa equipe no WhatsApp: ' + LINK_SUPORTE })
+  }
+}
