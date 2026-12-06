@@ -1475,7 +1475,6 @@ export default function AtendimentoPage() {
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
                           <input ref={fileRef} type="file" accept="image/jpeg,image/png,video/mp4,video/3gpp,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.json,application/json" style={{ display: 'none' }} onChange={function(e) { escolherArquivo(e.target.files && e.target.files[0]); e.target.value = '' }} />
-                          <button title="Enviar arquivo, foto ou vídeo" onClick={function() { if (fileRef.current) fileRef.current.click() }} className="at-ico"><i className="ti ti-paperclip" />Arquivo</button>
                           <div style={{ flex: 1 }} />
                           <button disabled={enviando || (!texto.trim() && !anexo)} onClick={function() { if (anexo) enviarArquivo(anexo, anexo.name, mimeDe(anexo), texto); else enviar() }} className="at-b at-b-ok" style={{ height: 38, padding: '0 18px', fontSize: 14 }}>{enviando ? 'Enviando…' : <>Enviar<i className="ti ti-send" /></>}</button>
                         </div>

@@ -1,4 +1,4 @@
-/* Tabler Icons 3.49.0 (MIT) - so os icones usados na plataforma. O arquivo completo continua em tabler-icons.css */@font-face{font-family:"tabler-icons";font-style:normal;font-weight:400;font-display:block;src:url("./tabler-subset.woff2?v=3") format("woff2")}.ti{font-family:"tabler-icons" !important;speak:none;font-style:normal;font-weight:normal;font-variant:normal;text-transform:none;line-height:1;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}.ti-adjustments-horizontal:before { content: "\ec38"; }
+/* Tabler Icons 3.49.0 (MIT) - so os icones usados na plataforma. O arquivo completo continua em tabler-icons.css */@font-face{font-family:"tabler-icons";font-style:normal;font-weight:400;font-display:block;src:url("./tabler-subset.woff2?v=4") format("woff2")}.ti{font-family:"tabler-icons" !important;speak:none;font-style:normal;font-weight:normal;font-variant:normal;text-transform:none;line-height:1;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}.ti-adjustments-horizontal:before { content: "\ec38"; }
 .ti-alert-triangle:before { content: "\ea06"; }
 .ti-arrow-back-up:before { content: "\eb77"; }
 .ti-arrow-left:before { content: "\ea19"; }
@@ -95,3 +95,4 @@
 .ti-video:before { content: "\ed22"; }
 .ti-wand:before { content: "\ebcb"; }
 .ti-x:before { content: "\eb55"; }.ti-cash:before{content:"\ea55"}
+.ti-camera:before { content: "\ea54"; }
