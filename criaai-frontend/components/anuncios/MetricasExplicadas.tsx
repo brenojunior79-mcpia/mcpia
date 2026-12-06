@@ -16,19 +16,19 @@ const ITENS: Item[] = [
     id: 'cpc', icone: '💸', nome: 'CPC', sigla: 'Custo por clique no link',
     oQue: 'É quanto você paga, em média, por cada pessoa que clica no link do seu anúncio. Quanto menor, melhor.',
     exemplo: 'Se você gastou R$ 10 e teve 10 cliques, cada clique custou R$ 1,00.',
-    meta: 'Meta: até R$ ' + LIMITES.cpc.bom.toFixed(2).replace('.', ',') + ' por clique. Acima de R$ ' + LIMITES.cpc.atencao.toFixed(2).replace('.', ',') + ' está caro.',
+    meta: 'Meta: até R$ 2,00 por clique. Passou de R$ 2,00 começa a ficar caro.',
   },
   {
     id: 'connect', icone: '⚡', nome: 'Connect Rate', sigla: 'Velocidade da página',
     oQue: 'Das pessoas que clicaram no anúncio, mostra quantas esperaram a página abrir de verdade. Se o número é baixo, sua página está lenta e você está perdendo clientes antes mesmo deles verem a oferta.',
     exemplo: 'Se 100 pessoas clicaram e só 70 viram a página, 30 desistiram porque ela demorou.',
-    meta: 'Meta: acima de ' + LIMITES.connect.bom + '%. Abaixo de ' + LIMITES.connect.atencao + '% você está perdendo muita gente.',
+    meta: 'O padrão é 75%. Acima de 75% está bom. Abaixo de ' + LIMITES.connect.atencao + '% você está perdendo muita gente.',
   },
   {
     id: 'cpm', icone: '📺', nome: 'CPM', sigla: 'Custo para aparecer 1.000 vezes',
     oQue: 'É quanto você paga para o seu anúncio aparecer 1.000 vezes. Pense como o aluguel de uma vitrine: quanto mais caro, mais você paga só para ser visto. Quanto menor, melhor.',
     exemplo: 'Se o CPM é R$ 20, a cada 1.000 vezes que o anúncio aparece você paga R$ 20.',
-    meta: 'Meta: até R$ ' + LIMITES.cpm.bom + ' é bom. Acima de R$ ' + LIMITES.cpm.atencao + ' está caro.',
+    meta: 'Varia de cada produto e nicho. Em nicho concorrido, como renda extra: R$ 50 está muito bom, R$ 60 ainda está bom, R$ 65 mais ou menos, e R$ 70 ou mais já é muito alto.',
   },
 ]
 

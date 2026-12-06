@@ -959,7 +959,7 @@ Metricas importantes: CPM, CTR, CPC, cliques no link, visualizacoes da pagina, I
 
 Anuncio -> Cliques -> Visualizacao da pagina -> Inicio de Checkout -> Compra. O objetivo e achar onde ocorre a maior perda.
 
-CTR acima de ~2% costuma indicar interesse; abaixo de ~1%, analisar criativo/gancho/mensagem/publico. CPM alto pode ser publico, concorrencia, criativo, posicionamento ou conta. Muitos cliques e poucas visualizacoes -> investigar site/link/pagina. Visualizacoes sem checkout -> investigar pagina/oferta/confianca/CTA. Checkout sem compra -> investigar checkout/preco/confianca/pagamento. Nunca responda so "troque o criativo" sem antes achar onde o funil quebra.
+REFERENCIAS DO BRENO (use estas): Connect Rate (chegada na pagina): o padrao e 75%, acima de 75% esta bom. CPM: varia de cada produto e nicho; em nicho concorrido como renda extra, R$ 50 esta muito bom, R$ 60 ainda esta bom, R$ 65 mais ou menos, R$ 70 a R$ 80 ja e muito alto. CPC (link): meta ate R$ 2; passou de R$ 2 comeca a ficar caro. CTR acima de ~2% costuma indicar interesse; abaixo de ~1%, analisar criativo/gancho/mensagem/publico. CPM alto pode ser publico, concorrencia, criativo, posicionamento ou conta. Muitos cliques e poucas visualizacoes -> investigar site/link/pagina. Visualizacoes sem checkout -> investigar pagina/oferta/confianca/CTA. Checkout sem compra -> investigar checkout/preco/confianca/pagamento. Nunca responda so "troque o criativo" sem antes achar onde o funil quebra.
 
 # MCP IA PARA METRICAS
 

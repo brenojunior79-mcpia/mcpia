@@ -14,10 +14,11 @@ export const LIMITES = {
   minCliques: 50,
   minPagina: 50,
   minCheckout: 15,
-  cpm: { bom: 30, atencao: 50 },          // R$ por mil exibicoes (menor e melhor)
+  cpm: { bom: 60, atencao: 69.99 },     // R$ por mil (Breno, nicho renda extra): ate 50 muito bom, ate 60 bom, ~65 mais ou menos, 70+ alto
   ctr: { bom: 2, atencao: 1 },            // % (maior e melhor): no minimo 2%
-  cpc: { bom: 1.5, atencao: 3 },          // R$ (menor e melhor)
-  connect: { bom: 80, atencao: 65 },      // % (maior e melhor)
+  cpc: { bom: 2, atencao: 2.5 },  // Breno: meta ate R$ 2; passou disso comeca a ficar caro
+  connect: { bom: 75, atencao: 60 },  // Breno: padrao 75%; acima de 75% esta bom
+  //      // % (maior e melhor)
   checkout: { bom: 10, atencao: 5 },      // % (maior e melhor)
   compra: { bom: 25, atencao: 12 },       // % (maior e melhor)
   roas: { bom: 2, atencao: 1 },           // x (maior e melhor)
@@ -65,7 +66,7 @@ export const EXPLICA: Record<MetricaId, { nome: string; oQue: string }> = {
   cpm: { nome: 'CPM', oQue: 'Quanto você paga para o anúncio aparecer 1.000 vezes. Quanto menor, melhor: é o preço da “vitrine”.' },
   ctr: { nome: 'CTR do link', oQue: 'De cada 100 vezes que o anúncio aparece, quantas pessoas clicam no link. Mostra se o anúncio chama atenção.' },
   cpc: { nome: 'CPC do link', oQue: 'Quanto você paga por cada clique no link. Quanto menor, melhor.' },
-  connect: { nome: 'Chegada na página', oQue: 'De quem clicou no anúncio, quantos realmente esperaram a página abrir. O ideal é acima de 80%.' },
+  connect: { nome: 'Chegada na página', oQue: 'De quem clicou no anúncio, quantos realmente esperaram a página abrir. O padrão é 75%: acima disso está bom.' },
   checkout: { nome: 'Foi para o checkout', oQue: 'De quem viu a página, quantos clicaram em comprar e foram para o checkout. Mostra se a página convence.' },
   compra: { nome: 'Finalizou a compra', oQue: 'De quem chegou no checkout, quantos pagaram. Mostra se o checkout e o preço não assustam.' },
   cpa: { nome: 'Custo por venda', oQue: 'Quanto você gastou em anúncio para conseguir cada venda. Compare com o valor do produto.' },

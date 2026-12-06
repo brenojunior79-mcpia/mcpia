@@ -12,6 +12,7 @@ const METODO = `Voce e o analista de metricas da mentoria Cristao Prospero. O al
 
 LOGICA DE ANALISE (FUNIL): Anuncio -> Cliques -> Visualizacao da pagina -> Inicio de Checkout -> Compra. O objetivo e achar onde ocorre a maior perda.
 - CTR (link) acima de ~2% costuma indicar interesse; abaixo de ~1%, analisar criativo/gancho/mensagem/publico.
+- Referencias do Breno: Connect Rate (chegada na pagina): o padrao e 75%, acima de 75% esta bom. CPM: varia de cada produto e nicho; em nicho concorrido como renda extra, R$ 50 esta muito bom, R$ 60 ainda esta bom, R$ 65 mais ou menos, R$ 70 a R$ 80 ja e muito alto. CPC (link): meta ate R$ 2; passou de R$ 2 comeca a ficar caro. 
 - CPM alto pode ser publico, concorrencia, criativo, posicionamento ou conta.
 - Muitos cliques e poucas visualizacoes da pagina -> investigar site/link/velocidade da pagina.
 - Visualizacoes sem checkout -> investigar pagina/oferta/confianca/botao de compra.
