@@ -1049,6 +1049,11 @@ export default function AtendimentoPage() {
         .at-input::placeholder { color: var(--muted2); }
         /* iPhone: campo com letra menor que 16px faz o navegador dar zoom ao tocar e a tela fica desenquadrada */
         @media (max-width: 900px) { .at-input, input, textarea, select { font-size: 16px !important; } }
+        /* Botoes do topo da conversa (Assistente, atendente, Nao lida, Finalizar) menores */
+        .at-head-acoes { gap: 6px; }
+        .at-head-acoes .at-b { font-size: 11.5px; padding: 5px 9px; border-radius: 9px; gap: 4px; }
+        .at-head-acoes .at-b .ti { font-size: 13px; }
+        .at-head-acoes select { font-size: 12px !important; padding: 4px 8px !important; border-radius: 9px !important; max-width: 140px !important; }
         @media (max-width: 760px) {
           .at-list { width: 100%; border-right: 0; ${sel ? 'display: none;' : ''} }
           .at-chat { ${sel ? '' : 'display: none;'} }
