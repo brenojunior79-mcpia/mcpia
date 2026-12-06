@@ -988,7 +988,8 @@ export default function AtendimentoPage() {
         .at-logo { width: 36px; height: 36px; border-radius: 10px; background: rgba(22,163,74,0.12); color: #16a34a; display: inline-flex; align-items: center; justify-content: center; font-size: 21px; }
         .at-status { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 700; color: var(--muted2); }
         .at-status i { width: 8px; height: 8px; border-radius: 99px; display: inline-block; }
-        .at-tabs { display: flex; gap: 2px; padding: 0 14px; border-bottom: 1px solid var(--border); background: var(--surface); overflow-x: auto; scrollbar-width: none; }
+        .at-tabs { display: flex; gap: 2px; padding: 0 14px; border-bottom: 1px solid var(--border); background: var(--surface); overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; touch-action: pan-x; -webkit-overflow-scrolling: touch; scrollbar-width: none; flex-shrink: 0; }
+        .at-tab { flex-shrink: 0; }
         .at-tabs::-webkit-scrollbar { display: none; }
         .at-tab { cursor: pointer; display: inline-flex; align-items: center; gap: 7px; border: 0; background: transparent; color: var(--muted2); padding: 12px 12px 10px; font-weight: 700; font-size: 13.5px; white-space: nowrap; border-bottom: 2px solid transparent; margin-bottom: -1px; font-family: inherit; transition: color .15s, border-color .15s; }
         .at-tab .ti { font-size: 17px; }
@@ -1211,7 +1212,6 @@ export default function AtendimentoPage() {
                 <div style={{ position: 'relative', display: 'flex', gap: 6 }}>
                   <button onClick={function() { setFiltro('sem'); setMenuAberto(false) }} style={{ ...botao(emEspera), flex: 1 }}><i className="ti ti-hourglass" style={{ fontSize: 15 }} />Em espera <span className="at-cnt">{cont('sem')}</span></button>
                   <button onClick={function() { if (emEspera) setFiltro(isAdmin ? 'todas' : meuId); setMenuAberto(false) }} style={{ ...botao(!emEspera), flex: 1 }}><i className="ti ti-inbox" style={{ fontSize: 15 }} />{emEspera ? (isAdmin ? 'Todas' : 'Minhas') : nomeFiltro(filtro)} <span className="at-cnt">{cont(emEspera ? (isAdmin ? 'todas' : meuId) : filtro)}</span></button>
-                  {isAdmin && <button onClick={function() { setMenuAberto(!menuAberto) }} title="Ver por atendente" aria-label="Ver por atendente" style={{ ...botao(menuAberto), flex: '0 0 40px', padding: '6px 0' }}><i className="ti ti-adjustments-horizontal" style={{ fontSize: 17 }} /></button>}
                   {isAdmin && menuAberto && (
                     <>
                       <div onClick={function() { setMenuAberto(false) }} style={{ position: 'fixed', inset: 0, zIndex: 40 }} />
