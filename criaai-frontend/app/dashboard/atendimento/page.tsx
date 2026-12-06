@@ -231,6 +231,7 @@ export default function AtendimentoPage() {
   const recCancel = useRef(false)
   const recTimer = useRef<any>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const galeriaRef = useRef<HTMLInputElement>(null)
   const [arrastando, setArrastando] = useState(false)
   const arrasteN = useRef(0)
   const [rapidasDb, setRapidasDb] = useState<{ suporte: Rapida[] | null; recuperacao: Rapida[] | null }>({ suporte: null, recuperacao: null })
@@ -1415,10 +1416,14 @@ export default function AtendimentoPage() {
                     <div style={{ fontSize: 11.5, color: 'var(--muted2)', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 5 }}><i className="ti ti-clock" />Você pode responder por mais ~{horasRestantes}h.</div>
                     {(function() {
                       const lista: { id?: string; titulo: string; texto: string; tem_video?: boolean }[] = rapidasDb[canalConv] || (atual.connection_id ? RAPIDAS : RAPIDAS_SUPORTE)
-                      if (lista.length === 0 && !isAdmin) return null
+                      const btnModelo = <button type="button" title="Enviar modelo aprovado" onClick={function() { setMostrarTpl(!mostrarTpl) }} className={'at-ico' + (mostrarTpl ? ' on' : '')} style={{ borderRadius: 999, height: 'auto', padding: '6px 13px', marginBottom: 8, fontSize: 12.5 }}><i className="ti ti-template" />Modelo</button>
+                      if (lista.length === 0 && !isAdmin) return <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{btnModelo}</div>
                       return (
                         <>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'flex-start' }}>
                         <button onClick={function() { setVerRapidas(!verRapidas) }} aria-expanded={verRapidas} style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid var(--border2)', background: verRapidas ? 'rgba(22,163,74,0.10)' : 'var(--surface)', color: 'var(--text)', borderRadius: 999, padding: '6px 13px', fontSize: 12.5, fontWeight: 700, marginBottom: 8, fontFamily: 'inherit' }}><i className="ti ti-bolt" style={{ color: '#16a34a' }} />{verRapidas ? 'Esconder respostas rápidas' : 'Respostas rápidas'}<i className={verRapidas ? 'ti ti-chevron-up' : 'ti ti-chevron-down'} /></button>
+                        {btnModelo}
+                        </div>
                         {verRapidas && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
                           {lista.map(function(r) {
                             return <button key={r.id || r.titulo} disabled={enviando} title={r.texto} onClick={function() { setVerRapidas(false); usarRapida(r) }} style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5, border: '1px solid var(--border2)', background: 'var(--surface)', color: 'var(--text)', borderRadius: 999, padding: '5px 11px', fontSize: 12.5, fontWeight: 700, opacity: enviando ? 0.55 : 1, fontFamily: 'inherit' }}><i className={'ti ti-' + (r.tem_video ? 'video' : 'bolt')} style={{ fontSize: 14, color: '#16a34a' }} />{r.titulo}</button>
@@ -1458,14 +1463,19 @@ export default function AtendimentoPage() {
                         {mostrarEmoji && <EmojiPicker onPick={inserirEmoji} />}
                         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6 }}>
                           <button title="Emojis" aria-label="Abrir emojis" onClick={function() { setMostrarEmoji(!mostrarEmoji) }} className={'at-ico' + (mostrarEmoji ? ' on' : '')} style={{ width: 42, height: 42, padding: 0, borderRadius: 12, flexShrink: 0 }}><i className="ti ti-mood-smile" style={{ fontSize: 21 }} /></button>
+                        <div style={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex' }}>
                         <textarea className="at-input" data-msg="1" rows={2} placeholder={anexo ? 'Legenda (opcional)…' : 'Digite a resposta…'} value={texto} onChange={function(e) { setTexto(e.target.value) }}
-                          onKeyDown={function(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (anexo) enviarArquivo(anexo, anexo.name, mimeDe(anexo), texto); else enviar() } }} style={{ resize: 'none', flex: 1, minWidth: 0, borderRadius: 14, padding: '10px 14px', background: 'var(--surface2)' }} />
+                          onKeyDown={function(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (anexo) enviarArquivo(anexo, anexo.name, mimeDe(anexo), texto); else enviar() } }} style={{ resize: 'none', flex: 1, minWidth: 0, borderRadius: 14, padding: '10px 84px 10px 14px', background: 'var(--surface2)' }} />
+                          <input ref={galeriaRef} type="file" accept="image/*,video/*" style={{ display: 'none' }} onChange={function(e) { escolherArquivo(e.target.files && e.target.files[0]); e.target.value = '' }} />
+                          <div style={{ position: 'absolute', right: 6, bottom: 6, display: 'flex', gap: 2 }}>
+                            <button type="button" title="Foto ou vídeo da galeria" aria-label="Abrir a galeria" onClick={function() { if (galeriaRef.current) galeriaRef.current.click() }} style={{ width: 34, height: 34, border: 0, borderRadius: 10, background: 'transparent', color: 'var(--muted2)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><i className="ti ti-camera" style={{ fontSize: 22 }} /></button>
+                            <button type="button" title="Gravar áudio" aria-label="Gravar áudio" onClick={iniciarGravacao} disabled={enviando} style={{ width: 34, height: 34, border: 0, borderRadius: 10, background: 'transparent', color: 'var(--muted2)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', opacity: enviando ? 0.5 : 1 }}><i className="ti ti-microphone" style={{ fontSize: 22 }} /></button>
+                          </div>
+                        </div>
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
                           <input ref={fileRef} type="file" accept="image/jpeg,image/png,video/mp4,video/3gpp,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.json,application/json" style={{ display: 'none' }} onChange={function(e) { escolherArquivo(e.target.files && e.target.files[0]); e.target.value = '' }} />
                           <button title="Enviar arquivo, foto ou vídeo" onClick={function() { if (fileRef.current) fileRef.current.click() }} className="at-ico"><i className="ti ti-paperclip" />Arquivo</button>
-                          <button title="Gravar áudio" onClick={iniciarGravacao} disabled={enviando} className="at-ico"><i className="ti ti-microphone" />Áudio</button>
-                          <button title="Enviar modelo aprovado" onClick={function() { setMostrarTpl(!mostrarTpl) }} className={'at-ico' + (mostrarTpl ? ' on' : '')}><i className="ti ti-template" />Modelo</button>
                           <div style={{ flex: 1 }} />
                           <button disabled={enviando || (!texto.trim() && !anexo)} onClick={function() { if (anexo) enviarArquivo(anexo, anexo.name, mimeDe(anexo), texto); else enviar() }} className="at-b at-b-ok" style={{ height: 38, padding: '0 18px', fontSize: 14 }}>{enviando ? 'Enviando…' : <>Enviar<i className="ti ti-send" /></>}</button>
                         </div>
