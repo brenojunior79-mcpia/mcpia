@@ -385,7 +385,7 @@ export default function VendasAutoPage() {
             <div style={{ fontSize: 28 }}>🚀</div>
             <h1 style={{ fontFamily: 'Syne, sans-serif', fontSize: 24, fontWeight: 800, margin: 0 }}>Vendendo no Automatico</h1>
           </div>
-          <p style={{ fontSize: 14, color: 'var(--muted2)', margin: 0 }}>
+          <p style={{ fontSize: 15.5, fontWeight: 500, color: 'var(--text)', margin: '6px 0 0', lineHeight: 1.65, background: 'rgba(91,78,248,0.08)', borderLeft: '4px solid var(--accent)', borderRadius: 12, padding: '14px 18px', maxWidth: 760 }}>
             Chegou a hora de vender o produto que você escolheu. Até aqui você já deve ter feito o cadastro na plataforma, escolhido um produto em alta (ou criado o seu próprio produto) e ter 5 criativos prontos. Agora nós vamos configurar e ativar o aplicativo que vai vender no automático para você.
           </p>
         </div>
