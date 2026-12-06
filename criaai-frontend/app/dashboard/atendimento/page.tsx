@@ -1050,10 +1050,20 @@ export default function AtendimentoPage() {
         /* iPhone: campo com letra menor que 16px faz o navegador dar zoom ao tocar e a tela fica desenquadrada */
         @media (max-width: 900px) { .at-input, input, textarea, select { font-size: 16px !important; } }
         /* Botoes do topo da conversa (Assistente, atendente, Nao lida, Finalizar) menores */
-        .at-head-acoes { gap: 6px; }
-        .at-head-acoes .at-b { font-size: 11.5px; padding: 5px 9px; border-radius: 9px; gap: 4px; }
+        .at-head-acoes { gap: 5px; }
+        @media (max-width: 760px) {
+          /* Topo da conversa mais baixo: tudo menor e botoes em uma linha so */
+          .at-head { padding: 5px 10px; gap: 6px; }
+          .at-head-info { flex: 1 1 120px; }
+          .at-head-info > div:first-child { font-size: 14px; }
+          .at-head-sub { font-size: 11px; line-height: 1.25; }
+          .at-head-acoes { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+          .at-head-acoes::-webkit-scrollbar { display: none; }
+          .at-txt-nl { display: none; }
+        }
+        .at-head-acoes .at-b { font-size: 11.5px; padding: 4px 8px; border-radius: 8px; gap: 4px; }
         .at-head-acoes .at-b .ti { font-size: 13px; }
-        .at-head-acoes select { font-size: 12px !important; padding: 4px 8px !important; border-radius: 9px !important; max-width: 140px !important; }
+        .at-head-acoes select { font-size: 12px !important; padding: 3px 6px !important; border-radius: 8px !important; max-width: 120px !important; }
         @media (max-width: 760px) {
           .at-list { width: 100%; border-right: 0; ${sel ? 'display: none;' : ''} }
           .at-chat { ${sel ? '' : 'display: none;'} }
@@ -1338,8 +1348,8 @@ export default function AtendimentoPage() {
           ) : (
             <>
               <div className="at-head">
-                <button className="at-back" aria-label="Voltar para a lista" onClick={function() { setSel(null) }} style={{ border: 0, background: 'var(--surface)', color: 'var(--text)', borderRadius: 10, width: 34, height: 34, cursor: 'pointer', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}><i className="ti ti-arrow-left" /></button>
-                <Avatar c={atual} size={42} />
+                <button className="at-back" aria-label="Voltar para a lista" onClick={function() { setSel(null) }} style={{ border: 0, background: 'var(--surface)', color: 'var(--text)', borderRadius: 9, width: 28, height: 28, cursor: 'pointer', alignItems: 'center', justifyContent: 'center', fontSize: 16 }}><i className="ti ti-arrow-left" /></button>
+                <Avatar c={atual} size={32} />
                 <div className="at-head-info">
                   <div style={{ fontWeight: 800, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nomeDe(atual)}{atual.connection_id && <span style={{ marginLeft: 8, display: 'inline-flex', alignItems: 'center', gap: 4, verticalAlign: 'middle', fontSize: 11, fontWeight: 800, color: '#c2410c', background: 'rgba(234,88,12,0.12)', borderRadius: 999, padding: '2px 8px' }}><i className="ti ti-shopping-cart" />Recuperação</span>}</div>
                   <div className="at-head-sub">{fmtPhone(atual.wa_id)}{atual.profile_label ? ' · 🎓 ' + (info ? atual.profile_label.split(' · ')[0] + ' · ' + (info.plano || 'Sem plano') : atual.profile_label) : ''}
@@ -1361,7 +1371,7 @@ export default function AtendimentoPage() {
                     {pessoas.filter(function(x) { return x.id === atual.assigned_to || atendeCanal(x, !!atual.connection_id) }).map(function(p) { return <option key={p.id} value={p.id}>{p.id === meuId ? 'Eu (' + (p.nome.split(' ')[0] || 'admin') + ')' : (p.nome.split(' ')[0] || p.email)}</option> })}
                   </select>
                 )}
-                <button onClick={function() { marcarNaoLida(atual.id) }} title="Marcar como não lida (volta para a lista em destaque)" className="at-b"><i className="ti ti-mail" />Não lida</button>
+                <button onClick={function() { marcarNaoLida(atual.id) }} title="Marcar como não lida (volta para a lista em destaque)" className="at-b" aria-label="Marcar como não lida"><i className="ti ti-mail" /><span className="at-txt-nl">Não lida</span></button>
                 {atual.status === 'resolvida'
                   ? <button onClick={function() { mudarStatus('aberta') }} className="at-b"><i className="ti ti-arrow-back-up" />Reabrir</button>
                   : <button onClick={function() { mudarStatus('resolvida') }} className="at-b at-b-ok"><i className="ti ti-check" />Finalizar</button>}
