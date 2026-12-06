@@ -700,6 +700,14 @@
   .tabs { margin-bottom: 14px; padding: 3px; border-radius: 13px; }
   .tabPill { top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 10px; }
   .tab { padding: 8px 6px; font-size: 13px; }
+  /* bloco do formulario mais estreito e mais compacto (pedido do Breno) */
+  .panel { width: 88%; max-width: 360px; }
+  .field { margin-bottom: 10px; }
+  .label { margin-bottom: 4px; font-size: 12.5px; }
+  .input { height: 44px; border-radius: 12px; }
+  .submit { height: 46px; font-size: 15px; }
+  .hint { margin-top: 4px; font-size: 11.5px; line-height: 1.35; }
+  .notice { padding: 8px 10px; margin-bottom: 12px; font-size: 12.5px; line-height: 1.4; }
 }
 
 /* ---------- telas largas ---------- */
