@@ -235,6 +235,8 @@ export default function AtendimentoPage() {
   const arrasteN = useRef(0)
   const [rapidasDb, setRapidasDb] = useState<{ suporte: Rapida[] | null; recuperacao: Rapida[] | null }>({ suporte: null, recuperacao: null })
   const [gerRapidas, setGerRapidas] = useState(false)
+  // As respostas rapidas ficam escondidas e so aparecem quando o Breno toca no botao (evita enviar sem querer)
+  const [verRapidas, setVerRapidas] = useState(false)
   const [editorImg, setEditorImg] = useState<Blob | null>(null)
   const [ferramentas, setFerramentas] = useState(false)
   const [pessoas, setPessoas] = useState<Pessoa[]>([])
@@ -1417,12 +1419,15 @@ export default function AtendimentoPage() {
                       const lista: { id?: string; titulo: string; texto: string; tem_video?: boolean }[] = rapidasDb[canalConv] || (atual.connection_id ? RAPIDAS : RAPIDAS_SUPORTE)
                       if (lista.length === 0 && !isAdmin) return null
                       return (
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                        <>
+                        <button onClick={function() { setVerRapidas(!verRapidas) }} aria-expanded={verRapidas} style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid var(--border2)', background: verRapidas ? 'rgba(22,163,74,0.10)' : 'var(--surface)', color: 'var(--text)', borderRadius: 999, padding: '6px 13px', fontSize: 12.5, fontWeight: 700, marginBottom: 8, fontFamily: 'inherit' }}><i className="ti ti-bolt" style={{ color: '#16a34a' }} />{verRapidas ? 'Esconder respostas rápidas' : 'Respostas rápidas'}<i className={verRapidas ? 'ti ti-chevron-up' : 'ti ti-chevron-down'} /></button>
+                        {verRapidas && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
                           {lista.map(function(r) {
-                            return <button key={r.id || r.titulo} disabled={enviando} title={r.texto} onClick={function() { usarRapida(r) }} style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5, border: '1px solid var(--border2)', background: 'var(--surface)', color: 'var(--text)', borderRadius: 999, padding: '5px 11px', fontSize: 12.5, fontWeight: 700, opacity: enviando ? 0.55 : 1, fontFamily: 'inherit' }}><i className={'ti ti-' + (r.tem_video ? 'video' : 'bolt')} style={{ fontSize: 14, color: '#16a34a' }} />{r.titulo}</button>
+                            return <button key={r.id || r.titulo} disabled={enviando} title={r.texto} onClick={function() { setVerRapidas(false); usarRapida(r) }} style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5, border: '1px solid var(--border2)', background: 'var(--surface)', color: 'var(--text)', borderRadius: 999, padding: '5px 11px', fontSize: 12.5, fontWeight: 700, opacity: enviando ? 0.55 : 1, fontFamily: 'inherit' }}><i className={'ti ti-' + (r.tem_video ? 'video' : 'bolt')} style={{ fontSize: 14, color: '#16a34a' }} />{r.titulo}</button>
                           })}
                           {isAdmin && <button onClick={function() { setGerRapidas(true) }} title="Adicionar, editar ou apagar mensagens rápidas" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4, border: '1px dashed var(--border2)', background: 'transparent', color: 'var(--muted2)', borderRadius: 999, padding: '5px 11px', fontSize: 12.5, fontWeight: 700, fontFamily: 'inherit' }}><i className="ti ti-plus" style={{ fontSize: 14 }} />Adicionar / editar</button>}
-                        </div>
+                        </div>}
+                        </>
                       )
                     })()}
                     {mostrarTpl && <div style={{ background: 'var(--surface2)', borderRadius: 12, padding: 10, marginBottom: 8 }}><TemplatePicker tpls={tplsDaConversa} enviando={enviando} onSend={function(t) { enviar(t) }} /></div>}
