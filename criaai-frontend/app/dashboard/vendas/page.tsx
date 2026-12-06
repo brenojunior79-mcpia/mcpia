@@ -392,7 +392,7 @@ export default function VendasAutoPage() {
 
         {/* 3 blocos de aulas em carrossel */}
         {/* Produtos fisicos oculto por enquanto (pedido do Breno, 05/12/2026) */}
-        {blocks.filter(function(b) { return b.id !== 'fisicos' }).map(function(block) {
+        {blocks.filter(function(b) { return b.id !== 'fisicos' && b.id !== 'restricao' /* oculto a pedido do Breno */ }).map(function(block) {
           return <LessonCarousel key={block.id} block={block} />
         })}
 
