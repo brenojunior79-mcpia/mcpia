@@ -187,7 +187,7 @@ export default function JuniorFlutuante() {
 
       {!aberto && rotulo && (
         <div style={{ position: 'fixed', right: 20, bottom: 94, zIndex: 999, background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border2)', borderRadius: 14, padding: '9px 30px 9px 14px', fontSize: 13.5, fontWeight: 700, boxShadow: '0 8px 24px rgba(0,0,0,.18)', animation: 'jfIn .3s ease-out', maxWidth: 230 }}>
-          <span onClick={function() { setAberto(true) }} style={{ cursor: 'pointer' }}>Está com dúvidas?<br /><span style={{ color: '#1f6f50' }}>Fale conosco</span></span>
+          <span onClick={function() { setAberto(true) }} style={{ cursor: 'pointer' }}><span style={{ color: '#1f6f50' }}>Suporte online</span></span>
           <button onClick={fecharRotulo} aria-label="Esconder aviso" style={{ position: 'absolute', top: 4, right: 6, background: 'none', border: 0, color: 'var(--muted2)', cursor: 'pointer', fontSize: 13 }}>✕</button>
           <span style={{ position: 'absolute', right: 26, bottom: -6, width: 12, height: 12, background: 'var(--surface)', borderRight: '1px solid var(--border2)', borderBottom: '1px solid var(--border2)', transform: 'rotate(45deg)' }} />
         </div>

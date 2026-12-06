@@ -51,7 +51,7 @@ export default function ChatLoginJunior() {
       {!aberto && (
         <button type="button" onClick={function() { setAberto(true) }} aria-label="Falar com o Júnior"
           style={{ position: 'fixed', right: 94, bottom: 31, zIndex: 999, background: '#fff', border: 'none', cursor: 'pointer', borderRadius: 14, padding: '8px 12px', boxShadow: '0 6px 20px rgba(60,50,160,0.22)', fontFamily: 'Inter, sans-serif', fontSize: 12, fontWeight: 600, lineHeight: 1.25, color: '#2b2b3a', textAlign: 'left' }}>
-          Está com dúvidas?<br /><span style={{ color: '#5b4ef8' }}>Fale conosco</span>
+          <span style={{ color: '#5b4ef8' }}>Suporte online</span>
         </button>
       )}
       {!aberto && (
