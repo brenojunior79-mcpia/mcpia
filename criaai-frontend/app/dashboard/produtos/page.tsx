@@ -404,7 +404,7 @@ export default function ProdutosAltaPage() {
             <h1 style={{ fontFamily: 'Syne, sans-serif', fontSize: 24, fontWeight: 800, margin: 0 }}>Produtos em Alta</h1>
           </div>
           <p style={{ fontSize: 14, color: 'var(--muted2)', margin: 0 }}>
-            Arraste para o lado para ver mais opcoes. Escolha um produto, se afilie e comece a vender hoje mesmo
+            Aqui estão vários produtos para você trabalhar, vender e receber de R$ 80 a R$ 160 por dia. Você pode escolher quantos produtos quiser, mas recomendamos focar em um só. Conheça agora todos os produtos e escolha aquele com que você mais se identificar.
           </p>
         </div>
 

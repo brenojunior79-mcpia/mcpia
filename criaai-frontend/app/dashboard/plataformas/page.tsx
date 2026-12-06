@@ -199,7 +199,7 @@ export default function PlataformasPage() {
             <h1 style={{ fontFamily: 'Syne, sans-serif', fontSize: 24, fontWeight: 800, margin: 0 }}>Plataformas Parceiras</h1>
           </div>
           <p style={{ fontSize: 14, color: 'var(--muted2)', margin: 0 }}>
-            Crie sua conta nas plataformas abaixo para comecar a vender e se afiliar aos produtos em alta
+            Aqui estão plataformas seguras que vão te dar produtos para você vender. São plataformas confiáveis, e nós estamos aqui para te ensinar a usar cada uma delas.
           </p>
         </div>
 
