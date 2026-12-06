@@ -97,7 +97,7 @@ export default function Conexoes() {
   const total = lista ? lista.length : 0
   return (
     <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 20 }}>
-      <div style={{ maxWidth: 1100, margin: '0 auto' }}>
+      <div style={{ maxWidth: 1100, width: '100%', boxSizing: 'border-box', margin: '0 auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4, flexWrap: 'wrap' }}>
           <div style={{ flex: '1 1 220px', minWidth: 0 }}>
             <h2 style={{ margin: 0, fontFamily: 'Syne, sans-serif', fontSize: 18, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--text)' }}>Lista de conexões</h2>

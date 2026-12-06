@@ -166,7 +166,7 @@ export default function EditorEvento({ inicial, conexoes, onVoltar }: { inicial:
 
   return (
     <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 20 }}>
-      <div style={{ maxWidth: 680, margin: '0 auto' }}>
+      <div style={{ maxWidth: 680, width: '100%', boxSizing: 'border-box', margin: '0 auto' }}>
         <button onClick={function() { onVoltar(false) }} className="at-b" style={{ marginBottom: 14 }}><i className="ti ti-arrow-left" />Voltar para fluxos</button>
         <h2 style={{ margin: '0 0 14px', fontFamily: 'Syne, sans-serif', fontSize: 18, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--text)' }}>{novo ? 'Novo fluxo por evento' : 'Editar fluxo por evento'}</h2>
 

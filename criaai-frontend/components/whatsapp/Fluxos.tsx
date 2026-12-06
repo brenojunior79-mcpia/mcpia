@@ -71,7 +71,7 @@ function Editor({ inicial, onVoltar }: { inicial: Fluxo; onVoltar: (recarregar: 
 
   return (
     <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 20 }}>
-      <div style={{ maxWidth: 680, margin: '0 auto' }}>
+      <div style={{ maxWidth: 680, width: '100%', boxSizing: 'border-box', margin: '0 auto' }}>
         <button onClick={function() { onVoltar(false) }} className="at-b" style={{ marginBottom: 14 }}><i className="ti ti-arrow-left" />Voltar para fluxos</button>
         <h2 style={{ ...titulo, marginBottom: 14 }}>{novo ? 'Novo fluxo' : 'Editar fluxo'}</h2>
 
@@ -214,7 +214,7 @@ export default function Fluxos() {
     }
     return (
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 20 }}>
-        <div style={{ maxWidth: 680, margin: '0 auto' }}>
+        <div style={{ maxWidth: 680, width: '100%', boxSizing: 'border-box', margin: '0 auto' }}>
           <button onClick={function() { setTela('lista') }} className="at-b" style={{ marginBottom: 14 }}><i className="ti ti-arrow-left" />Voltar para fluxos</button>
           <h2 style={{ ...titulo, marginBottom: 14 }}>Que tipo de fluxo você quer criar?</h2>
           {op('layout', 'Fluxo em blocos (construtor)', 'Monte uma sequência: começa quando a pessoa manda uma palavra ou quando acontece algo na compra, com atrasos, textos, áudios, imagens, vídeos e modelos. Você vê quantos enviaram, entregaram e leram.', function() { setEditSeq({ ...VAZIA_SEQ, steps: [] }); setTela('construtor') })}
@@ -254,7 +254,7 @@ export default function Fluxos() {
   const secao = function(ico: string, t: string) { return <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: 13.5, color: 'var(--text)', margin: '22px 0 10px' }}><i className={'ti ti-' + ico} style={{ fontSize: 17, color: 'var(--muted2)' }} />{t}</div> }
   return (
     <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 20 }}>
-      <div style={{ maxWidth: 1100, margin: '0 auto' }}>
+      <div style={{ maxWidth: 1100, width: '100%', boxSizing: 'border-box', margin: '0 auto' }}>
         <div style={cab}>
           <div style={{ flex: '1 1 260px', minWidth: 0 }}>
             <h2 style={titulo}>Fluxos</h2>

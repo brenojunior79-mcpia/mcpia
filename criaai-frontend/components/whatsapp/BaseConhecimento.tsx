@@ -67,7 +67,7 @@ export default function BaseConhecimento() {
   const info = CANAIS.filter(function(c) { return c.k === canal })[0]
   return (
     <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 20 }}>
-      <div style={{ maxWidth: 1100, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ maxWidth: 1100, width: '100%', boxSizing: 'border-box', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div>
           <h2 style={{ margin: 0, fontFamily: 'Syne, sans-serif', fontSize: 18, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--text)' }}>Base de conhecimento</h2>
           <div style={{ fontSize: 13, color: 'var(--muted2)', lineHeight: 1.5, marginTop: 3 }}>O que o Júnior sabe e como ele atende em cada chat do WhatsApp.</div>

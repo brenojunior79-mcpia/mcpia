@@ -43,7 +43,7 @@ export default function Horario() {
 
   return (
     <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 20 }}>
-      <div style={{ maxWidth: 680, margin: '0 auto' }}>
+      <div style={{ maxWidth: 680, width: '100%', boxSizing: 'border-box', margin: '0 auto' }}>
         <h2 style={titulo}>Horário de atendimento</h2>
         <div style={{ ...sub, marginBottom: 16 }}>
           Quando alguém escrever <b>fora do horário</b>, a plataforma responde sozinha com o aviso abaixo. O horário vale para Brasília.

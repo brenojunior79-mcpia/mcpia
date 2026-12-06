@@ -61,9 +61,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <ReferralClaim />
       <PushSetup user={user} />
       <JuniorFlutuante />
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <Topbar profile={profile} user={user} />
-        <main style={{ flex: 1, overflow: 'auto', minHeight: 0 }}>{children}</main>
+        <main style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', minHeight: 0, minWidth: 0, maxWidth: '100vw' }}>{children}</main>
       </div>
     </div>
   )

@@ -46,7 +46,7 @@ export default function Atendentes() {
 
   return (
     <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 16 }}>
-      <div style={{ maxWidth: 720, margin: '0 auto' }}>
+      <div style={{ maxWidth: 720, width: '100%', boxSizing: 'border-box', margin: '0 auto' }}>
         <div style={{ fontWeight: 800, fontSize: 17, color: 'var(--text)', marginBottom: 6 }}>👥 Atendentes</div>
         <div style={{ fontSize: 13, color: 'var(--muted2)', lineHeight: 1.5, marginBottom: 14 }}>
           Quem você adicionar aqui vê <b>só o menu de atendimento</b>, sem acesso ao resto do painel admin. A pessoa precisa já ter conta na plataforma com esse e-mail. Administradores sempre têm acesso.

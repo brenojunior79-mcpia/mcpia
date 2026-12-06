@@ -53,7 +53,7 @@ export default function Eventos({ onAbrir }: { onAbrir: (conversationId: string)
 
   return (
     <div style={{ padding: 20, overflowY: 'auto', flex: 1, minHeight: 0 }}>
-      <div style={{ maxWidth: 1100, margin: '0 auto' }}>
+      <div style={{ maxWidth: 1100, width: '100%', boxSizing: 'border-box', margin: '0 auto' }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
           <div style={{ flex: '1 1 260px', minWidth: 0 }}>
             <h2 style={{ fontFamily: 'Syne, sans-serif', fontSize: 18, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--text)', margin: 0 }}>Eventos da Hubla</h2>

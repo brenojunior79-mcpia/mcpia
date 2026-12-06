@@ -100,7 +100,7 @@ export default function Modelos({ isAdmin, tpls, erro, carregando, onReload, can
     }
     return (
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 20 }}>
-        <div style={{ maxWidth: 760, margin: '0 auto' }}>
+        <div style={{ maxWidth: 760, width: '100%', boxSizing: 'border-box', margin: '0 auto' }}>
           <div style={{ marginBottom: 16 }}>
             <h2 style={h1}>Modelos de mensagem</h2>
             <p style={sub}>Cada número do WhatsApp tem os seus próprios modelos. Abra a pasta do número que você quer ver.</p>
@@ -114,7 +114,7 @@ export default function Modelos({ isAdmin, tpls, erro, carregando, onReload, can
 
   return (
     <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 20 }}>
-      <div style={{ maxWidth: 1100, margin: '0 auto' }}>
+      <div style={{ maxWidth: 1100, width: '100%', boxSizing: 'border-box', margin: '0 auto' }}>
         {lista.length > 0 && !(soRecuperacao && lista.length === 1) && <button className="at-b" onClick={function() { setPasta(null); setAviso('') }} style={{ marginBottom: 12 }}><i className="ti ti-arrow-left" />Voltar para as pastas</button>}
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
           <div style={{ flex: '1 1 260px', minWidth: 0 }}>

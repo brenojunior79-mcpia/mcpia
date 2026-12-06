@@ -31,7 +31,7 @@ export default function Webhooks({ onVoltar }: { onVoltar?: () => void }) {
 
   const card: React.CSSProperties = { border: '1px solid var(--border)', borderRadius: 14, background: 'var(--surface)', marginBottom: 12, overflow: 'hidden' }
   return (
-    <div style={{ maxWidth: 920, margin: '0 auto', padding: '14px 12px 40px' }}>
+    <div style={{ maxWidth: 920, width: '100%', boxSizing: 'border-box', margin: '0 auto', padding: '14px 12px 40px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
         <div>
           <div style={{ fontWeight: 800, fontSize: 18, color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 8 }}>

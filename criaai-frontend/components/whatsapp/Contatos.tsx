@@ -43,7 +43,7 @@ export default function Contatos({ onVoltar }: { onVoltar?: () => void }) {
 
   const card: React.CSSProperties = { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14, padding: 18, marginBottom: 14 }
   return (
-    <div style={{ maxWidth: 1000, margin: '0 auto', padding: '18px 16px' }}>
+    <div style={{ maxWidth: 1000, width: '100%', boxSizing: 'border-box', margin: '0 auto', padding: '18px 16px' }}>
       <div style={{ marginBottom: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           {onVoltar && <button type="button" className="at-b" onClick={onVoltar} aria-label="Voltar" title="Voltar" style={{ padding: '6px 10px' }}><i className="ti ti-arrow-left" /></button>}

@@ -357,7 +357,7 @@ export default function Disparo({ tpls, onLoadTpls, canais }: { tpls: Tpl[] | nu
 
   return (
     <div ref={raizRef} style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 20 }}>
-      <div style={{ maxWidth: 860, margin: '0 auto' }}>
+      <div style={{ maxWidth: 860, width: '100%', boxSizing: 'border-box', margin: '0 auto' }}>
         <div style={{ marginBottom: 16 }}>
           <h2 style={h1}>Disparo em massa</h2>
           <p style={{ fontSize: 13, color: 'var(--muted2)', lineHeight: 1.5, margin: '4px 0 0', maxWidth: '65ch' }}>Envie um modelo aprovado para muitos alunos de uma vez e acompanhe quem recebeu, leu e respondeu.</p>
