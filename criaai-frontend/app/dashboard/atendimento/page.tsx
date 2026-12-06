@@ -1058,7 +1058,6 @@ export default function AtendimentoPage() {
       {/* Topo: estado da conexao */}
       <div className="at-top">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><span className="at-logo"><i className="ti ti-brand-whatsapp" /></span><span style={{ fontWeight: 800, fontSize: 18, color: 'var(--text)', fontFamily: 'Syne, sans-serif', letterSpacing: '-0.02em' }}>Atendimento WhatsApp</span></div>
-        {totalNaoLidas > 0 && <span className="at-n" style={{ height: 22, padding: '0 9px', fontSize: 11.5 }}>{totalNaoLidas} não lida{totalNaoLidas > 1 ? 's' : ''}</span>}
         <div style={{ flex: 1 }} />
         {isAdmin && ferramentas && <button title="Mostra as contas e os IDs dos números que o token enxerga" onClick={async function() {
           try {
@@ -1084,7 +1083,6 @@ export default function AtendimentoPage() {
           } catch (e) { window.alert('Sem conexão. Tente de novo.') }
         }} style={{ cursor: 'pointer', border: '1px solid var(--border2)', background: 'var(--surface2)', color: 'var(--text)', borderRadius: 8, padding: '5px 9px', fontSize: 12, fontWeight: 700 }}>🔗 Ligar webhook</button>}
         {status && !status.connected && <span className="at-status" style={{ color: '#b45309' }}><i style={{ background: '#f59e0b' }} />Não conectado</span>}
-        {status && status.connected && <span className="at-status"><i style={{ background: '#22c55e', boxShadow: '0 0 0 3px rgba(34,197,94,0.2)' }} />Conectado{ferramentas ? ' · ' + status.number + (status.quality ? ' · qualidade ' + status.quality : '') : ''}</span>}
       </div>
 
       {/* Abas */}
