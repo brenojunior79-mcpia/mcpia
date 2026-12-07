@@ -126,7 +126,7 @@ export default function JuniorFlutuante() {
   return (
     <>
       <style>{`
-        @keyframes jfPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(31,111,80,.45), 0 6px 18px rgba(0,0,0,.25) } 50% { box-shadow: 0 0 0 12px rgba(31,111,80,0), 0 6px 18px rgba(0,0,0,.25) } }
+        @keyframes jfPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(91,78,248,.45), 0 6px 18px rgba(0,0,0,.25) } 50% { box-shadow: 0 0 0 12px rgba(91,78,248,0), 0 6px 18px rgba(0,0,0,.25) } }
         @keyframes jfIn { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
         .jf-painel { animation: jfIn .18s ease-out }
         @media (max-width: 640px) { .jf-painel { right: 10px !important; left: 10px !important; width: auto !important; bottom: 88px !important; height: min(70vh, 520px) !important } }
@@ -134,10 +134,10 @@ export default function JuniorFlutuante() {
 
       {aberto && (
         <div className="jf-painel" style={{ position: 'fixed', right: 20, bottom: 96, width: 360, height: 500, maxHeight: 'calc(100vh - 120px)', zIndex: 1000, display: 'flex', flexDirection: 'column', background: 'var(--surface)', border: '1px solid var(--border2)', borderRadius: 18, boxShadow: '0 18px 50px rgba(0,0,0,.28)', overflow: 'hidden' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', background: '#1f6f50', color: '#fff' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', background: '#5b4ef8', color: '#fff' }}>
             <div style={{ position: 'relative' }}>
               <img src="/avatar-junior/junior.jpg" alt="Junior" style={{ width: 38, height: 38, borderRadius: '50%', display: 'block', background: '#fff', objectFit: 'cover' }} />
-              <span style={{ position: 'absolute', bottom: 0, right: 0, width: 11, height: 11, borderRadius: '50%', background: '#4ade80', border: '2px solid #1f6f50' }} />
+              <span style={{ position: 'absolute', bottom: 0, right: 0, width: 11, height: 11, borderRadius: '50%', background: '#4ade80', border: '2px solid #5b4ef8' }} />
             </div>
             <div style={{ flex: 1, lineHeight: 1.2 }}>
               <div style={{ fontWeight: 800, fontSize: 15 }}>Junior</div>
@@ -152,7 +152,7 @@ export default function JuniorFlutuante() {
               const eu = m.role === 'user'
               return (
                 <div key={i} style={{ display: 'flex', justifyContent: eu ? 'flex-end' : 'flex-start' }}>
-                  <div style={{ maxWidth: '86%', padding: '9px 12px', borderRadius: eu ? '14px 14px 4px 14px' : '14px 14px 14px 4px', background: eu ? '#1f6f50' : 'var(--surface)', color: eu ? '#fff' : 'var(--text)', border: eu ? 0 : '1px solid var(--border)', fontSize: 14, lineHeight: 1.45, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                  <div style={{ maxWidth: '86%', padding: '9px 12px', borderRadius: eu ? '14px 14px 4px 14px' : '14px 14px 14px 4px', background: eu ? '#5b4ef8' : 'var(--surface)', color: eu ? '#fff' : 'var(--text)', border: eu ? 0 : '1px solid var(--border)', fontSize: 14, lineHeight: 1.45, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
                     {m.human && <div style={{ fontSize: 11, fontWeight: 800, color: '#16a34a', marginBottom: 2 }}>Atendimento da equipe</div>}
                     {m.imageUrl && <div style={{ fontSize: 12, opacity: .8, marginBottom: 4 }}>📎 anexo enviado</div>}
                     <TextoComLinks texto={m.content} />
@@ -180,21 +180,21 @@ export default function JuniorFlutuante() {
             <textarea value={texto} onChange={function(e) { setTexto(e.target.value) }} rows={1} placeholder="Escreva sua dúvida…"
               onKeyDown={function(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar() } }}
               style={{ flex: 1, resize: 'none', border: '1px solid var(--border2)', background: 'var(--surface2)', color: 'var(--text)', borderRadius: 12, padding: '10px 12px', fontSize: 14, fontFamily: 'inherit', outline: 'none', maxHeight: 90 }} />
-            <button onClick={enviar} disabled={enviando || (!texto.trim() && !anexo)} aria-label="Enviar" style={{ width: 42, height: 42, borderRadius: 12, border: 0, background: '#1f6f50', color: '#fff', cursor: enviando || (!texto.trim() && !anexo) ? 'default' : 'pointer', opacity: enviando || (!texto.trim() && !anexo) ? .5 : 1, fontSize: 18 }}>➤</button>
+            <button onClick={enviar} disabled={enviando || (!texto.trim() && !anexo)} aria-label="Enviar" style={{ width: 42, height: 42, borderRadius: 12, border: 0, background: '#5b4ef8', color: '#fff', cursor: enviando || (!texto.trim() && !anexo) ? 'default' : 'pointer', opacity: enviando || (!texto.trim() && !anexo) ? .5 : 1, fontSize: 18 }}>➤</button>
           </div>
         </div>
       )}
 
       {!aberto && rotulo && (
         <div style={{ position: 'fixed', right: 20, bottom: 94, zIndex: 999, background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border2)', borderRadius: 14, padding: '9px 30px 9px 14px', fontSize: 13.5, fontWeight: 700, boxShadow: '0 8px 24px rgba(0,0,0,.18)', animation: 'jfIn .3s ease-out', maxWidth: 230 }}>
-          <span onClick={function() { setAberto(true) }} style={{ cursor: 'pointer' }}><span style={{ color: '#1f6f50' }}>Suporte online</span></span>
+          <span onClick={function() { setAberto(true) }} style={{ cursor: 'pointer' }}><span style={{ color: '#5b4ef8' }}>Suporte online</span></span>
           <button onClick={fecharRotulo} aria-label="Esconder aviso" style={{ position: 'absolute', top: 4, right: 6, background: 'none', border: 0, color: 'var(--muted2)', cursor: 'pointer', fontSize: 13 }}>✕</button>
           <span style={{ position: 'absolute', right: 26, bottom: -6, width: 12, height: 12, background: 'var(--surface)', borderRight: '1px solid var(--border2)', borderBottom: '1px solid var(--border2)', transform: 'rotate(45deg)' }} />
         </div>
       )}
 
       <button onClick={function() { setAberto(!aberto) }} aria-label={aberto ? 'Fechar o chat do Junior' : 'Falar com o Junior'}
-        style={{ position: 'fixed', right: 20, bottom: 20, zIndex: 1001, width: 62, height: 62, borderRadius: '50%', border: 0, background: '#1f6f50', color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', animation: aberto ? 'none' : 'jfPulse 2.4s ease-in-out infinite', boxShadow: '0 6px 18px rgba(0,0,0,.25)' }}>
+        style={{ position: 'fixed', right: 20, bottom: 20, zIndex: 1001, width: 62, height: 62, borderRadius: '50%', border: 0, background: '#5b4ef8', color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', animation: aberto ? 'none' : 'jfPulse 2.4s ease-in-out infinite', boxShadow: '0 6px 18px rgba(0,0,0,.25)' }}>
         {aberto ? (
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
         ) : (
