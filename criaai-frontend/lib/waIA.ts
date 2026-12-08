@@ -510,7 +510,7 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
       }
     } catch (e) { /* se a consulta falhar, segue normal */ }
     // Responde a texto, audio (transcrito antes), imagem/print e PDF (a IA olha o arquivo). Video, figurinha etc. ficam para a equipe ver
-    if (tipo !== 'text' && tipo !== 'audio' && tipo !== 'image' && tipo !== 'document') {
+    if (tipo !== 'text' && tipo !== 'audio' && tipo !== 'image' && tipo !== 'document' && tipo !== 'video') {
       // Figurinha/reacao depois da despedida do assistente (ex.: "Amem" 🙏): nao precisa de resposta, a conversa e lida e finalizada
       if (tipo === 'sticker' || tipo === 'reaction') await finalizarSeEncerrada(admin, convId, msgId)
       return true
@@ -610,6 +610,11 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
       else msgs.push({ role, content: txt })
     }
     if (msgs.length === 0 || msgs[msgs.length - 1].role !== 'user') return true
+    // VIDEO (ordem do Breno): o assistente NAO consegue ver video. Antes, se o ultimo item era um video, ele ignorava a conversa toda (inclusive os textos
+    // anteriores). Agora responde ao que a pessoa escreveu e pede um print (foto da tela) no lugar do video.
+    if (tipo === 'video' && typeof msgs[msgs.length - 1].content === 'string') {
+      msgs[msgs.length - 1].content += '\n[AVISO DO SISTEMA, nao e fala da pessoa: ela mandou um VIDEO, e voce nao consegue ver videos. Responda primeiro ao que ela escreveu antes (se escreveu algo). Depois, com carinho e em uma frase, peca que mande um PRINT (foto da tela) no lugar do video. Se ela disser que nao consegue tirar print/foto no computador, explique simples: no computador, aperte as teclas Windows + Shift + S e escolha a area (ou a tecla Print Screen), ou tire uma foto da tela com o celular. Nao diga que o video foi assistido.]'
+    }
     // QUEBRA DO VAI E VEM DE CORTESIAS (ordem do Breno): a pessoa manda so "Amem", "Boa noite", "obrigado"... e o assistente ja tinha respondido
     // com uma cortesia curta ("Amem!", "Boa noite!") nas ultimas 12h: nao responde de novo (senao os dois ficam repetindo para sempre).
     if (tipo === 'text') {
