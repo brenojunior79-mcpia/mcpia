@@ -43,28 +43,35 @@ function Bloco({ rotulo, texto, icone }: { rotulo: string; texto: string; icone:
 }
 
 function Card({ c, n }: { c: CriativoBib; n: number }) {
-  const cor = COR_TIPO[c.tipo] || '#7c5cfc'
+  const cor = (c.tipo && COR_TIPO[c.tipo]) || '#7c5cfc'
   return (
     <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 18, overflow: 'hidden', boxShadow: 'var(--shadow-sm)', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
       <div style={{ padding: '14px 16px', display: 'flex', alignItems: 'center', gap: 10, borderBottom: '1px solid var(--border)' }}>
         <div style={{ width: 34, height: 34, borderRadius: 10, background: cor + '22', color: cor, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{n}</div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)', lineHeight: 1.25 }}>{c.titulo}</div>
-          <span style={{ display: 'inline-block', marginTop: 4, fontSize: 11, fontWeight: 800, color: cor, background: cor + '1f', borderRadius: 99, padding: '2px 9px' }}>{c.tipo}</span>
+          {c.tipo && <span style={{ display: 'inline-block', marginTop: 4, fontSize: 11, fontWeight: 800, color: cor, background: cor + '1f', borderRadius: 99, padding: '2px 9px' }}>{c.tipo}</span>}
         </div>
       </div>
       <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ width: '100%', maxWidth: 300, margin: '0 auto' }}><VideoCriativo videoId={c.videoId} titulo={c.titulo} cor={cor} /></div>
-        <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55, color: 'var(--text2)' }}>{c.descricao}</p>
-        <Bloco rotulo="Gancho" icone="ti-bolt" texto={c.gancho} />
-        <Bloco rotulo="Corpo" icone="ti-align-left" texto={c.corpo} />
-        <Bloco rotulo="CTA (chamada para a ação)" icone="ti-click" texto={c.cta} />
-        <div>
-          <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text)', marginBottom: 6 }}>💡 Ideias para você usar</div>
-          <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 5 }}>
-            {c.ideias.map(function(i, k) { return <li key={k} style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--text2)' }}>{i}</li> })}
-          </ul>
-        </div>
+        {c.descricao && <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55, color: 'var(--text2)' }}>{c.descricao}</p>}
+        {c.gancho && <Bloco rotulo="Gancho" icone="ti-bolt" texto={c.gancho} />}
+        {c.corpo && <Bloco rotulo="Corpo" icone="ti-message" texto={c.corpo} />}
+        {c.cta && <Bloco rotulo="CTA (chamada para a ação)" icone="ti-pointer" texto={c.cta} />}
+        {c.ideias && c.ideias.length > 0 && (
+          <div>
+            <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text)', marginBottom: 6 }}>💡 Ideias para você usar</div>
+            <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 5 }}>
+              {c.ideias.map(function(i, k) { return <li key={k} style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--text2)' }}>{i}</li> })}
+            </ul>
+          </div>
+        )}
+        {!c.descricao && !c.gancho && (
+          <div style={{ background: 'var(--surface2)', borderRadius: 12, padding: '10px 12px', fontSize: 12.5, lineHeight: 1.55, color: 'var(--text2)' }}>
+            <b style={{ color: 'var(--text)' }}>O que observar:</b> como o vídeo começa nos 3 primeiros segundos (gancho), como ele explica a ideia (corpo) e como termina chamando a pessoa para agir (CTA).
+          </div>
+        )}
       </div>
     </div>
   )
