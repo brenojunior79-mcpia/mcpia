@@ -16,10 +16,32 @@ export async function GET(req: NextRequest) {
   if (!id) return NextResponse.json({ erro: 'sem id' }, { status: 400 })
   const passos: string[] = []
   try {
-    const cfgR = await fetch('https://player.vimeo.com/video/' + id + '/config', { headers: { Referer: 'https://www.mcpia.site/', 'User-Agent': 'Mozilla/5.0' } })
-    passos.push('config ' + cfgR.status)
-    if (!cfgR.ok) return NextResponse.json({ erro: 'config falhou', passos })
-    const cfg: any = await cfgR.json()
+    const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36'
+    const refs = ['https://www.mcpia.site/', 'https://mcpia.site/']
+    let cfg: any = null
+    // 1) config direto
+    for (const ref of refs) {
+      const r = await fetch('https://player.vimeo.com/video/' + id + '/config', { headers: { Referer: ref, 'User-Agent': UA } })
+      passos.push('config ' + ref + ' ' + r.status)
+      if (r.ok) { cfg = await r.json(); break }
+    }
+    // 2) pagina do player (traz o config dentro do HTML)
+    if (!cfg) {
+      for (const ref of refs) {
+        const r = await fetch('https://player.vimeo.com/video/' + id, { headers: { Referer: ref, 'User-Agent': UA } })
+        const html = await r.text()
+        passos.push('player ' + ref + ' ' + r.status + ' ' + html.length)
+        const m = html.match(/window\.playerConfig\s*=\s*(\{[\s\S]*?\})\s*;?\s*<\/script>/) || html.match(/var config = (\{[\s\S]*?\});\s*(?:if|var|<)/)
+        if (m) { try { cfg = JSON.parse(m[1]); break } catch (e) { passos.push('parse falhou') } }
+        else passos.push('trecho: ' + html.slice(0, 160).replace(/\s+/g, ' '))
+      }
+    }
+    // 3) oembed (so metadados)
+    const oe = await fetch('https://vimeo.com/api/oembed.json?url=' + encodeURIComponent('https://vimeo.com/' + id), { headers: { 'User-Agent': UA } })
+    passos.push('oembed ' + oe.status)
+    const oej: any = oe.ok ? await oe.json().catch(function() { return null }) : null
+    if (oej) passos.push('oembed: ' + JSON.stringify({ title: oej.title, duration: oej.duration, thumb: oej.thumbnail_url, w: oej.width, h: oej.height }))
+    if (!cfg) return NextResponse.json({ erro: 'config indisponivel', passos })
     const prog: any[] = (cfg && cfg.request && cfg.request.files && cfg.request.files.progressive) || []
     const meta = { titulo: cfg.video && cfg.video.title, duracao: cfg.video && cfg.video.duration, largura: cfg.video && cfg.video.width, altura: cfg.video && cfg.video.height, thumb: cfg.video && cfg.video.thumbs && (cfg.video.thumbs.base || cfg.video.thumbs['640']) }
     passos.push('progressive ' + prog.length)
