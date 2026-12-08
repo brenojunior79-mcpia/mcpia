@@ -326,6 +326,20 @@ function soAgradecimento(txt: string): boolean {
   return achou
 }
 
+
+// Saudacao pura ("boa noite", "oi", "bom dia"). Junto com soAgradecimento, serve para quebrar o vai e vem de cortesias.
+function soSaudacao(txt: string): boolean {
+  const t = String(txt || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z\s]/g, ' ').replace(/\s+/g, ' ').trim()
+  return /^(?:boa (?:noite|tarde|madrugada)|bom dia|ola|oi|opa|e ai|salve|paz|a paz|paz do senhor|a paz do senhor)(?: (?:breno|junior|pessoal|gente|irmao|irma))?$/.test(t)
+}
+// Resposta curta de cortesia do assistente ("Amem!", "Boa noite!", "De nada!", "Entendo, Thiago.").
+function ehCortesiaCurta(txt: string): boolean {
+  const s = String(txt || '').trim()
+  if (!s || s.length > 60 || s.indexOf('?') >= 0) return false
+  const t = s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  return /^(?:amem|de nada|disponha|boa (?:noite|tarde|madrugada)|bom dia|ola|oi\b|tudo bem|que deus|deus (?:te )?abencoe|a?\s*paz|entendo|ok\b|certo|beleza|valeu|tmj|obrigad|fico feliz|imagina)/.test(t)
+}
+
 // Sabe se o aluno ja tem a Estrutura Express (compra da Express sem reembolso, ou liberado pela equipe). Em caso de duvida devolve null.
 async function descobrirTemExpress(admin: any, email: string, admin_: boolean): Promise<boolean | null> {
   try {
@@ -596,6 +610,15 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
       else msgs.push({ role, content: txt })
     }
     if (msgs.length === 0 || msgs[msgs.length - 1].role !== 'user') return true
+    // QUEBRA DO VAI E VEM DE CORTESIAS (ordem do Breno): a pessoa manda so "Amem", "Boa noite", "obrigado"... e o assistente ja tinha respondido
+    // com uma cortesia curta ("Amem!", "Boa noite!") nas ultimas 12h: nao responde de novo (senao os dois ficam repetindo para sempre).
+    if (tipo === 'text') {
+      const corpoC = String((ultimaIn as any).body || '')
+      if (soAgradecimento(corpoC) || soSaudacao(corpoC)) {
+        const ultC = [...linhas].reverse().find(function(m) { return m.direction === 'out' && m.type !== 'system' && m.type !== 'template' && String(m.body || '').trim() })
+        if (ultC && ehCortesiaCurta(String(ultC.body || '')) && Date.now() - new Date(ultC.created_at).getTime() < 12 * 3600000) { await finalizarSeEncerrada(admin, convId, msgId); return true }
+      }
+    }
     // So agradeceu/se despediu e o assistente ja tinha encerrado (a ultima mensagem dele nao era uma pergunta): nao responde de novo
     if (tipo === 'text' && soAgradecimento(String((ultimaIn as any).body || ''))) {
       // (avisos do sistema, como "O fluxo passou a conversa para o Junior", nao contam como fala do assistente)
