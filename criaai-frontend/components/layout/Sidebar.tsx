@@ -177,6 +177,7 @@ export default function Sidebar({ profile, user }: { profile: any, user: any }) 
     { href: '/dashboard/plataformas', icon: 'ti-building-store', label: 'Plataformas', locked: false, secao: 'Passo 1 · Plataformas e produtos' },
     { href: '/dashboard/produtos', icon: 'ti-flame', label: 'Produtos em Alta', locked: false, secao: 'Passo 1 · Plataformas e produtos' },
     { href: '/dashboard/criativos-manuais', icon: 'ti-video', label: 'Criativos Manuais', locked: false, secao: 'Passo 2 · Crie seus criativos' },
+    { href: '/dashboard/biblioteca-criativos', icon: 'ti-bulb', label: 'Biblioteca de Criativos', locked: false, secao: 'Passo 2 · Crie seus criativos' },
     { href: '/dashboard/criativo', icon: 'ti-sparkles', label: 'Gerador de Criativos', locked: novoSemPlano && videosUsed >= 2 + videosExtra, lockStatus: 'Em atualizacao', secao: 'Passo 2 · Crie seus criativos' },
     { href: '/dashboard/vendas', icon: 'ti-rocket', label: 'Vendendo no Automatico', locked: false, secao: 'Passo 3 · Ative e venda' },
     { href: '/dashboard/anuncios', icon: 'ti-cash', label: 'Gerenciando seus anúncios', locked: anunciosSemClique, lockStatus: 'Em atualizacao', lockHint: statusAnu === 'plano', secao: 'Passo 3 · Ative e venda' },
