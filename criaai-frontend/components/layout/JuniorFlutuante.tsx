@@ -75,7 +75,8 @@ export default function JuniorFlutuante() {
     setErroAnexo('')
     if (!f) return
     const ehImagem = /^image\/(png|jpeg|webp|gif)$/.test(f.type)
-    const limite = ehImagem ? 5 : 50
+    if (!ehImagem) { setErroAnexo('Aqui só dá para enviar print ou imagem (foto da tela). Vídeo e outros arquivos não.'); return }
+    const limite = 5
     if (f.size > limite * 1024 * 1024) { setErroAnexo('Esse arquivo é grande demais. O limite é ' + limite + ' MB.'); return }
     if (!ehImagem) { setAnexo({ file: f, preview: null }); return }
     const leitor = new FileReader()
@@ -175,8 +176,8 @@ export default function JuniorFlutuante() {
             </div>
           )}
           <div style={{ display: 'flex', gap: 8, padding: 10, borderTop: '1px solid var(--border)', background: 'var(--surface)' }}>
-            <input ref={arquivoRef} type="file" accept="image/*,video/*,application/pdf,.doc,.docx,.txt" onChange={escolherArquivo} style={{ display: 'none' }} />
-            <button onClick={function() { if (arquivoRef.current) arquivoRef.current.click() }} disabled={enviando} aria-label="Enviar foto, vídeo ou arquivo" title="Enviar foto, vídeo ou arquivo" style={{ width: 42, height: 42, borderRadius: 12, border: '1px solid var(--border2)', background: 'var(--surface2)', color: 'var(--text)', cursor: 'pointer', fontSize: 19, flexShrink: 0 }}>📎</button>
+            <input ref={arquivoRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={escolherArquivo} style={{ display: 'none' }} />
+            <button onClick={function() { if (arquivoRef.current) arquivoRef.current.click() }} disabled={enviando} aria-label="Enviar print ou imagem" title="Enviar print ou imagem" style={{ width: 42, height: 42, borderRadius: 12, border: '1px solid var(--border2)', background: 'var(--surface2)', color: 'var(--text)', cursor: 'pointer', fontSize: 19, flexShrink: 0 }}>📎</button>
             <textarea value={texto} onChange={function(e) { setTexto(e.target.value) }} rows={1} placeholder="Escreva sua dúvida…"
               onKeyDown={function(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar() } }}
               style={{ flex: 1, resize: 'none', border: '1px solid var(--border2)', background: 'var(--surface2)', color: 'var(--text)', borderRadius: 12, padding: '10px 12px', fontSize: 14, fontFamily: 'inherit', outline: 'none', maxHeight: 90 }} />
