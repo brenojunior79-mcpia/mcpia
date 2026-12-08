@@ -68,8 +68,11 @@ function Card({ c, n }: { c: CriativoBib; n: number }) {
           </div>
         )}
         {!c.descricao && !c.gancho && (
-          <div style={{ background: 'var(--surface2)', borderRadius: 12, padding: '10px 12px', fontSize: 12.5, lineHeight: 1.55, color: 'var(--text2)' }}>
-            <b style={{ color: 'var(--text)' }}>O que observar:</b> como o vídeo começa nos 3 primeiros segundos (gancho), como ele explica a ideia (corpo) e como termina chamando a pessoa para agir (CTA).
+          <div style={{ background: 'var(--surface2)', borderRadius: 12, padding: '10px 12px', fontSize: 12.5, lineHeight: 1.6, color: 'var(--text2)' }}>
+            <b style={{ color: 'var(--text)' }}>O que observar neste vídeo:</b>
+            <div><b>Gancho:</b> qual promessa ele faz para prender a atenção?</div>
+            <div><b>Corpo:</b> como ele explica ou mostra o mecanismo?</div>
+            <div><b>CTA:</b> como ele leva a pessoa para o site?</div>
           </div>
         )}
       </div>
@@ -84,6 +87,14 @@ export default function BibliotecaCriativosPage() {
         <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent2)', letterSpacing: '.05em', textTransform: 'uppercase' }}>Passo 2 · Crie seus criativos</div>
         <h1 style={{ fontFamily: 'Syne, sans-serif', fontSize: 24, fontWeight: 800, margin: '4px 0 6px', color: 'var(--text)' }}>Biblioteca de Criativos</h1>
         <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: 'var(--muted2)', maxWidth: 680 }}>Aqui você se inspira. Assista aos criativos abaixo e veja como cada um prende a atenção (gancho), explica a ideia (corpo) e chama a pessoa para agir (CTA). Use como referência para criar o seu, com as suas palavras. Não é para copiar igual.</p>
+      </div>
+      <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 16, padding: '16px 16px 14px', marginBottom: 18 }}>
+        <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)', marginBottom: 10 }}>Todo criativo bom tem 3 partes</div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 10 }}>
+          <Bloco rotulo="1. Gancho" icone="ti-bolt" texto="Os primeiros segundos. Faz uma promessa forte que chama a atenção da pessoa e a faz parar de rolar o feed. Ex.: o resultado que ela quer, ou um problema que ela sente." />
+          <Bloco rotulo="2. Corpo" icone="ti-message" texto="O meio do vídeo. Aplica o conhecimento: mostra o mecanismo, ou seja, como a promessa do gancho acontece na prática, de um jeito simples e fácil de entender." />
+          <Bloco rotulo="3. CTA" icone="ti-pointer" texto="O final. A chamada para ação: diz exatamente o que fazer e leva a pessoa para o site (clique no botão ou no link para conhecer o produto)." />
+        </div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))', gap: 16 }}>
         {CRIATIVOS_BIB.map(function(c, i) { return <Card key={c.videoId} c={c} n={i + 1} /> })}
