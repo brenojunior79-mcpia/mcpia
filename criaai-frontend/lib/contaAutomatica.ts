@@ -42,7 +42,7 @@ function emailBoasVindas(nome: string, email: string, senha: string) {
 }
 
 // Minutos de espera para o e-mail de acesso chegar depois da compra (normal = 7; 0 = na hora)
-const ESPERA_EMAIL_MIN: number = 0
+const ESPERA_EMAIL_MIN: number = 7
 
 // Devolve o que aconteceu, para o registro do aviso: 'criada', 'ja_existe', 'sem_senha', 'erro'
 export async function criarContaDaCompra(admin: any, opts: { email: string; nome: string; whatsapp?: string | null }): Promise<string> {
