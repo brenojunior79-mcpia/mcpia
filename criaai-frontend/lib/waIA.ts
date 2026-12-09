@@ -705,7 +705,10 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     const ehAluna = canal === 'suporte' ? true : (contasNumero.length > 0 || await pessoaEhAluna(admin, waId, conv.profile_id || null))
     if (!ehAluna && !recuperacaoBlack) system = REGRA_NAO_ALUNA + '\n\n' + system + '\n\n' + REGRA_NAO_ALUNA
     // Liberar cadastro e SO para aluno (quem ja pagou). Quem gerou Pix e nao pagou e lead: nunca recebe acesso nem liberacao.
-    if (ehAluna) system = system + '\n\n' + REGRA_CADASTRO_WHATSAPP
+    // Excecao (ordem do Breno, caso Matheus 09/12/2026): no numero de Recuperacao, quem mandou o print do erro de cadastro
+    // ou fala que nao consegue criar conta/entrar tambem pode ter o cadastro liberado (o limite de 3 liberacoes por numero continua).
+    const podeLiberarCadastro = ehAluna || conversaDeProblemaDeAcesso(linhas)
+    if (podeLiberarCadastro) system = system + '\n\n' + REGRA_CADASTRO_WHATSAPP
     { const bc = blocoContasDoNumero(contasNumero); if (bc) system = system + '\n\n' + bc }
     if (ehAluna) system = system + '\n\n' + REGRA_PIX
     system = system + '\n\nEstrutura Express desta pessoa: ' + (temExpress === true ? 'JA TEM acesso liberado no sistema.' : temExpress === false ? 'o sistema NAO achou compra nem liberacao da Estrutura Express nesta conta.' : 'o sistema NAO sabe (conta nao identificada).')
@@ -1018,7 +1021,7 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
       if (emailAcesso) texto = '[[LIBERAR_CADASTRO: ' + emailAcesso + ']]'
     }
     // Lead (nao aluna) nunca tem cadastro liberado pelo Junior: tira a marca e segue como vendedor
-    if (!ehAluna && pediuLiberarCadastro(texto)) {
+    if (!podeLiberarCadastro && pediuLiberarCadastro(texto)) {
       texto = removerMarcaCadastro(texto).trim() || 'Me conta, ficou alguma dúvida sobre a mentoria? 🙏'
     }
     // Trava (caso Wiliames, 15/11/2026): conversa sobre ACESSO A ESTRUTURA EXPRESS de quem ja tem conta nao e caso de liberar cadastro.
