@@ -20,7 +20,7 @@ import { eventosDaPessoa } from '@/lib/juniorEventos'
 import { AVISO_REEMBOLSO, conversaDeReembolso, reembolsoNaResposta, tirarFrasesDeReembolso, type FalaConversa } from '@/lib/juniorReembolso'
 import { avisarAdminUmaVez } from '@/lib/pushAdmin'
 import { REGRA_COMPRA_WHATSAPP, MENSAGEM_PRIMEIRO_ACESSO, pediuConsultarCompra, removerMarcaCompra, dadosDaMarcaCompra, consultarCompraPeloJunior } from '@/lib/juniorCompra'
-import { REGRA_CADASTRO_WHATSAPP, pediuLiberarCadastro, removerMarcaCadastro, emailDaMarcaCadastro, liberarCadastroPeloJunior, conversaDeProblemaDeAcesso, ultimoEmailDaPessoa } from '@/lib/juniorCadastro'
+import { REGRA_CADASTRO_WHATSAPP, pediuLiberarCadastro, removerMarcaCadastro, emailDaMarcaCadastro, liberarCadastroPeloJunior, conversaDeProblemaDeAcesso, ultimoEmailDaPessoa, prometeuLiberarCadastro, pedeEmailDaCompra, emailNovoDaPessoa } from '@/lib/juniorCadastro'
 import { ehDespedida } from '@/lib/waDespedida'
 import { REGRA_PIX, prepararRespostaPix, processarPixDaConversa, SEPARADOR_PARTE, REGRA_BLACK_RECUPERACAO, MARCA_ESPERA } from '@/lib/juniorPix'
 import { REGRA_ASSINATURA_WHATSAPP, pediuVerificarAssinatura, removerMarcaAssinatura, emailsDaMarcaAssinatura, verificarAssinaturaPeloJunior } from '@/lib/juniorAssinatura'
@@ -1086,6 +1086,13 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     if (ehAluna && !pediuLiberarCadastro(texto) && (pediuVerificarAssinatura(texto) || pediuConsultarCompra(texto)) && conversaDeProblemaDeAcesso(linhas)) {
       const emailAcesso = (pediuVerificarAssinatura(texto) ? emailsDaMarcaAssinatura(texto)[0] : (dadosDaMarcaCompra(texto).emails[0] || '')) || ultimoEmailDaPessoa(linhas)
       if (emailAcesso) texto = '[[LIBERAR_CADASTRO: ' + emailAcesso + ']]'
+    }
+    // Trava (caso Joathan, 09/12/2026): o modelo escreveu "Vou liberar o seu cadastro agora. Um momento!" SEM a marca e nada foi liberado.
+    // Prometeu liberar e nao usou marca nenhuma: com e-mail novo da pessoa, o sistema libera; sem e-mail, pede o e-mail (nada de "um momento").
+    if (podeLiberarCadastro && !pediuLiberarCadastro(texto) && !pediuConsultarCompra(texto) && !pediuVerificarAssinatura(texto) && !pediuLiberarExpress(texto) && !conversaDaExpress(linhas) && prometeuLiberarCadastro(texto)) {
+      const emailNovo = emailNovoDaPessoa(linhas)
+      if (emailNovo) texto = '[[LIBERAR_CADASTRO: ' + emailNovo + ']]'
+      else if (!pedeEmailDaCompra(texto)) texto = 'Me escreve aqui o e-mail que você usou na compra, que eu libero o seu cadastro. 🙏'
     }
     // Lead (nao aluna) nunca tem cadastro liberado pelo Junior: tira a marca e segue como vendedor
     if (!podeLiberarCadastro && pediuLiberarCadastro(texto)) {

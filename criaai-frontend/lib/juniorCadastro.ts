@@ -27,7 +27,8 @@ export const REGRA_CADASTRO_WHATSAPP = `# LIBERAR CADASTRO (PRIORIDADE MAXIMA, v
 ATENCAO: esta regra NAO vale quando o assunto e o menu da ESTRUTURA EXPRESS de quem ja tem conta na plataforma (a pessoa entra, mas a Estrutura Express nao aparece ou esta bloqueada). Nesse caso use SO a regra LIBERACAO DA ESTRUTURA EXPRESS, com o e-mail que ela usa para entrar na plataforma, mesmo que a compra tenha sido feita com outro e-mail.
 Voce TEM autorizacao do Breno para liberar o cadastro de QUALQUER aluno que esteja travado para entrar na plataforma. Vale quando a pessoa: (a) mandar o print da tela de cadastro (Criar conta) com o aviso vermelho "Nao encontramos uma compra com esse e-mail"; (b) disser que o cadastro nao aceita o e-mail; (c) disser que comprou (mesmo ha muito tempo, ou em outra plataforma como Kiwify) e nao consegue criar a conta, entrar ou achar as aulas na plataforma nova; (d) reclamar que as aulas antigas sumiram e ela esta tentando entrar na plataforma nova; (e) mandar print ou falar da AREA DE MEMBROS ANTIGA (tela "Faca seu login", Astro Members, "o acesso a area de membros esta temporariamente indisponivel", erro de login de outra plataforma): essa area antiga NAO existe mais, foi substituida pela plataforma Cristao Prospero (mcpia.site). Nesse caso diga em UMA frase que a area antiga foi substituida pela plataforma Cristao Prospero e peca o e-mail da compra. NUNCA diga que a area esta "indisponivel" ou "em manutencao". NUNCA use [[VERIFICAR_ASSINATURA]] nem [[CONSULTAR_COMPRA]] nesses casos e NUNCA mande link de assinatura, de checkout ou de pagamento (pay.hub.la) para quem diz que JA comprou ou esta travado para entrar: quem compra so precisa criar a conta ou entrar na plataforma. NAO passe esses casos para a equipe, NAO diga "vou verificar" nem "anotei o seu pedido": voce mesma(o) resolve com a marca abaixo. Faca assim:
 1. Se ela AINDA NAO escreveu o e-mail da compra em uma mensagem de texto: peca, curto e simples: "Me escreve aqui o e-mail que você usou na compra, que eu libero o seu cadastro. 🙏". Nao tente ler o e-mail do print (pode estar errado ou cortado): peca sempre para ela digitar.
-2. Quando ela escrever o e-mail: responda APENAS com a marca [[LIBERAR_CADASTRO: e-mail]] (o e-mail que ela escreveu, so um). Nao escreva mais nada. O SISTEMA libera o cadastro e escreve a resposta pedindo para ela criar a conta de novo.
+2. Quando ela escrever o e-mail: responda APENAS com a marca [[LIBERAR_CADASTRO: e-mail]] (o e-mail que ela escreveu, so um). Nao escreva mais nada. O SISTEMA libera o cadastro e escreve a resposta pedindo para ela criar a conta de novo. Quem libera e a MARCA: NUNCA escreva "vou liberar", "um momento", "ja libero" ou "anotei o seu pedido de liberacao" no lugar dela (sem a marca nada e liberado e a pessoa fica esperando).
+2-B. Se o sistema disse que o e-mail "ja tem conta" e a pessoa responder que quer usar OUTRO e-mail (ex.: "esse nao e o meu", "e o com 41"): peca para ela escrever esse outro e-mail e, quando ela escrever, use a marca com ele.
 3. NAO use [[CONSULTAR_COMPRA]] nesse caso, nao peca comprovante e nao pergunte onde comprou: essa regra substitui a consulta de compra. Se ela ja mandou o e-mail antes do print, use a marca direto.
 4. Depois que o sistema responder, siga a conversa: se ela disser que conseguiu, siga a regra de acesso confirmado. Se ela escrever outro e-mail, repita o passo 2.`
 
@@ -91,6 +92,31 @@ export function conversaDeProblemaDeAcesso(linhas: any[]): boolean {
   // se a PESSOA esta falando de plano/assinatura/creditos nas ultimas mensagens, nao e problema de acesso
   const dela = ult.filter(function(m) { return m.direction === 'in' && m.type === 'text' }).slice(-4)
   return !dela.some(function(m) { return CONTEXTO_PLANO_RE.test(String(m.body || '')) })
+}
+
+// O Junior PROMETEU liberar o cadastro ("Vou liberar o seu cadastro agora. Um momento!") em vez de usar a marca
+export function prometeuLiberarCadastro(texto: string): boolean {
+  const t = String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  return /\b(vou|irei|ja\s+vou|deixa\s+eu|vamos)\s+(te\s+)?liberar|\b(estou|to|ja\s+estou)\s+liberando|pedido\s+de\s+liberac|\blibero\s+(o\s+seu|seu|agora|ja)|liberar\s+(o\s+)?seu\s+(cadastro|acesso)\s+(agora|ja)|um\s+momento.{0,40}liber|liber\w*.{0,40}um\s+momento/.test(t)
+}
+
+// O texto ja pede o e-mail para a pessoa ("Me escreve aqui o e-mail que voce usou na compra...")
+export function pedeEmailDaCompra(texto: string): boolean {
+  const t = String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  return /me\s+(escreve|manda|passa|confirma|informa)\b.{0,30}e-?mail|qual\s+(e\s+)?(o\s+)?e-?mail|e-?mail\s+que\s+voce\s+(usou|comprou)/.test(t)
+}
+
+// E-mail que a PESSOA escreveu DEPOIS da ultima resposta enviada (o e-mail novo, que ainda nao foi tratado)
+export function emailNovoDaPessoa(linhas: any[]): string {
+  const l = linhas || []
+  for (let i = l.length - 1; i >= 0; i--) {
+    const m = l[i]
+    if (m.direction === 'out' && m.type !== 'system') break
+    if (m.direction !== 'in') continue
+    const e = String(m.body || '').replace(/\s+/g, '').match(EMAIL_RE)
+    if (e) return e[0].toLowerCase()
+  }
+  return ''
 }
 
 // ultimo e-mail que a PESSOA escreveu na conversa
