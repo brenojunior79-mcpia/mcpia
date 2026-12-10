@@ -82,7 +82,7 @@ function Detalhes({ p, onFechar, onCriar }: { p: ProdutoBiblioteca; onFechar: ()
       <div onClick={e => e.stopPropagation()} role="dialog" aria-label={p.nome} style={{ background: 'var(--surface)', color: 'var(--text)', borderRadius: 18, width: '100%', maxWidth: 520, maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.35)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--border)' }}>
           <button className="at-b" aria-label="Voltar" onClick={onFechar}><i className="ti ti-arrow-left" /></button>
-          <div style={{ fontWeight: 800, fontSize: 16, fontFamily: 'Syne, sans-serif' }}>{p.nome}</div>
+          <div style={{ fontWeight: 800, fontSize: 17 }}>{p.nome}</div>
         </div>
         <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
