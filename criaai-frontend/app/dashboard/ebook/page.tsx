@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase-browser'
 import PlayerVimeo from '@/components/PlayerVimeo'
+import BibliotecaProdutos from './BibliotecaProdutos'
 
 const STORAGE_KEY = 'mcpia_ebook_form'
 
@@ -641,6 +642,8 @@ export default function EbookPage() {
         </div>
         </div>
 
+        <BibliotecaProdutos onCriar={function(p) { setForm(function(f) { return { ...f, title: p.nome, topic: p.tema } }); setTimeout(function() { document.getElementById('form-ebook')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, 50) }} />
+
         {/* Aula */}
         <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 18, overflow: 'hidden', boxShadow: 'var(--shadow-sm)', marginBottom: 24 }}>
           <div style={{ padding: '16px 20px', display: 'flex', alignItems: 'center', gap: 12, borderBottom: '1px solid var(--border)' }}>
@@ -710,6 +713,7 @@ export default function EbookPage() {
         )}
 
         {/* Formulario */}
+        <div id="form-ebook" />
         <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 18, overflow: 'hidden', marginBottom: 28, boxShadow: 'var(--shadow-sm)' }}>
           <div style={{ padding: '16px 22px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
