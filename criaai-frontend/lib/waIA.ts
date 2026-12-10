@@ -18,7 +18,6 @@ import { agoraNoFuso, abertoAgora as abertoAgoraEm, normalizar as normalizarHora
 import { REGRA_EXPRESS_WHATSAPP, pediuLiberarExpress, removerMarcaExpress, liberarExpressPeloJunior, emailDaMarca, conversaDaExpress, emailsDaPessoa } from '@/lib/juniorExpress'
 import { eventosDaPessoa } from '@/lib/juniorEventos'
 import { AVISO_REEMBOLSO, conversaDeReembolso, reembolsoNaResposta, tirarFrasesDeReembolso, type FalaConversa } from '@/lib/juniorReembolso'
-import { avisarAdminUmaVez } from '@/lib/pushAdmin'
 import { REGRA_COMPRA_WHATSAPP, MENSAGEM_PRIMEIRO_ACESSO, pediuConsultarCompra, removerMarcaCompra, dadosDaMarcaCompra, consultarCompraPeloJunior } from '@/lib/juniorCompra'
 import { REGRA_CADASTRO_WHATSAPP, pediuLiberarCadastro, removerMarcaCadastro, emailDaMarcaCadastro, liberarCadastroPeloJunior, conversaDeProblemaDeAcesso, ultimoEmailDaPessoa, prometeuLiberarCadastro, pedeEmailDaCompra, emailNovoDaPessoa } from '@/lib/juniorCadastro'
 import { ehDespedida } from '@/lib/waDespedida'
@@ -224,8 +223,8 @@ function jaAvisouReembolso(linhas: any[]): boolean {
 }
 
 // REEMBOLSO (ordem do Breno): o Junior nao responde NADA sobre reembolso. A conversa vai para o Breno: aviso na conversa (uma vez),
-// assistente desligado nela (igual ao [[HUMANO]]), conversa atribuida ao dono, respostas que ainda nao sairam sao canceladas
-// e o Breno recebe um aviso no celular (uma vez por conversa por dia). Sem conteudo da conversa no aviso: so o primeiro nome.
+// assistente desligado nela (igual ao [[HUMANO]]), conversa atribuida ao dono e respostas que ainda nao sairam sao canceladas.
+// Sem aviso no celular (ordem do Breno, 10/12/2026): ele confere quando entrar no Atendimento.
 async function passarReembolsoParaBreno(admin: any, convId: string, linhas: any[], nome: string): Promise<void> {
   const agoraIso = new Date().toISOString()
   try { await admin.from('wa_ia_fila').update({ estado: 'cancelado', erro: 'reembolso', finalizado_em: agoraIso }).eq('conversation_id', convId).eq('estado', 'pendente') } catch (e) { /* segue */ }
@@ -239,12 +238,6 @@ async function passarReembolsoParaBreno(admin: any, convId: string, linhas: any[
     }
     await admin.from('wa_conversations').update(upd).eq('id', convId)
   } catch (e) { console.error('[wa-ia] reembolso: nao deu para passar a conversa') }
-  const prim = String(nome || '').trim().split(/\s+/)[0]
-  await avisarAdminUmaVez(admin, 'reembolso-wa:' + convId + ':' + diaBrasilia(new Date()), {
-    title: '💰 Pedido de reembolso no WhatsApp',
-    body: (prim ? prim + ' falou' : 'Uma pessoa falou') + ' em reembolso. O Júnior não respondeu: a conversa está com você no Atendimento.',
-    url: '/dashboard/atendimento',
-  })
 }
 
 // Quando o assistente deve responder nesta conversa:

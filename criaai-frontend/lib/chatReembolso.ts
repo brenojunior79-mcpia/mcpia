@@ -27,21 +27,13 @@ export async function chatEmReembolso(admin: any, userId: string, falasNovas: st
   }
 }
 
-// Passa a conversa para o Breno: fica com a equipe (o Junior para de responder este aluno) e o Breno recebe o aviso (uma vez por dia).
-// Sem conteudo da conversa no aviso: so o primeiro nome.
+// Passa a conversa para o Breno: fica com a equipe (o Junior para de responder este aluno) em Conversas do Suporte.
+// Sem aviso no celular (ordem do Breno, 10/12/2026): ele confere quando entrar.
 export async function passarChatParaBrenoPorReembolso(admin: any, userId: string): Promise<void> {
-  let prim = ''
   try {
     const dono = await admin.from('profiles').select('id').eq('is_admin', true).order('created_at', { ascending: true }).limit(1).maybeSingle()
     await admin.from('chat_takeovers').upsert({ user_id: userId, active: true, taken_by: (dono.data as any)?.id || null, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
-    const pf = await admin.from('profiles').select('full_name').eq('id', userId).maybeSingle()
-    prim = String((pf.data as any)?.full_name || '').trim().split(/\s+/)[0] || ''
   } catch (e) { console.error('[chat] reembolso: nao deu para passar a conversa') }
-  await avisarAdminUmaVez(admin, 'reembolso-chat:' + userId + ':' + diaBrasilia(), {
-    title: '💰 Pedido de reembolso no chat da plataforma',
-    body: (prim ? prim + ' falou' : 'Um aluno falou') + ' em reembolso. O Júnior não respondeu: a conversa está com você em Conversas do Suporte.',
-    url: '/dashboard/admin/conversas',
-  })
 }
 
 // O Junior marcou [[HUMANO]] no chat do site (caso que ele nao resolve, ex.: pagamento que o sistema nao acha): avisa o Breno,
