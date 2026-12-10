@@ -65,14 +65,13 @@ export default function ResumoFinanceiro({ periodo }: { periodo: string }) {
         {!dados && [0, 1, 2].map(function(i) { return <div key={i} style={{ ...cartao, minHeight: 130, opacity: 0.5 }} /> })}
         {cards.map(function(c) {
           return (
-            <div key={c.id} style={{ ...cartao, padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div key={c.id} style={{ ...cartao, padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: 14.5, color: 'var(--muted2)', fontWeight: 600 }}>{c.titulo}</span>
                 <button onClick={function() { setAjuda(ajuda === c.id ? '' : c.id) }} aria-label={'O que é ' + c.titulo} style={{ cursor: 'pointer', width: 22, height: 22, borderRadius: '50%', border: '1px solid var(--border2)', background: 'var(--surface)', color: 'var(--muted2)', fontSize: 12, fontWeight: 700, padding: 0 }}>?</button>
               </div>
               <div style={{ fontFamily: 'Syne, sans-serif', fontSize: 32, fontWeight: 800, letterSpacing: -0.5, lineHeight: 1.1 }}>{c.valor}</div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>{c.selo}<span style={{ fontSize: 13, color: 'var(--muted2)' }}>{c.id === 'lucro' ? '' : c.nota}</span></div>
-              {c.id === 'lucro' && <div style={{ fontSize: 13, color: 'var(--muted2)', marginTop: -4 }}>{c.nota}</div>}
+              {/* Comparacao 'vs ontem' e notas (vendas aprovadas, cobrado pelo Meta, ja tirando anuncios) removidas a pedido do Breno */}
               {ajuda === c.id && <div style={{ fontSize: 12.5, lineHeight: 1.5, color: 'var(--text)', background: 'var(--surface2)', borderRadius: 10, padding: '9px 12px' }}>{AJUDA[c.id]}</div>}
             </div>
           )
