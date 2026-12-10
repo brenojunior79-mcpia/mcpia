@@ -45,7 +45,7 @@ export default function BibliotecaProdutos({ onCriar }: { onCriar: (p: ProdutoBi
           <div key={p.anuncioId} style={{ border: '1px solid var(--border)', borderRadius: 14, overflow: 'hidden', background: 'var(--bg)', display: 'flex', flexDirection: 'column' }}>
             <Capa p={p} />
             <div style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8, flex: 1 }}>
-              <div style={{ fontFamily: 'Syne, sans-serif', fontWeight: 800, fontSize: 13.5, lineHeight: 1.2, color: 'var(--text)' }}>{p.nome}</div>
+              <div style={{ fontWeight: 700, fontSize: 13.5, lineHeight: 1.3, color: 'var(--text)' }}>{p.nome}</div>
               <div style={{ fontSize: 11.5, color: 'var(--muted2)', fontStyle: 'italic' }}>“{p.gancho}”</div>
               <div style={{ fontSize: 12, color: 'var(--muted2)' }}>{p.nicho} · <b style={{ color: 'var(--text)' }}>{p.anuncios} anúncios ativos</b></div>
               <button onClick={() => onCriar(p)} style={{ marginTop: 'auto', fontSize: 12.5, fontWeight: 800, padding: '8px 10px', borderRadius: 10, border: 'none', cursor: 'pointer', background: 'var(--accent)', color: '#fff' }}>✨ Criar um parecido</button>
