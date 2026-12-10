@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { createClient } from '@/lib/supabase-browser'
 import { calcular, relatorioDoFunil } from '@/lib/anuncios'
 import Funil from '@/components/anuncios/Funil'
@@ -48,35 +48,47 @@ export default function AnunciosPage() {
   const [analysis, setAnalysis] = useState<string | null>(null)
 
   const supabase = createClient()
+  const uidRef = useRef<string | null>(null)
 
   useEffect(function() {
     const params = new URLSearchParams(window.location.search)
     if (params.get('error')) setError(params.get('error'))
     if (params.get('connected')) window.history.replaceState({}, '', '/dashboard/anuncios')
     // Liberado para os alunos; os cards de faturamento/lucro da plataforma continuam so para o admin
-    supabase.auth.getUser().then(async function(r) {
-      const uid = r.data.user ? r.data.user.id : null
+    // Rapidez (pedido do Breno, 10/12): antes eram 4 esperas em fila (usuario, perfil, conexao e so depois o Facebook).
+    // Agora a sessao vem do aparelho, a conexao e o Facebook comecam JUNTO com a conferencia do plano (o servidor confere o acesso
+    // de novo em toda rota) e o que este aparelho ja viu aparece na hora, enquanto os numeros novos chegam por tras.
+    supabase.auth.getSession().then(async function(r) {
+      const uid = r.data.session && r.data.session.user ? r.data.session.user.id : null
       if (!uid) { setPermitido(false); return }
+      uidRef.current = uid
+      let conexaoSalva: any = null
+      try { const c = JSON.parse(localStorage.getItem('anuncios_conexao') || 'null'); if (c && c.uid === uid) conexaoSalva = c.dados } catch (e) {}
+      const jaBuscou = !!(conexaoSalva && conexaoSalva.connected && conexaoSalva.adAccountId)
+      const pConexao = fetch('/api/facebook/ad-accounts').then(function(x) { return x.json() }).catch(function() { return null })
+      if (jaBuscou) { loadCampaigns(periodo); loadCriativos(periodo) }
       const p = await supabase.from('profiles').select('is_admin, email, created_at, subscription_status, plans(name)').eq('id', uid).maybeSingle()
       const admin = !!(p.data && (p.data as any).is_admin)
       setEhAdmin(admin)
-      const email = (p.data && (p.data as any).email) || (r.data.user ? r.data.user.email : null)
+      const email = (p.data && (p.data as any).email) || (r.data.session && r.data.session.user ? r.data.session.user.email : null)
       const st = statusAnuncios(admin, email, p.data ? (p.data as any).created_at : null, p.data ? (p.data as any).subscription_status : null, p.data ? (((p.data as any).plans || {}).name || (Array.isArray((p.data as any).plans) ? (p.data as any).plans[0]?.name : null)) : null)
       // Nos primeiros 7 dias sem plano o menu nem aparece: se abrir o endereco direto, volta para o painel
       if (st === 'oculto') { window.location.replace('/dashboard'); return }
       if (st === 'plano') { setSemPlano(true); setPermitido(false); return }
       setPermitido(true)
-      loadConnection()
+      if (conexaoSalva) { setConnection(conexaoSalva); setLoading(false) }
+      loadConnection(pConexao, jaBuscou)
     })
   }, [])
 
-  async function loadConnection() {
-    setLoading(true)
+  async function loadConnection(pronta?: Promise<any>, jaBuscou?: boolean) {
+    if (!pronta) setLoading(true)
     try {
-      const res = await fetch('/api/facebook/ad-accounts')
-      const data = await res.json()
+      const data = pronta ? await pronta : await (await fetch('/api/facebook/ad-accounts')).json()
+      if (!data) throw new Error('sem resposta')
       setConnection(data)
-      if (data.connected && data.adAccountId) { loadCampaigns(periodo); loadCriativos(periodo) }
+      try { if (uidRef.current) localStorage.setItem('anuncios_conexao', JSON.stringify({ uid: uidRef.current, dados: data })) } catch (e) {}
+      if (data.connected && data.adAccountId && !jaBuscou) { loadCampaigns(periodo); loadCriativos(periodo) }
     } catch (err) {
       setError('Erro ao carregar conexao')
     } finally {
@@ -122,7 +134,7 @@ export default function AnunciosPage() {
   }
 
   function limparCache() {
-    try { Object.keys(localStorage).forEach(function(k) { if (k.indexOf('anuncios_camp_') === 0 || k.indexOf('anuncios_criativos_') === 0) localStorage.removeItem(k) }) } catch (e) {}
+    try { Object.keys(localStorage).forEach(function(k) { if (k.indexOf('anuncios_camp_') === 0 || k.indexOf('anuncios_criativos_') === 0 || k === 'anuncios_conexao') localStorage.removeItem(k) }) } catch (e) {}
   }
 
   async function selectAccount(accountId: string) {

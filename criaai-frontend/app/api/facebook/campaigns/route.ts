@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, after } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { registrarEventosRanking, inicioRankingISO } from '@/lib/rankingFacebook'
@@ -177,8 +177,9 @@ export async function GET(req: NextRequest) {
     if (accRow) { accountTotals.reach = Number(accRow.reach || 0); accountTotals.frequency = Number(accRow.frequency || 0) }
     const accountInsights = finalizeTotals(accountTotals)
 
-    // Pontos do ranking (anuncio publicado / venda registrada). Se der qualquer erro, a tela segue normal.
-    try {
+    // Pontos do ranking (anuncio publicado / venda registrada). Roda DEPOIS de responder (o funil aparece sem esperar essa conta).
+    // Se der qualquer erro, a tela segue normal.
+    after(async function() { try {
       const desde = await inicioRankingISO()
       if (desde) {
         const hoje = new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10)
@@ -191,7 +192,7 @@ export async function GET(req: NextRequest) {
         }
         await registrarEventosRanking(user.id, campaignsWithStructure, porCampanha)
       }
-    } catch (e) { console.error('[facebook-campaigns] ranking:', e) }
+    } catch (e) { console.error('[facebook-campaigns] ranking:', e) } })
 
     return NextResponse.json({
       adAccountId,
