@@ -9,6 +9,7 @@ export const MENUS_ABERTOS_SEM_PLANO = [
   '/dashboard/estrutura-express', // comprada a parte
   '/dashboard/criativos-manuais', // liberado para todos
   '/dashboard/biblioteca-criativos', // inspiracao de criativos: liberada para todos
+  '/dashboard/ebook', // Gerador de Ebook: a Biblioteca de produtos e para todos; sem plano, no lugar do formulario aparece o aviso do plano (ordem do Breno, 10/12)
   '/dashboard/aulas', // Aulas ao Vivo: gratis para todos
   '/dashboard/planos',
   '/dashboard/perfil',

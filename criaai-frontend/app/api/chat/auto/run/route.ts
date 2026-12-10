@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { timingSafeEqual } from 'crypto'
 import { adminClient } from '@/lib/whatsapp'
-import { falouEmReembolso } from '@/lib/juniorReembolso'
+import { chatEmReembolso, passarChatParaBrenoPorReembolso } from '@/lib/chatReembolso'
 import { responderChatDoAluno, temExpressDoAluno } from '@/lib/chatResponder'
 
 export const maxDuration = 60
@@ -48,8 +48,8 @@ export async function POST(req: NextRequest) {
   for (const uid of fila) {
     if (respondidos >= POR_RODADA) break
     const ult = ultima[uid]
-    // Reembolso: o Junior nao responde, fica para o Breno
-    if (falouEmReembolso(String(ult.content || ''))) continue
+    // Reembolso (ordem do Breno): o Junior nao responde nada sobre isso. A conversa vai para o Breno (fica com a equipe e ele recebe o aviso)
+    if (await chatEmReembolso(admin, uid, [])) { await passarChatParaBrenoPorReembolso(admin, uid); continue }
     // Controle de tentativas por mensagem (nao tenta para sempre nem duas vezes ao mesmo tempo)
     const t = await admin.from('chat_auto_tentativas').select('tentativas, atualizado_em').eq('user_id', uid).eq('msg_id', ult.id).maybeSingle()
     if (t.data) {
@@ -84,6 +84,8 @@ export async function POST(req: NextRequest) {
       const email = String((pf.data as any)?.email || '')
       const jaTemExpress = await temExpressDoAluno(admin, uid)
       const g = await responderChatDoAluno({ db: admin, userId: uid, email, messages, imageBase64, jaTemExpress })
+      // IA fora do ar (sem credito ou caida): esta tentativa nao conta. O robo tenta de novo nas proximas rodadas e responde quando ela voltar.
+      if (g.foraDoAr) await admin.from('chat_auto_tentativas').upsert({ user_id: uid, msg_id: ult.id, tentativas: t.data ? t.data.tentativas : 0, atualizado_em: new Date().toISOString() }, { onConflict: 'user_id,msg_id' })
       if (!g.ok || !g.reply) continue
       // Antes de guardar, confere de novo que ninguem respondeu enquanto a IA pensava (tela do aluno, atendente)
       const rec = await admin.from('chat_messages').select('id, role').eq('user_id', uid).order('created_at', { ascending: false }).limit(1)

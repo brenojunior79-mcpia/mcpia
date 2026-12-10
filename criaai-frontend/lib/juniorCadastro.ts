@@ -55,7 +55,7 @@ export async function liberarCadastroPeloJunior(db: any, p: { email: string; waI
     if (tel) {
       const cnt = await db.from('cadastro_liberados').select('email', { count: 'exact', head: true }).ilike('nota', '%Júnior (WhatsApp)%').ilike('nota', '%tel ' + tel + '%')
       if ((cnt.count || 0) >= MAX_LIBERACOES_POR_NUMERO) {
-        return { texto: 'Vou pedir para a nossa equipe conferir o seu cadastro e já te respondo por aqui, tá bom? 🙏', liberou: false, humano: true }
+        return { texto: 'Anotei o seu pedido aqui 🙏', liberou: false, humano: true }
       }
     }
     const ja = await db.from('cadastro_liberados').select('email').ilike('email', email).limit(1)
@@ -65,7 +65,7 @@ export async function liberarCadastroPeloJunior(db: any, p: { email: string; waI
       const ins = await db.from('cadastro_liberados').insert({ email, nota })
       if (ins.error) {
         console.error('[junior-cadastro] insert:', ins.error.message)
-        return { texto: 'Tive um probleminha para liberar agora. Vou pedir para a equipe conferir e já te respondo por aqui, tá bom? 🙏', liberou: false, humano: true }
+        return { texto: 'Tive um probleminha para liberar agora. Anotei o seu pedido aqui 🙏', liberou: false, humano: true }
       }
     }
     return {
@@ -74,7 +74,7 @@ export async function liberarCadastroPeloJunior(db: any, p: { email: string; waI
     }
   } catch (e) {
     console.error('[junior-cadastro]', e)
-    return { texto: 'Tive um probleminha para liberar agora. Vou pedir para a equipe conferir e já te respondo por aqui, tá bom? 🙏', liberou: false, humano: true }
+    return { texto: 'Tive um probleminha para liberar agora. Anotei o seu pedido aqui 🙏', liberou: false, humano: true }
   }
 }
 

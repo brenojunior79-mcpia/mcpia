@@ -60,3 +60,33 @@ export function abertoAgora(h: Horario, d: Date = new Date()): boolean {
   const dia = h.days[n.dia]
   return !!dia && dia.on && n.hm >= dia.start && n.hm < dia.end
 }
+
+// Horario por extenso para o Junior falar. Ex.: "segunda a sexta, das 9h às 18h; sábado, das 9h às 13h; domingo, sem atendimento"
+function horaCurta(hm: string): string {
+  const p = String(hm || '').split(':')
+  return String(Number(p[0] || 0)) + 'h' + (p[1] && p[1] !== '00' ? p[1] : '')
+}
+export function horarioPorExtenso(h: Horario): string {
+  const grupos: { dias: string[]; txt: string }[] = []
+  for (const d of DIAS) {
+    const x = h.days[d.k]
+    const txt = x && x.on ? 'das ' + horaCurta(x.start) + ' às ' + horaCurta(x.end) : 'sem atendimento'
+    const ult = grupos[grupos.length - 1]
+    if (ult && ult.txt === txt) ult.dias.push(d.nome.toLowerCase()); else grupos.push({ dias: [d.nome.toLowerCase()], txt })
+  }
+  return grupos.map(function(g) { return (g.dias.length > 2 ? g.dias[0] + ' a ' + g.dias[g.dias.length - 1] : g.dias.join(' e ')) + ', ' + g.txt }).join('; ')
+}
+
+// Linha do prompt do Junior (WhatsApp e chat do site) com o horario do WhatsApp configurado no painel,
+// o mesmo do aviso automatico de fora do horario. Assim o que o Junior fala sempre bate com o painel.
+export async function linhaHorarioAtendimento(admin: any): Promise<string> {
+  try {
+    const st = await admin.from('wa_settings').select('value').eq('key', 'hours').maybeSingle()
+    if (st.error) return ''
+    const h = normalizar((st.data as any)?.value)
+    return '# HORARIO DE ATENDIMENTO DO WHATSAPP (configurado no painel; vale mais que qualquer outro horario escrito na base)\n' +
+      'WhatsApp: ' + horarioPorExtenso(h) + ' (horario de Brasilia). Chat da plataforma (menu "Suporte"): 24 horas, todos os dias. Use isso so para informar o horario, se perguntarem.'
+  } catch (e) {
+    return ''
+  }
+}

@@ -1,7 +1,9 @@
-// "Cerebro" do Junior: gera a resposta com o Claude Haiku (Anthropic).
-// Se o Claude falhar (sem chave, sem credito, fora do ar ou recusar), cai na OpenAI (gpt-4o-mini), como era antes.
-// Assim o Junior nunca fica sem responder por causa da troca.
+// "Cerebro" do Junior: gera a resposta com a OpenAI (gpt-4o-mini), que e a principal.
+// Se a OpenAI falhar (sem credito, fora do ar), o Claude Haiku (Anthropic) responde de reserva.
+// Se as DUAS falharem, o Breno recebe um aviso no celular (no maximo um a cada 2 horas) para conferir os creditos.
 import Anthropic from '@anthropic-ai/sdk'
+import { createClient as createAdmin } from '@supabase/supabase-js'
+import { avisarAdminUmaVez } from '@/lib/pushAdmin'
 
 export const MODELO_JUNIOR = 'claude-haiku-5-5'
 
@@ -109,5 +111,34 @@ export async function responderJunior(p: { system: string; msgs: MsgJunior[]; ma
   if (o.ok) return o
   console.error('[junior-ia] OpenAI falhou (' + o.status + '); usando o Claude de reserva')
   const c = await viaClaude(p.system, p.msgs, maxTokens, timeoutMs)
+  await avisarIAForaDoAr(o, !!c)
   return c || o
+}
+
+// Avisa o Breno no celular quando falta credito ou a IA cai (nao quando o problema e a mensagem, ex.: imagem com defeito):
+//  - as DUAS falharam: os alunos ficam sem resposta (no maximo um aviso a cada 2 horas);
+//  - so a OpenAI ficou sem credito: o Claude responde, mas os audios dos alunos nao sao entendidos (no maximo um a cada 6 horas).
+async function avisarIAForaDoAr(o: RespostaJunior, claudeRespondeu: boolean): Promise<void> {
+  try {
+    const st = o.status
+    if (!(st === 0 || st === 401 || st === 403 || st === 429 || st >= 500)) return
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return
+    const semCredito = /insufficient_quota|credit|billing|quota/i.test(o.motivo)
+    if (claudeRespondeu && !semCredito) return
+    const admin: any = createAdmin(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
+    if (claudeRespondeu) {
+      await avisarAdminUmaVez(admin, 'openai-sem-credito:' + Math.floor(Date.now() / (6 * 3600 * 1000)), {
+        title: '⚠️ Acabou o crédito da OpenAI',
+        body: 'O Júnior está respondendo pelo Claude (reserva), mas não entende os áudios dos alunos até você colocar crédito na OpenAI.',
+        url: '/dashboard/atendimento',
+      })
+      return
+    }
+    const motivo = semCredito ? 'acabou o crédito' : st === 0 ? 'não responderam a tempo' : 'erro ' + st
+    await avisarAdminUmaVez(admin, 'ia-fora:' + Math.floor(Date.now() / (2 * 3600 * 1000)), {
+      title: '⚠️ O Júnior está sem IA agora',
+      body: 'A OpenAI e o Claude não responderam (' + motivo + '). Os alunos estão ficando sem resposta: confira o crédito das duas contas.',
+      url: '/dashboard/atendimento',
+    })
+  } catch (e) { /* o aviso e so conforto */ }
 }

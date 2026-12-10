@@ -57,6 +57,17 @@ export async function avisarVendaAdmin(admin: any, a: AvisoVenda): Promise<void>
   } catch (e) { console.error('[push-venda] erro:', e) }
 }
 
+// Aviso para o celular do admin que sai UMA vez por chave (ex.: reembolso de uma conversa no dia, IA fora do ar naquelas horas).
+// A chave fica na mesma tabela dos avisos de venda (push_vendas_avisadas), com um prefixo proprio. Nunca derruba quem chamou.
+// Nao coloque conteudo da conversa no aviso: so o tipo do caso e o nome da pessoa.
+export async function avisarAdminUmaVez(admin: any, chave: string, aviso: { title: string; body: string; url: string }): Promise<void> {
+  try {
+    const ins = await admin.from('push_vendas_avisadas').insert({ chave: chave.slice(0, 200) })
+    if (ins.error) return
+    await enviarParaAdmins(admin, { title: aviso.title.slice(0, 65), body: aviso.body.slice(0, 240), url: aviso.url })
+  } catch (e) { console.error('[push-admin] erro:', e instanceof Error ? e.message : 'desconhecido') }
+}
+
 // Teste do card: manda um exemplo para o admin
 export async function testeVendaAdmin(admin: any): Promise<number> {
   return enviarParaAdmins(admin, montarAviso({ renovacao: false, produto: 'Plano Pro', valor: 39.9, nome: 'Exemplo de aluno', email: null, origem: 'Hubla' }))

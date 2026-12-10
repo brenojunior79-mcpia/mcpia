@@ -115,7 +115,8 @@ export default function JuniorFlutuante() {
       })
       const d = await r.json()
       if (d.human) setHumano(true)
-      else setMsgs(function(prev) { return [...prev, { role: 'assistant', content: d.reply || 'Erro ao gerar resposta.' }] })
+      else if (d.reply) setMsgs(function(prev) { return [...prev, { role: 'assistant', content: d.reply }] })
+      else if (!d.jaRespondido) setMsgs(function(prev) { return [...prev, { role: 'assistant', content: 'Não consegui responder agora. A sua mensagem ficou guardada: a resposta aparece no menu Suporte assim que eu conseguir.' }] })
     } catch (e) {
       setMsgs(function(prev) { return [...prev, { role: 'assistant', content: 'Erro ao conectar. Tente novamente.' }] })
     }

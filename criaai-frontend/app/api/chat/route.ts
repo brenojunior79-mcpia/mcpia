@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-export const maxDuration = 60
+export const maxDuration = 120 // a IA pode levar ate ~40 s e, se falhar, a reserva mais ~40 s
 import { createClient } from '@/lib/supabase-server'
 import { createClient as createAdmin } from '@supabase/supabase-js'
-import { falouEmReembolso } from '@/lib/juniorReembolso'
+import { chatEmReembolso, passarChatParaBrenoPorReembolso } from '@/lib/chatReembolso'
 import { responderChatDoAluno } from '@/lib/chatResponder'
 
 export async function POST(req: NextRequest) {
@@ -83,21 +83,36 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ reply: null, human: true })
     }
 
-    // Reembolso: o Junior nao responde, so guarda a mensagem para o Breno responder
-    if (messages.length > 0 && messages[messages.length - 1].role === 'user' && falouEmReembolso(messages[messages.length - 1].content)) {
-      await saveConversation(null)
-      return NextResponse.json({ reply: null, human: true })
+    // Reembolso (ordem do Breno): o Junior nao fala nada de reembolso. Se o aluno pediu agora (ou a conversa ainda esta nesse assunto),
+    // a conversa vai direto para o Breno: fica com a equipe (o aluno ve o aviso de atendimento) e ele recebe o aviso no celular.
+    const dbAdmin: any = createAdmin(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } })
+    {
+      let iA = -1
+      for (let k = messages.length - 1; k >= 0; k--) { if (messages[k].role === 'assistant') { iA = k; break } }
+      const novas = messages.slice(iA + 1).filter(function(m) { return m.role === 'user' }).map(function(m) { return m.content })
+      if (await chatEmReembolso(dbAdmin, user.id, novas)) {
+        await saveConversation(null)
+        await passarChatParaBrenoPorReembolso(dbAdmin, user.id)
+        return NextResponse.json({ reply: null, human: true })
+      }
     }
 
     // A resposta do Junior e gerada em lib/chatResponder.ts (o mesmo codigo do robo que responde com o app fechado)
     let jaTemExpress = false
     try { jaTemExpress = (await supabase.rpc('tem_estrutura_express')).data === true } catch (e) {}
     const gerada = await responderChatDoAluno({ db: supabase, userId: user.id, email: user.email || '', messages: messages, imageBase64: imageBase64, jaTemExpress: jaTemExpress })
+    // A IA ia falar de reembolso: nada sai e a conversa ja foi passada para o Breno (lib/chatResponder.ts)
+    if (gerada.reembolso) {
+      await saveConversation(null)
+      return NextResponse.json({ reply: null, human: true })
+    }
     const reply: string = gerada.reply
 
-    await saveConversation(reply)
+    // So guarda como resposta do Junior quando deu certo. Se a IA falhou, a fala do aluno fica guardada sem resposta
+    // e o robo do servidor (app/api/chat/auto/run) responde quando a IA voltar (antes ficava "Nao consegui gerar uma resposta").
+    await saveConversation(gerada.ok ? reply : null)
 
-    return NextResponse.json({ reply })
+    return NextResponse.json({ reply: reply || null })
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 })
   }

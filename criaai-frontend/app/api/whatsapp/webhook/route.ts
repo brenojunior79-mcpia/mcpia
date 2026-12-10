@@ -6,7 +6,7 @@ import { primeiroNome } from '@/lib/waBroadcast'
 import { tratarIA, estadoAgendaIA, registrarDisparoNaConversa } from '@/lib/waIA'
 import { tratarMensagemSequencias } from '@/lib/waSeq'
 
-export const maxDuration = 30
+export const maxDuration = 120 // o Junior responde aqui dentro: IA principal + reserva + audio podem passar de 30 s (antes a funcao era cortada sem resposta e sem aviso)
 export const dynamic = 'force-dynamic'
 
 // A Meta chama este endereco uma vez para confirmar que ele e' seu (GET) e depois a cada mensagem (POST).

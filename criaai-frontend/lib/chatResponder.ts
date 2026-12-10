@@ -1,11 +1,14 @@
 import { createClient as createAdmin } from '@supabase/supabase-js'
 import { regraExpressChat, pediuLiberarExpress, removerMarcaExpress, liberarExpressPeloJunior } from '@/lib/juniorExpress'
 import { eventosDaPessoa } from '@/lib/juniorEventos'
+import { linhaHorarioAtendimento } from '@/lib/waHours'
 import { REGRA_COMPRA_CHAT, pediuConsultarCompra, removerMarcaCompra, dadosDaMarcaCompra, consultarCompraPeloJunior } from '@/lib/juniorCompra'
 import { REGRA_ASSINATURA_CHAT, pediuVerificarAssinatura, removerMarcaAssinatura, emailsDaMarcaAssinatura, verificarAssinaturaPeloJunior } from '@/lib/juniorAssinatura'
 import { blocoAnunciosDoAluno } from '@/lib/juniorCampanhas'
 import { responderJunior } from '@/lib/iaJunior'
-import { tirarRepetido } from '@/lib/juniorHumano'
+import { tirarRepetido, semNomeSoltoNoComeco } from '@/lib/juniorHumano'
+import { reembolsoNaResposta, tirarFrasesDeReembolso } from '@/lib/juniorReembolso'
+import { passarChatParaBrenoPorReembolso, avisarBrenoCasoDoChat } from '@/lib/chatReembolso'
 import { regraPrecoBlack, JUNIOR_PROMPT, FINAL_REMINDER, NEW_STUDENT_RULE, situacaoPlanoAluno, REGRAS_ESTILO_CHAT, limparRespostaChat, tipoFinalConversa, situacaoFinalConversa } from '@/lib/junior'
 
 // Gera a resposta do Junior no chat do site. Usada pela tela do aluno (app/api/chat) e pelo robo do servidor (app/api/chat/auto/run),
@@ -33,7 +36,7 @@ export async function temExpressDoAluno(db: any, userId: string): Promise<boolea
   return false
 }
 
-export async function responderChatDoAluno(p: { db: any; userId: string; email: string; messages: MsgIA[]; imageBase64?: string | null; jaTemExpress: boolean }): Promise<{ reply: string; ok: boolean }> {
+export async function responderChatDoAluno(p: { db: any; userId: string; email: string; messages: MsgIA[]; imageBase64?: string | null; jaTemExpress: boolean }): Promise<{ reply: string; ok: boolean; reembolso?: boolean; foraDoAr?: boolean }> {
   const supabase = p.db
   const user = { id: p.userId, email: p.email }
   const messages = p.messages
@@ -73,6 +76,13 @@ export async function responderChatDoAluno(p: { db: any; userId: string; email: 
     // Final da conversa: so a pergunta da Estrutura Express, so para quem nao tem a Express
     systemContent = systemContent + '\n\n' + situacaoFinalConversa(tipoFinalConversa(jaTemExpress || profileResult.data?.is_admin === true), jaTemExpress || profileResult.data?.is_admin === true)
 
+    // Horario de atendimento do WhatsApp (configurado no painel): o Junior informa certo se perguntarem
+    try {
+      const dbH: any = createAdmin(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } })
+      const lh = await linhaHorarioAtendimento(dbH)
+      if (lh) systemContent = systemContent + '\n\n' + lh
+    } catch (e) {}
+
     // Eventos reais do aluno (Hubla e plataforma): o Junior entende o momento dele antes de responder
     try {
       const dbEv: any = createAdmin(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } })
@@ -102,7 +112,7 @@ export async function responderChatDoAluno(p: { db: any; userId: string; email: 
       }
     }
 
-    // Junior responde com o Claude Haiku; se falhar, cai na OpenAI (lib/iaJunior.ts)
+    // Junior responde com a OpenAI (gpt-4o-mini); se ela falhar, o Claude Haiku responde de reserva (lib/iaJunior.ts)
     const rj = await responderJunior({ system: systemContent, msgs: apiMessages, maxTokens: 800, timeoutMs: 40000 })
     let reply: string = rj.texto
     // Anti-repeticao (igual ao WhatsApp): nao manda de novo o que o Junior ja disse nesta conversa
@@ -117,6 +127,17 @@ export async function responderChatDoAluno(p: { db: any; userId: string; email: 
       }
       if (rep.repetiu && rep.texto && !rep.todoRepetido) reply = rep.texto
     }
+    // REEMBOLSO na resposta (ordem do Breno): o Junior nunca fala de reembolso. Marca [[REEMBOLSO]] ou "cuidando do pedido" (anotar,
+    // perguntar o motivo, encaminhar...): nao responde e a conversa vai para o Breno. Se so citou reembolso/garantia, essas frases saem.
+    if (reply && rj.ok) {
+      const rr = reembolsoNaResposta(reply, false)
+      if (rr === 'pedido') {
+        const dbR: any = createAdmin(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } })
+        await passarChatParaBrenoPorReembolso(dbR, user.id)
+        return { reply: '', ok: false, reembolso: true }
+      }
+      if (rr === 'citou') reply = tirarFrasesDeReembolso(reply) || 'Me conta com as suas palavras o que está acontecendo, que eu te ajudo.'
+    }
     if (jaConversando && reply) {
       // Trava: tira a saudacao do comeco e o "como posso te ajudar?" repetido
       let t = reply.replace(/^\s*(?:Opa|Ol[aá]|Oi|A paz do Senhor|Bom dia|Boa tarde|Boa noite)(?:\s*,?\s*[A-Za-zÀ-ÿ]+)?\s*[!,.]+\s*/i, '')
@@ -126,9 +147,15 @@ export async function responderChatDoAluno(p: { db: any; userId: string; email: 
     if (!rj.ok || !reply) {
       const motivo = rj.via + ' ' + rj.status + ' ' + rj.motivo
       console.error('[chat] IA sem resposta:', motivo)
-      reply = 'Não consegui gerar uma resposta. Tente novamente.'
-      if (profileResult.data?.is_admin === true) reply += '\n\n[Aviso so para o admin] IA respondeu: ' + motivo
+      const st = rj.status
+      const foraDoAr = !rj.ok && (st === 0 || st === 401 || st === 403 || st === 429 || st >= 500)
+      if (profileResult.data?.is_admin === true) return { reply: 'Não consegui gerar uma resposta. Tente novamente.\n\n[Aviso so para o admin] IA respondeu: ' + motivo, ok: false, foraDoAr }
+      // IA fora do ar (sem credito ou caida): o aluno nao recebe mensagem de erro. A fala dele fica guardada e o robo do servidor
+      // (app/api/chat/auto/run) responde quando a IA voltar. Outro erro: pede, com calma, para mandar de novo.
+      return { reply: foraDoAr ? '' : 'Não consegui responder agora. Pode mandar de novo?', ok: false, foraDoAr }
     }
+    // O Junior marcou que precisa do Breno (caso que ele nao resolve): no site nao existe "passar a conversa", entao o Breno recebe o aviso
+    let pediuHumano = reply.indexOf('[[HUMANO]]') >= 0
 
     // O Junior pediu para conferir a assinatura (plano da plataforma): o sistema confere o pagamento, libera se estiver certo e escreve a resposta
     if (pediuConsultarCompra(reply)) {
@@ -137,10 +164,12 @@ export async function responderChatDoAluno(p: { db: any; userId: string; email: 
       const dm = dadosDaMarcaCompra(reply)
       const resC = await consultarCompraPeloJunior(dbC, { emails: dm.emails, telefones: dm.telefones })
       reply = resC.texto
+      if ((resC as any).humano) pediuHumano = true
     } else if (pediuVerificarAssinatura(reply) && !pediuLiberarExpress(reply)) {
       const db2: any = createAdmin(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } })
       const resA = await verificarAssinaturaPeloJunior(db2, { conta: user.email || '', origem: 'chat', emails: emailsDaMarcaAssinatura(reply) })
       reply = resA.texto
+      if ((resA as any).humano) pediuHumano = true
     } else if (pediuLiberarExpress(reply)) {
       if (jaTemExpress) {
         reply = 'O seu acesso à Estrutura Express já está liberado nesta conta. Atualize a página (ou saia e entre de novo) e abra o menu "Estrutura Express" na barra lateral.'
@@ -148,11 +177,21 @@ export async function responderChatDoAluno(p: { db: any; userId: string; email: 
         const db: any = createAdmin(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } })
         const res = await liberarExpressPeloJunior(db, { conta: user.email || '', origem: 'chat' })
         reply = res.texto
+        if ((res as any).humano) pediuHumano = true
       }
     } else {
-      reply = removerMarcaCompra(removerMarcaAssinatura(removerMarcaExpress(reply))) || reply
-      // Mesma conduta do WhatsApp: sem ** e so um passo por mensagem
-      reply = limparRespostaChat(reply) || reply
+      // Mesma conduta do WhatsApp: sem ** e so um passo por mensagem. Se a limpeza tirar tudo (ex.: so promessa de equipe ou so a marca),
+      // vai um texto neutro: antes voltava o texto cru, com a frase proibida ou a marca aparecendo para o aluno.
+      reply = limparRespostaChat(removerMarcaCompra(removerMarcaAssinatura(removerMarcaExpress(reply))))
+      if (!reply.trim()) reply = pediuHumano ? 'Anotei o seu pedido aqui' + (firstName ? ', ' + firstName : '') + '.' : 'Me conta com as suas palavras o que está acontecendo, que eu te ajudo.'
     }
-    return { reply, ok: !!rj.ok && !!reply && reply.indexOf('Não consegui gerar uma resposta') !== 0 }
+    if (pediuHumano) {
+      try {
+        const dbH: any = createAdmin(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } })
+        await avisarBrenoCasoDoChat(dbH, user.id)
+      } catch (e) { /* o aviso e so conforto */ }
+    }
+    // Nenhuma marca interna chega no aluno e nada de nome solto no comeco ("Prisciana. Me conta...")
+    reply = semNomeSoltoNoComeco(reply.replace(/\[\[[^\]]*\]\]/g, '').replace(/[ \t]{2,}/g, ' ').trim(), firstName)
+    return { reply, ok: !!reply }
 }

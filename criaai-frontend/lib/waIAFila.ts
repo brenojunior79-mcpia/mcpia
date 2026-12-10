@@ -41,9 +41,12 @@ function tempoDigitando(texto: string): number {
 async function aindaPodeResponder(admin: any, it: any): Promise<boolean> {
   const cv = await admin.from('wa_conversations').select('id, ia_ativa, ia_humano, connection_id').eq('id', it.conversation_id).maybeSingle()
   if (!cv.data || !(await modoIA(admin, cv.data, it.criado_em ? new Date(it.criado_em) : undefined))) return false
-  const ult = await admin.from('wa_messages').select('id').eq('conversation_id', it.conversation_id).eq('direction', 'in').order('created_at', { ascending: false }).limit(1).maybeSingle()
+  const ult = await admin.from('wa_messages').select('id, created_at').eq('conversation_id', it.conversation_id).eq('direction', 'in').order('created_at', { ascending: false }).limit(1).maybeSingle()
   if (!ult.data || String((ult.data as any).id) !== String(it.inbound_msg_id)) return false
-  const eq = await admin.from('wa_messages').select('id').eq('conversation_id', it.conversation_id).eq('direction', 'out').not('sent_by', 'is', null).gte('created_at', it.criado_em).limit(1)
+  // A equipe respondeu depois da mensagem da pessoa? Conta desde a MENSAGEM dela (antes contava so desde a entrada na fila:
+  // se o atendente respondia enquanto a IA ainda pensava, o Junior mandava a resposta dele por cima)
+  const desdeEq = (ult.data as any).created_at || it.criado_em
+  const eq = await admin.from('wa_messages').select('id').eq('conversation_id', it.conversation_id).eq('direction', 'out').not('sent_by', 'is', null).gte('created_at', desdeEq).limit(1)
   return (eq.data || []).length === 0
 }
 

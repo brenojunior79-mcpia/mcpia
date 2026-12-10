@@ -110,6 +110,21 @@ export function humanizarResposta(texto: string, opts?: { jaFalou?: boolean; jaP
   }
 }
 
+// Nome ou tratamento solto no comeco da resposta, sobra de uma frase cortada pelos filtros (casos reais: "Adriana.\n\nA mensagem indica...",
+// "Irmã.\n\nVocê mencionou...", "Irmão. Se eu conseguir..."). Tira so quando vem seguido de PONTO: "Adriana, me conta..." continua igual.
+export function semNomeSoltoNoComeco(texto: string, nome?: string): string {
+  const t = String(texto || '')
+  try {
+    const palavras = ['irm[aã]o?', 'querid[oa]', 'amad[oa]', 'amig[oa]', 'minha', 'meu']
+    const prim = String(nome || '').trim().split(/\s+/)[0] || ''
+    if (prim.length >= 2 && !/^voc[eê]$/i.test(prim)) palavras.push(prim.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    const re = new RegExp('^\\s*(?:(?:' + palavras.join('|') + ')\\s+){0,2}(?:' + palavras.join('|') + ')\\s*\\.\\s+(?=\\S)', 'iu')
+    const r = t.replace(re, '')
+    if (r === t || r.replace(EMOJI_QUALQUER, '').trim().length < 3) return t
+    return r.charAt(0).toUpperCase() + r.slice(1)
+  } catch (e) { return t }
+}
+
 // Regra de estilo para o prompt do modelo (o filtro acima e a rede de seguranca)
 export const REGRA_ESTILO_HUMANO = `JEITO DE PESSOA, NAO DE ROBO (PRIORIDADE MAXIMA): escreva como uma pessoa de verdade no WhatsApp. NUNCA use estas frases de IA nem parecidas: "Fico feliz em saber...", "Que bom que...", "Que bom!", "Estou aqui para ajudar", "Estarei aqui para te ajudar", "Qualquer duvida, estou a disposicao", "Pode me chamar quando quiser", "Espero ter ajudado", "Conte comigo", "Vamos juntos", "Vamos resolver isso", "Vamos la", "Sem problemas", "Claro, vou te ajudar", "Com certeza!", "Otima pergunta", "Compreendo", "Entendi, obrigado por me contar", "Parece que voce esta compartilhando...", "Como posso te ajudar com..." (so "Como posso te ajudar?" sozinho, na saudacao da regra 24, e permitido), "Um momento, por favor", "Ate mais", "Aqui estao algumas sugestoes". Nao abra a resposta com "Perfeito!", "Otimo!", "Entendi!", "Certo!" nem com o nome da pessoa (excecao: a saudacao da regra 24, "Ola, Nome, tudo bem? Como posso te ajudar?", quando a pessoa so cumprimentou). Va direto ao assunto (responda o que ela disse e mande o proximo passo ou a pergunta). Nao se despeca em toda mensagem e nao repita "Deus abencoe" nem "A paz do Senhor" depois da primeira mensagem. Nao repita uma pergunta que ja fez (ex.: "como estao indo as aulas?"). No maximo 1 emoji por mensagem e nunca emoji de festa (✨🎉🚀💪). Nao peca para a pessoa avisar que fez o passo; mande so o passo. NAO REPITA: nunca mande de novo uma pergunta, oferta ou frase que voce ja mandou nesta conversa (por exemplo a mesma oferta de desconto). Releia o que a pessoa acabou de dizer e responda a ISSO. Se ela contou um problema (doenca, cirurgia, sem dinheiro, sem condicoes, afastada do trabalho, familia doente), acolha em uma frase humana (por exemplo desejando melhoras) e deixe a porta aberta ("quando voce estiver melhor, e so me chamar"), sem insistir na oferta.`
 

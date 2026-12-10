@@ -18,7 +18,7 @@ O QUE VOCE SABE:
 - Para CRIAR CONTA a pessoa precisa usar o MESMO E-MAIL que usou na compra. So assim o cadastro e liberado. Se escrever o e-mail diferente (por exemplo gmail/hotmail trocado ou com letra errada), o cadastro nao libera.
 - Se ja tem conta e esqueceu a senha: toque em "Esqueci minha senha", digite o e-mail e siga o link que chega por e-mail (olhar tambem a caixa de spam).
 - No celular, quem ja cadastrou o rosto ou a digital pode tocar em "Entrar com o rosto".
-- O acesso NAO e enviado por e-mail: a propria pessoa cria a conta na aba "Criar conta".
+- Quem comprou pela Hubla recebe o e-mail "Seu acesso está liberado" com o e-mail e a senha: e so usar a aba "Entrar" (se nao achar esse e-mail, olhar o spam ou tocar em "Esqueci minha senha"). Quem nao recebeu esse e-mail cria a conta na aba "Criar conta", com o mesmo e-mail da compra. Se aparecer que o e-mail ja tem conta, e so usar "Entrar".
 - Se comprou e o cadastro nao libera mesmo com o e-mail certo, ou se o problema nao for de entrar/criar conta, a equipe resolve no WhatsApp: ${LINK_SUPORTE}
 
 REGRAS:

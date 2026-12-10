@@ -239,7 +239,9 @@ async function responder() {
     marcarLido() // "visualizou": tiques azuis
     await esperar(2500 + Math.random() * 3000)
     if (data.human) return
-    const resposta = String(data.reply || (res.ok ? '' : 'Não consegui responder agora. Pode mandar de novo?'))
+    // Sem resposta agora e sem erro = a IA esta fora do ar (sem credito ou caida): a mensagem ficou guardada e o robo do servidor
+    // (app/api/chat/auto/run) responde aqui quando ela voltar. O aluno ve um aviso simples em vez de ficar sem nada.
+    const resposta = String(data.reply || (res.ok ? 'Recebi a sua mensagem 🙏 Daqui a pouco eu te respondo aqui mesmo.' : 'Não consegui responder agora. Pode mandar de novo?'))
     if (!resposta) return
 
     // Aluno mandou audio: o Junior responde em audio (se a resposta nao tiver link e nao for longa demais)
