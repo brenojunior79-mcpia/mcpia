@@ -164,7 +164,7 @@ export default function CardEdicao({ clipes, narracao, onIrVideos, onIrNarracao,
       let musica: Blob | null = null
       if (faixa === 'minha') musica = minhaMusica
       else if (faixa) {
-        const rm = await fetch(faixa, { signal: AbortSignal.timeout(60000) }).catch(function() { return null })
+        const rm = await fetch(faixa, { signal: AbortSignal.timeout(180000) }).catch(function() { return null })
         if (!rm || !rm.ok) throw new Error('Não consegui baixar a música. Escolha outra ou tente sem música.')
         musica = await rm.blob()
       }
@@ -176,7 +176,7 @@ export default function CardEdicao({ clipes, narracao, onIrVideos, onIrNarracao,
         let b: Blob | undefined = c.blob || blobsBaixados.current[c.id]
         if (!b) {
           setEtapa('Baixando os vídeos (' + (i + 1) + ' de ' + clipes.length + ')...'); setFracao(0.02 + 0.03 * (i / clipes.length))
-          const r = await fetch(c.origem === 'vecteezy' ? '/api/criativo/videos/arquivo?id=' + encodeURIComponent(c.fonte || '') : (c.fonte || c.url), { signal: AbortSignal.timeout(90000) }).catch(function() { throw new Error('A internet demorou para baixar o vídeo "' + c.nome + '". Tente de novo.') })
+          const r = await fetch(c.origem === 'vecteezy' ? '/api/criativo/videos/arquivo?id=' + encodeURIComponent(c.fonte || '') : (c.fonte || c.url), { signal: AbortSignal.timeout(300000) }).catch(function() { throw new Error('A internet demorou para baixar o vídeo "' + c.nome + '". Tente de novo.') })
           if (!r.ok) throw new Error('Não consegui baixar o vídeo "' + c.nome + '". Tire-o da lista e tente de novo.')
           b = await r.blob()
           blobsBaixados.current[c.id] = b
@@ -195,7 +195,8 @@ export default function CardEdicao({ clipes, narracao, onIrVideos, onIrNarracao,
       setResultado({ url, mb: blob.size / 1048576 })
       onGerado({ id: 'g-' + Date.now(), url, mb: blob.size / 1048576, duracao: Math.max(3, duracao + 0.5), nVideos: videosQueCabem(duracao, clipes.length), criadoEm: Date.now(), blob })
     } catch (e: any) {
-      setMsg(e && e.message ? String(e.message) : 'Algo deu errado na montagem. Tente de novo.')
+      const lenta = e && (e.name === 'TimeoutError' || e.name === 'AbortError' || /timed out|aborted/i.test(String(e.message || '')))
+      setMsg(lenta ? 'A internet está lenta e o download dos vídeos demorou demais. Tente de novo com uma internet mais rápida (de preferência Wi-Fi) ou escolha menos vídeos.' : e && e.message ? String(e.message) : 'Algo deu errado na montagem. Tente de novo.')
     } finally { setOcupado(false); setEtapa('') }
   }
 
