@@ -37,7 +37,7 @@ function duracao(s: number): string {
 function BotaoBaixar({ c }: { c: CriativoBib }) {
   if (!c.baixar) return null
   return (
-    <a href={c.baixar} target="_blank" rel="noopener noreferrer" onClick={function(e) { e.stopPropagation() }}
+    <a href={c.baixar} download target="_blank" rel="noopener noreferrer" onClick={function(e) { e.stopPropagation() }}
       style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700, color: 'var(--text)', border: '1px solid var(--border)', borderRadius: 10, padding: '7px 12px', textDecoration: 'none', background: 'var(--surface)' }}>
       <i className="ti ti-download" style={{ fontSize: 15 }} />Baixar
     </a>
