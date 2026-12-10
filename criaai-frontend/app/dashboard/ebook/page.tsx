@@ -659,27 +659,6 @@ export default function EbookPage() {
         </div>
 
         {/* Avisos */}
-        {hasSubscription === false && hidePlans && (
-          <div style={{ display: 'flex', gap: 12, padding: 16, borderRadius: 12, background: '#ecfdf5', border: '1px solid rgba(22,163,74,0.25)', marginBottom: 16 }}>
-            <span>🎉</span>
-            <div>
-              <p style={{ fontWeight: 700, color: '#15803d', margin: '0 0 4px', fontSize: 14 }}>Seu primeiro ebook está pronto!</p>
-              <p style={{ color: 'var(--muted2)', margin: 0, fontSize: 13 }}>Novos recursos serão liberados em breve para você gerar mais ebooks.</p>
-            </div>
-          </div>
-        )}
-
-        {hasSubscription === false && !hidePlans && (
-          <div style={{ display: 'flex', gap: 12, padding: 16, borderRadius: 12, background: '#eef2ff', border: '1px solid rgba(91,78,248,0.2)', marginBottom: 16 }}>
-            <span>🔒</span>
-            <div>
-              <p style={{ fontWeight: 700, color: 'var(--accent)', margin: '0 0 4px', fontSize: 14 }}>Seu ebook gratis ja foi usado</p>
-              <p style={{ color: 'var(--muted2)', margin: '0 0 8px', fontSize: 13 }}>Para gerar mais ebooks, assine um plano.</p>
-              <a href="/dashboard/planos" style={{ color: 'var(--accent)', fontSize: 13, fontWeight: 600 }}>Ver planos →</a>
-            </div>
-          </div>
-        )}
-
         {upgradeRequired && (
           <div style={{ display: 'flex', gap: 12, padding: 16, borderRadius: 12, background: '#fffbeb', border: '1px solid rgba(217,119,6,0.2)', marginBottom: 16 }}>
             <span>⚠️</span>
@@ -714,6 +693,24 @@ export default function EbookPage() {
 
         {/* Formulario */}
         <div id="form-ebook" />
+        {hasSubscription === false && (
+          <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 18, padding: '28px 22px', marginBottom: 28, boxShadow: 'var(--shadow-sm)', textAlign: 'center' }}>
+            <div style={{ fontSize: 34, lineHeight: 1, marginBottom: 10 }}>🔒</div>
+            {hidePlans ? (
+              <>
+                <div style={{ fontWeight: 800, fontSize: 17, color: 'var(--text)', marginBottom: 6 }}>Gerar o seu produto</div>
+                <p style={{ fontSize: 14, color: 'var(--muted2)', margin: 0, lineHeight: 1.6 }}>Em breve você vai poder gerar o seu próprio produto aqui. Enquanto isso, olhe a Biblioteca de produtos acima e escolha o tema que mais combina com você.</p>
+              </>
+            ) : (
+              <>
+                <div style={{ fontWeight: 800, fontSize: 17, color: 'var(--text)', marginBottom: 6 }}>Faça o plano para gerar o seu produto</div>
+                <p style={{ fontSize: 14, color: 'var(--muted2)', margin: '0 0 16px', lineHeight: 1.6 }}>Com um plano, a IA cria o seu ebook completo em poucos minutos. Escolha um tema na Biblioteca de produtos acima e gere o seu.</p>
+                <a href="/dashboard/planos" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: 'linear-gradient(135deg,#5b4ef8,#9b8ffc)', color: '#fff', fontWeight: 700, fontSize: 15, padding: '12px 22px', borderRadius: 12, textDecoration: 'none', boxShadow: '0 8px 20px rgba(91,78,248,0.3)' }}>Ver os planos →</a>
+              </>
+            )}
+          </div>
+        )}
+        {hasSubscription !== false && (
         <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 18, overflow: 'hidden', marginBottom: 28, boxShadow: 'var(--shadow-sm)' }}>
           <div style={{ padding: '16px 22px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -778,17 +775,17 @@ export default function EbookPage() {
             </div>
             <button
               onClick={handleSubmit}
-              disabled={loading || (hasSubscription === false && hidePlans) || (hasSubscription === true && (!form.title || !form.topic || noCredits))}
+              disabled={loading || !form.title || !form.topic || noCredits}
               style={{
                 width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
                 padding: '13px', borderRadius: 12, border: 'none', cursor: loading ? 'not-allowed' : 'pointer',
-                background: hasSubscription === false && hidePlans ? 'var(--surface2)' : hasSubscription === false ? 'linear-gradient(135deg,#5b4ef8,#9b8ffc)' : loading || noCredits ? 'var(--surface2)' : 'linear-gradient(135deg,#5b4ef8,#9b8ffc)',
-                color: loading || noCredits || (hasSubscription === false && hidePlans) ? 'var(--muted2)' : '#fff',
+                background: loading || noCredits ? 'var(--surface2)' : 'linear-gradient(135deg,#5b4ef8,#9b8ffc)',
+                color: loading || noCredits ? 'var(--muted2)' : '#fff',
                 fontWeight: 700, fontSize: 15, fontFamily: 'Inter, sans-serif',
-                boxShadow: loading || noCredits || (hasSubscription === false && hidePlans) ? 'none' : '0 8px 20px rgba(91,78,248,0.3)',
+                boxShadow: loading || noCredits ? 'none' : '0 8px 20px rgba(91,78,248,0.3)',
               }}
             >
-              {hasSubscription === false && hidePlans ? '🔒 Novos ebooks em breve' : hasSubscription === false ? '🔒 Assinar um plano para gerar mais ebooks' : loading ? 'Gerando ebook — aguarde...' : isFree ? '✨ Gere o seu primeiro ebook' : '✨ Gerar Ebook com IA'}
+              {loading ? 'Gerando ebook — aguarde...' : isFree ? '✨ Gere o seu primeiro ebook' : '✨ Gerar Ebook com IA'}
             </button>
             {loading && (
               <div style={{ marginTop: 4 }}>
@@ -815,6 +812,7 @@ export default function EbookPage() {
             )}
           </div>
         </div>
+        )}
 
         {/* ===== BLOCO CAPA 3D ===== */}
         <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 18, overflow: 'hidden', marginBottom: 28, boxShadow: 'var(--shadow-sm)' }}>
