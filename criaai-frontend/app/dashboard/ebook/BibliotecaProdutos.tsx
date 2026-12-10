@@ -7,12 +7,12 @@ function Capa({ p }: { p: ProdutoBiblioteca }) {
   return (
     <div style={{ position: 'relative', aspectRatio: '4 / 5', background: `linear-gradient(160deg, ${p.cor[0]}, ${p.cor[1]})`, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: 12, color: '#fff', overflow: 'hidden' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span style={{ background: '#16a34a', fontSize: 10, fontWeight: 800, padding: '3px 8px', borderRadius: 99, letterSpacing: '0.03em' }}>🔥 ESCALANDO</span>
-        {p.preco && <span style={{ background: 'rgba(0,0,0,0.35)', fontSize: 10.5, fontWeight: 800, padding: '3px 8px', borderRadius: 99 }}>{p.preco}</span>}
+        <span style={{ background: '#16a34a', fontSize: 10, fontWeight: 800, padding: '3px 7px', borderRadius: 99, whiteSpace: 'nowrap', letterSpacing: '0.03em' }}>🔥 ESCALANDO</span>
+        {p.preco && <span style={{ background: 'rgba(0,0,0,0.35)', fontSize: 10.5, fontWeight: 800, whiteSpace: 'nowrap', padding: '3px 7px', borderRadius: 99 }}>{p.preco}</span>}
       </div>
-      <div style={{ position: 'absolute', right: -10, top: '28%', fontSize: 86, opacity: 0.9, transform: 'rotate(-8deg)', filter: 'drop-shadow(0 6px 12px rgba(0,0,0,0.25))' }}>{p.emoji}</div>
+      <div style={{ position: 'absolute', right: -10, top: '22%', fontSize: 64, opacity: 0.55, transform: 'rotate(-8deg)', filter: 'drop-shadow(0 6px 12px rgba(0,0,0,0.25))' }}>{p.emoji}</div>
       <div style={{ position: 'relative' }}>
-        <div style={{ fontFamily: 'Syne, sans-serif', fontWeight: 800, fontSize: 17, lineHeight: 1.15, textShadow: '0 2px 8px rgba(0,0,0,0.35)', marginBottom: 6 }}>{p.nome}</div>
+        <div style={{ fontFamily: 'Syne, sans-serif', fontWeight: 800, fontSize: 14.5, lineHeight: 1.2, textShadow: '0 2px 8px rgba(0,0,0,0.35)', marginBottom: 6 }}>{p.nome}</div>
         <div style={{ display: 'inline-block', background: '#fde047', color: '#111', fontWeight: 800, fontSize: 11.5, padding: '4px 8px', borderRadius: 6, lineHeight: 1.3 }}>“{p.gancho}”</div>
       </div>
     </div>
