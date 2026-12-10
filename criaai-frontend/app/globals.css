@@ -101,6 +101,8 @@
   --shadow-accent: 0 8px 24px rgba(124,111,252,0.3);
 }
 
+html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+
 body {
   font-family: 'Inter', sans-serif;
   background: var(--bg);
