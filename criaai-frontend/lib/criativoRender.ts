@@ -58,7 +58,8 @@ async function baixarEditor(onEtapa?: (t: string) => void): Promise<string> {
   try {
     const r = await fetch('/ffmpeg/ffmpeg-core.wasm', { signal: ctrl.signal })
     if (!r.ok || !r.body) throw new Error('falha')
-    const total = Number(r.headers.get('content-length') || 0)
+    // A Vercel manda o arquivo compactado e sem o tamanho: usa o tamanho conhecido (public/ffmpeg/ffmpeg-core.wasm)
+    const total = r.headers.get('content-encoding') ? 32232419 : Number(r.headers.get('content-length') || 32232419)
     const leitor = r.body.getReader()
     const partes: Uint8Array[] = []
     let recebido = 0
