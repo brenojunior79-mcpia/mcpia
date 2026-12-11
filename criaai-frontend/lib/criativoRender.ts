@@ -37,19 +37,52 @@ export function videosQueCabem(duracaoNarracao: number, quantos: number): number
 let ffmpegPronto: FFmpeg | null = null
 
 // Nao deixa uma etapa travar para sempre (o aluno ficava parado em 93%)
-export function comLimite<T>(p: Promise<T>, ms: number, aoEstourar?: () => void): Promise<T> {
+export function comLimite<T>(p: Promise<T>, ms: number, aoEstourar?: () => void, mensagem?: string): Promise<T> {
   return new Promise<T>(function(ok, falha) {
-    const t = setTimeout(function() { aoEstourar && aoEstourar(); falha(new Error('Demorou demais')) }, ms)
+    const t = setTimeout(function() { aoEstourar && aoEstourar(); falha(new Error(mensagem || 'O seu computador demorou demais nesta etapa. Feche as outras abas e programas abertos e tente de novo.')) }, ms)
     p.then(function(v) { clearTimeout(t); ok(v) }, function(e) { clearTimeout(t); falha(e) })
   })
+}
+
+const MSG_EDITOR_LENTO = 'O editor de vídeo demorou demais para abrir. Isso acontece com internet lenta ou computador mais antigo. Feche as outras abas e programas abertos e tente de novo (de preferência no Wi-Fi).'
+
+// Baixa o arquivo do editor (32 MB) mostrando a porcentagem. Antes o download entrava no limite de 60 s e,
+// com internet lenta, o aluno via "Demorou demais" sem saber o motivo (caso Sidney, 11/12/2026).
+let wasmBaixado: string | null = null
+async function baixarEditor(onEtapa?: (t: string) => void): Promise<string> {
+  if (wasmBaixado) return wasmBaixado
+  const ctrl = new AbortController()
+  let ultimo = Date.now()
+  // So desiste se o download ficar 90 s parado (internet lenta mas andando continua)
+  const vigia = setInterval(function() { if (Date.now() - ultimo > 90000) ctrl.abort() }, 5000)
+  try {
+    const r = await fetch('/ffmpeg/ffmpeg-core.wasm', { signal: ctrl.signal })
+    if (!r.ok || !r.body) throw new Error('falha')
+    const total = Number(r.headers.get('content-length') || 0)
+    const leitor = r.body.getReader()
+    const partes: Uint8Array[] = []
+    let recebido = 0
+    for (;;) {
+      const { done, value } = await leitor.read()
+      if (done) break
+      if (value) { partes.push(value); recebido += value.length; ultimo = Date.now() }
+      if (onEtapa) onEtapa('Baixando o editor de vídeo (só na primeira vez)' + (total ? ': ' + Math.min(99, Math.round(recebido * 100 / total)) + '%' : '...'))
+    }
+    wasmBaixado = URL.createObjectURL(new Blob(partes as any, { type: 'application/wasm' }))
+    return wasmBaixado
+  } catch (e) {
+    throw new Error('A internet está lenta e o editor de vídeo não terminou de baixar. Tente de novo com uma internet mais rápida (de preferência Wi-Fi).')
+  } finally { clearInterval(vigia) }
 }
 
 export async function carregarEditor(onEtapa?: (t: string) => void): Promise<FFmpeg> {
   if (ffmpegPronto) return ffmpegPronto
   onEtapa && onEtapa('Carregando o editor (so na primeira vez)...')
+  const wasmURL = await baixarEditor(onEtapa)
+  onEtapa && onEtapa('Abrindo o editor de vídeo...')
   const ff = new FFmpeg()
-  // Em computador fraco ou navegador antigo o carregamento pode travar: desiste depois de 60 s
-  await comLimite(ff.load({ coreURL: '/ffmpeg/ffmpeg-core.js', wasmURL: '/ffmpeg/ffmpeg-core.wasm' }), 60000, function() { try { ff.terminate() } catch (e) {} })
+  // Arquivo ja baixado: abrir leva poucos segundos. Em computador fraco damos ate 2 minutos.
+  await comLimite(ff.load({ coreURL: '/ffmpeg/ffmpeg-core.js', wasmURL: wasmURL }), 120000, function() { try { ff.terminate() } catch (e) {} }, MSG_EDITOR_LENTO)
   ffmpegPronto = ff
   return ff
 }
@@ -139,7 +172,9 @@ export async function montarCriativo(ff: FFmpeg, o: OpcoesRender): Promise<Blob>
   const arquivos: string[] = []
   const grava = async function(nome: string, dados: Uint8Array | string) { await comLimite(ff.writeFile(nome, dados as any), 45000, function() { try { ff.terminate() } catch (e) {} ffmpegPronto = null }); arquivos.push(nome) }
 
+  let ultimoSinal = Date.now()
   const aoLog = function(e: { message: string }) {
+    ultimoSinal = Date.now()
     const m = /time=(\d+):(\d+):(\d+\.?\d*)/.exec(e.message)
     if (m) {
       const t = parseInt(m[1], 10) * 3600 + parseInt(m[2], 10) * 60 + parseFloat(m[3])
@@ -225,7 +260,24 @@ export async function montarCriativo(ff: FFmpeg, o: OpcoesRender): Promise<Blob>
       '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', '-y', 'saida.mp4')
 
     o.onProgresso(0.02, 'Montando o video...')
-    const code = await comLimite(ff.exec(args), Math.max(240000, total * 20000), function() { try { ff.terminate() } catch (e) {} ffmpegPronto = null })
+    // Computador mais fraco monta mais devagar: so desiste se a montagem ficar 3 minutos sem avancar (antes eram 4 minutos no total
+    // para um video curto, e o aluno com computador antigo via "Demorou demais" no meio). Limite maximo: 40 minutos.
+    ultimoSinal = Date.now()
+    let execFim = function() {}
+    const parou = new Promise<never>(function(_ok, falha) {
+      const inicio = Date.now()
+      const vigia = setInterval(function() {
+        const agora = Date.now()
+        if (agora - ultimoSinal > 180000 || agora - inicio > 2400000) {
+          clearInterval(vigia)
+          try { ff.terminate() } catch (e) {}
+          ffmpegPronto = null
+          falha(new Error('Seu computador demorou demais para montar o vídeo. Feche as outras abas e programas abertos e tente de novo. Se continuar, escolha menos vídeos ou desligue as legendas.'))
+        }
+      }, 5000)
+      execFim = function() { clearInterval(vigia) }
+    })
+    const code = await Promise.race([ff.exec(args), parou]).finally(function() { execFim() })
     if (code !== 0) throw new Error('O editor nao conseguiu montar o video (codigo ' + code + ').')
     const out = (await comLimite(ff.readFile('saida.mp4'), 30000, function() { try { ff.terminate() } catch (e) {} ffmpegPronto = null })) as Uint8Array
     arquivos.push('saida.mp4')
