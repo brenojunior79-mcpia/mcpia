@@ -1452,7 +1452,7 @@ export default function AtendimentoPage() {
                         </>
                       )
                     })()}
-                    {mostrarTpl && <div style={{ background: 'var(--surface2)', borderRadius: 12, padding: 10, marginBottom: 8 }}><TemplatePicker tpls={tplsDaConversa} enviando={enviando} onSend={function(t) { enviar(t) }} /></div>}
+                    {mostrarTpl && <div style={{ background: 'var(--surface2)', borderRadius: 12, padding: 10, marginBottom: 8 }}><TemplatePicker key={atual ? atual.id : ""} tpls={tplsDaConversa} enviando={enviando} nomeContato={nomeAtual} onSend={function(t) { enviar(t) }} /></div>}
                     {gravando ? (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'rgba(220,38,38,0.08)', border: '1px solid rgba(220,38,38,0.3)', borderRadius: 12, padding: '10px 12px' }}>
                         <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#dc2626', display: 'inline-block' }} />
@@ -1503,7 +1503,7 @@ export default function AtendimentoPage() {
                   <div style={{ background: 'rgba(217,119,6,0.1)', borderRadius: 12, padding: 12 }}>
                     <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6 }}><i className="ti ti-clock" style={{ color: '#d97706', fontSize: 16 }} />Passaram 24 horas desde a última mensagem do aluno.</div>
                     <div style={{ fontSize: 12.5, color: 'var(--muted2)', marginBottom: 8 }}>Para voltar a falar, escolha um <b>modelo aprovado</b>. Quando o aluno responder, a conversa volta a ficar livre.</div>
-                    <TemplatePicker tpls={tplsDaConversa} enviando={enviando} onSend={function(t) { enviar(t) }} />
+                    <TemplatePicker key={atual ? atual.id : ""} tpls={tplsDaConversa} enviando={enviando} nomeContato={nomeAtual} onSend={function(t) { enviar(t) }} />
                   </div>
                 )}
               </div>
