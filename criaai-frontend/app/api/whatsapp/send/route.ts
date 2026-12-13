@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { acessoPermitido, adminClient, canAccessConv, GRAPH, graphError, phoneIdDaConversa, postMessage, requireStaff, waConfig } from '@/lib/whatsapp'
 import { classificar } from '@/lib/waMedia'
+import { pararFluxosPorAtendente } from '@/lib/waSeq'
 
 export const maxDuration = 60
 export const dynamic = 'force-dynamic'
@@ -32,6 +33,9 @@ export async function POST(req: NextRequest) {
   // Cada conversa responde pelo numero em que aconteceu (suporte ou recuperacao)
   const phoneId = await phoneIdDaConversa(admin, (c.data as any).connection_id || null)
   if (!phoneId) return NextResponse.json({ error: 'O numero desta conversa nao esta mais cadastrado em Conexoes.' }, { status: 400 })
+
+  // Atendente escrevendo: os fluxos automaticos desta pessoa param antes do envio (nada automatico no meio da conversa)
+  await pararFluxosPorAtendente(admin, { waId: String((c.data as any).wa_id), connectionId: (c.data as any).connection_id || null })
 
   // Conversa em espera: quem responde primeiro assume (so uma pessoa consegue)
   let assumiu = false

@@ -178,6 +178,24 @@ export async function iniciarPorPalavra(admin: any, p: { convId: string; waId: s
   return false
 }
 
+// Depois de 48 h esperando, a mensagem da pessoa ja nao e resposta ao fluxo (ordem do Breno, 13/12/2026)
+const MAX_ESPERA_RESPOSTA_MS = 48 * 3600 * 1000
+
+// Alguem da equipe escreveu na conversa: os fluxos automaticos desta pessoa (neste numero) param na hora,
+// para nao mandar mensagem automatica no meio da conversa do atendente
+export async function pararFluxosPorAtendente(admin: any, p: { waId: string; connectionId: string | null }): Promise<number> {
+  try {
+    if (!p.connectionId) return 0
+    const sq = await admin.from('wa_sequencias').select('id').eq('connection_id', p.connectionId).limit(100)
+    const ids: string[] = (sq.data || []).map(function(x: any) { return x.id })
+    if (ids.length === 0) return 0
+    const u = await admin.from('wa_seq_runs').update({ status: 'cancelado', error: 'Um atendente assumiu a conversa.', claimed_at: null, updated_at: new Date().toISOString() })
+      .in('seq_id', ids).in('wa_id', variantes(p.waId)).eq('status', 'ativo').eq('is_test', false).select('id')
+    return (u.data || []).length
+  } catch (e) { console.error('[wa-seq] parar por atendente:', e) }
+  return 0
+}
+
 // A pessoa respondeu: quem estava esperando a resposta (bloco "Depois que a pessoa responder") segue o fluxo agora
 export async function retomarPorResposta(admin: any, p: { waId: string; connectionId: string | null }): Promise<number> {
   try {
@@ -185,10 +203,16 @@ export async function retomarPorResposta(admin: any, p: { waId: string; connecti
     const sq = await admin.from('wa_sequencias').select('id').eq('connection_id', p.connectionId).limit(100)
     const ids: string[] = (sq.data || []).map(function(x: any) { return x.id })
     if (ids.length === 0) return 0
-    const q = await admin.from('wa_seq_runs').select('id, data').in('seq_id', ids).in('wa_id', variantes(p.waId)).eq('status', 'ativo').limit(20)
+    const q = await admin.from('wa_seq_runs').select('id, data, updated_at').in('seq_id', ids).in('wa_id', variantes(p.waId)).eq('status', 'ativo').limit(20)
     let n = 0
     for (const r of (q.data || []) as any[]) {
       if (!r.data || r.data.aguarda_resposta !== true) continue
+      // Resposta que chega muito depois (ex.: a pessoa respondeu um disparo dias depois) nao e resposta a este fluxo: encerra sem mandar nada
+      const esperandoDesde = r.updated_at ? new Date(r.updated_at).getTime() : 0
+      if (esperandoDesde && Date.now() - esperandoDesde > MAX_ESPERA_RESPOSTA_MS) {
+        await admin.from('wa_seq_runs').update({ status: 'concluido', error: 'Respondeu depois de 48 horas: o fluxo foi encerrado sem enviar.', claimed_at: null, updated_at: new Date().toISOString() }).eq('id', r.id).eq('status', 'ativo')
+        continue
+      }
       const novo = { ...r.data, respondeu: true }
       delete novo.aguarda_resposta
       delete novo.aguarda_acao
@@ -386,7 +410,8 @@ export async function processarSequencias(admin: any, token: string): Promise<{ 
     }
     const sq = seqs[run.seq_id]
     const fim = async function(status: string, erro: string | null, extra?: any) {
-      await admin.from('wa_seq_runs').update({ status, error: erro, claimed_at: null, updated_at: new Date().toISOString(), ...(extra || {}) }).eq('id', run.id)
+      // So mexe se continua ativo: se um atendente parou o fluxo enquanto ele rodava, fica parado
+      await admin.from('wa_seq_runs').update({ status, error: erro, claimed_at: null, updated_at: new Date().toISOString(), ...(extra || {}) }).eq('id', run.id).eq('status', 'ativo')
     }
     if (!sq) { await fim('cancelado', 'Fluxo apagado'); continue }
     if (!sq.enabled && !run.is_test) { await fim('cancelado', 'Fluxo desligado'); continue }
@@ -414,6 +439,11 @@ export async function processarSequencias(admin: any, token: string): Promise<{ 
     let parou = false
     while (idx < steps.length) {
       const s = steps[idx]
+      // Antes de cada envio: se um atendente parou o fluxo nesse meio-tempo, nao manda mais nada
+      if (s.tipo !== 'atraso' && s.tipo !== 'resposta' && !run.is_test) {
+        const vivo = await admin.from('wa_seq_runs').select('status').eq('id', run.id).maybeSingle()
+        if (!vivo.data || (vivo.data as any).status !== 'ativo') { parou = true; break }
+      }
       if (s.tipo === 'atraso') {
         const seg = Math.max(1, segundosDoAtraso(s))
         await fim('ativo', null, { step_index: idx + 1, next_run_at: new Date(Date.now() + seg * 1000).toISOString() })
