@@ -783,10 +783,14 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
       const fim8 = String(waId).replace(/\D/g, '').slice(-8)
       const rc = fim8.length === 8 ? await admin.from('wa_broadcast_recipients').select('broadcast_id, sent_at, user_id').like('wa_id', '%' + fim8).in('status', ['sent', 'delivered', 'read']).order('sent_at', { ascending: false }).limit(1).maybeSingle() : { data: null }
       const r0: any = rc.data
-      if (r0 && r0.sent_at && Date.now() - new Date(r0.sent_at).getTime() < 4 * 86400000) {
+      if (r0 && r0.sent_at && Date.now() - new Date(r0.sent_at).getTime() < 7 * 86400000) {
         const bc = await admin.from('wa_broadcasts').select('instrucao_ia, preview, segment').eq('id', r0.broadcast_id).maybeSingle()
         const b0: any = bc.data
-        if (b0 && b0.instrucao_ia) {
+        // Instrucao livre do Breno (formato { orientacao, link }): o Junior tira as duvidas da oferta e manda o link quando a pessoa quiser (vale 7 dias)
+        let orient: { orientacao: string; link: string } | null = null
+        try { const jo = b0 && b0.instrucao_ia ? JSON.parse(String(b0.instrucao_ia)) : null; if (jo && typeof jo.orientacao === 'string' && jo.orientacao.trim()) orient = { orientacao: jo.orientacao.trim(), link: String(jo.link || '').trim() } } catch (e) { /* outro formato */ }
+        const recente = Date.now() - new Date(r0.sent_at).getTime() < 4 * 86400000
+        if (b0 && b0.instrucao_ia && (orient || recente)) {
           let podeFalar = true
           perfilDisparo = conv.profile_id || r0.user_id || null
           if (perfilDisparo) {
@@ -795,7 +799,9 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
             const plano = Array.isArray(d.plans) ? (d.plans[0] && d.plans[0].name) : (d.plans && d.plans.name)
             if (statusAnuncios(!!d.is_admin, d.email, d.created_at, d.subscription_status, plano) === 'oculto') podeFalar = false
           }
-          if (podeFalar) {
+          if (podeFalar && orient) {
+            instrucaoDisparo = 'DISPARO QUE ESTA PESSOA RECEBEU (REGRA DO BRENO, PRIORIDADE MAXIMA): ela recebeu esta mensagem em massa e esta respondendo a ela: "' + String(b0.preview || '').replace(/\s+/g, ' ').slice(0, 900) + '"\nO QUE FAZER (ordem do Breno): ' + orient.orientacao + (orient.link ? '\nLINK DE PAGAMENTO DESTA OFERTA: ' + orient.link + '\nSo mande este link quando a pessoa disser que quer entrar ou pedir o link. Mande o endereco inteiro, sem colchetes. Se ela pedir para mandar outro dia, combine e nao mande agora.' : '')
+          } else if (podeFalar) {
             // A instrucao tem dois passos: abertura (como ela esta indo) e novidade. Instrucao antiga (so um texto) = so a novidade.
             // Formatos: { passos: [...] } (lista de mensagens em ordem), { abertura, novidade } (antigo) ou texto simples (so a novidade)
             let passos: string[] = []
