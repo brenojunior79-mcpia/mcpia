@@ -178,6 +178,8 @@ export async function POST(req: NextRequest) {
               if (m.context?.id && out?.message_id) await admin.from('wa_messages').update({ reply_to_wa_id: String(m.context.id) }).eq('id', out.message_id)
               // Assistente de IA: so responde se o admin ligou nesta conversa
               if (out?.conversation_id && out?.message_id) {
+                // A mensagem do disparo que a pessoa recebeu aparece na conversa (mesmo com o assistente desligado)
+                await registrarDisparoNaConversa(admin, out.conversation_id, String(m.from))
                 // Fluxo do construtor iniciado por palavra: ele responde (o assistente nao responde esta mensagem)
                 const iniciou = await tratarMensagemSequencias(admin, { convId: out.conversation_id, waId: String(m.from), msgId: String(m.id), tipo: d.type, texto: d.type === 'text' ? String(d.body || '') : '', nome: name, connectionId: connId })
                 if (!iniciou) await tratarIA(admin, out.conversation_id, String(m.from), out.message_id, d.type, name)

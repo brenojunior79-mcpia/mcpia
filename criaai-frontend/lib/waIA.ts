@@ -13,6 +13,7 @@ import { statusAnuncios } from '@/lib/acessoAnuncios'
 import { contasDoTelefone, blocoContasDoNumero, resumoContasDoNumero, type ContaDoNumero } from '@/lib/juniorContas'
 import { regraPrecoBlack, semLinkHostinger, REGRA_RESPONSAVEL, JUNIOR_PROMPT, FINAL_REMINDER, NEW_STUDENT_RULE, situacaoPlanoAluno, soUmPasso, tirarLinkMarkdown, linkClicavel, tirarFrasesDeAjuda, tipoFinalConversa, situacaoFinalConversa } from '@/lib/junior'
 import { phoneIdDaConversa, postMessage } from '@/lib/whatsapp'
+import { gravarDisparoNaConversa, type DisparoInfo } from '@/lib/waBroadcast'
 import { AVISO_ENCERRAR_INICIO, MIN_AVISO_NA_RESPOSTA, avisoEncerramento, avisouEncerramentoHoje, horaFalada } from '@/lib/waAvisoFim'
 import { agoraNoFuso, abertoAgora as abertoAgoraEm, normalizar as normalizarHorario, DIAS as DIAS_SEMANA, linhaHorarioAtendimento, type Horario } from '@/lib/waHours'
 import { REGRA_EXPRESS_WHATSAPP, pediuLiberarExpress, removerMarcaExpress, liberarExpressPeloJunior, emailDaMarca, conversaDaExpress, emailsDaPessoa } from '@/lib/juniorExpress'
@@ -429,20 +430,23 @@ export async function registrarDisparoNaConversa(admin: any, convId: string, waI
   try {
     const fim8 = String(waId).replace(/\D/g, '').slice(-8)
     if (fim8.length !== 8) return
-    const rc = await admin.from('wa_broadcast_recipients').select('broadcast_id, sent_at, name, wa_message_id, status').like('wa_id', '%' + fim8).in('status', ['sent', 'delivered', 'read']).not('wa_message_id', 'is', null).order('sent_at', { ascending: false }).limit(1).maybeSingle()
-    const r0: any = rc.data
-    if (!r0 || !r0.sent_at || !r0.wa_message_id || Date.now() - new Date(r0.sent_at).getTime() > 4 * 86400000) return
-    const ja = await admin.from('wa_messages').select('id').eq('conversation_id', convId).eq('wa_message_id', r0.wa_message_id).limit(1).maybeSingle()
-    if (ja.data) return
-    const bc = await admin.from('wa_broadcasts').select('template_name, template_language, preview').eq('id', r0.broadcast_id).maybeSingle()
-    const b0: any = bc.data
-    if (!b0) return
-    const nome = String(r0.name || '').trim() || 'amigo(a)'
-    await admin.from('wa_messages').insert({
-      conversation_id: convId, wa_message_id: r0.wa_message_id, direction: 'out', type: 'template',
-      body: String(b0.preview || '').replace(/\bMaria\b/, nome), status: r0.status === 'read' ? 'read' : r0.status === 'delivered' ? 'delivered' : 'sent',
-      sent_by: null, created_at: r0.sent_at, template: { name: b0.template_name, language: b0.template_language, params: [nome] },
-    })
+    // Disparos dos ultimos 7 dias para este numero; so entram os enviados pelo mesmo numero da conversa (Suporte ou Recuperacao)
+    const desde = new Date(Date.now() - 7 * 86400000).toISOString()
+    const [cv, rc] = await Promise.all([
+      admin.from('wa_conversations').select('connection_id').eq('id', convId).maybeSingle(),
+      admin.from('wa_broadcast_recipients').select('broadcast_id, sent_at, name, wa_message_id, status').like('wa_id', '%' + fim8).in('status', ['sent', 'delivered', 'read']).not('wa_message_id', 'is', null).gte('sent_at', desde).order('sent_at', { ascending: false }).limit(5),
+    ])
+    const envios: any[] = rc.data || []
+    if (!cv.data || envios.length === 0) return
+    const canal = (cv.data as any).connection_id || null
+    const bc = await admin.from('wa_broadcasts').select('id, template_name, template_language, preview, params, connection_id').in('id', Array.from(new Set(envios.map(function(e) { return e.broadcast_id }))))
+    const porId: Record<string, DisparoInfo> = {}
+    for (const b of (bc.data || []) as any[]) porId[b.id] = b
+    for (const e of envios) {
+      const b = porId[e.broadcast_id]
+      if (!b || (b.connection_id || null) !== canal) continue
+      await gravarDisparoNaConversa(admin, convId, e, b)
+    }
   } catch (e) { /* so conforto: a conversa segue sem a mensagem do disparo */ }
 }
 

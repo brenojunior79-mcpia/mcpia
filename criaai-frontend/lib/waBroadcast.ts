@@ -181,3 +181,42 @@ export function payloadModelo(to: string, name: string, language: string, params
     template: { name, language: { code: language }, ...(params.length ? { components: [{ type: 'body', parameters: params.map(function(t) { return { type: 'text', text: t } }) }] } : {}) },
   }
 }
+
+// ---------- Mensagem do disparo dentro da conversa ----------
+// O disparo e enviado direto pela Meta, fora do atendimento. Para a equipe ver o que a pessoa recebeu,
+// a mensagem do modelo e gravada na conversa daquele numero (Suporte ou Recuperacao), igual a uma mensagem enviada.
+export type DisparoInfo = { id: string; template_name: string; template_language: string; preview: string | null; params: any; connection_id: string | null }
+export type EnvioDisparo = { wa_message_id: string | null; sent_at: string | null; name: string | null; status: string }
+
+export async function gravarDisparoNaConversa(admin: any, convId: string, env: EnvioDisparo, b: DisparoInfo): Promise<void> {
+  if (!convId || !env.wa_message_id || !env.sent_at) return
+  const ja = await admin.from('wa_messages').select('id').eq('conversation_id', convId).eq('wa_message_id', env.wa_message_id).limit(1).maybeSingle()
+  if (ja.data) return
+  const cfg: ParamCfg[] = Array.isArray(b.params) ? b.params : []
+  const params = montarParams(cfg, env.name || '') // igual ao que foi enviado (broadcast/run)
+  // A previa do disparo foi montada com "Maria" no lugar do nome: troca pelo nome de quem recebeu
+  const nomeNoModelo = cfg.length > 0 && cfg[0].mode === 'nome' ? params[0] : ''
+  const corpo = String(b.preview || '')
+  const body = '📄 ' + (nomeNoModelo ? corpo.replace(/\bMaria\b/, nomeNoModelo) : corpo)
+  const status = env.status === 'read' ? 'read' : env.status === 'delivered' ? 'delivered' : 'sent'
+  await admin.from('wa_messages').insert({
+    conversation_id: convId, wa_message_id: env.wa_message_id, direction: 'out', type: 'template',
+    body: body.trim() === '📄' ? '[Modelo: ' + b.template_name + ']' : body, status, sent_by: null, created_at: env.sent_at,
+    template: { name: b.template_name, language: b.template_language, params },
+  })
+}
+
+// Conversa ja existente deste numero no mesmo canal do disparo (sem criar conversa nova: ela aparece quando a pessoa responder)
+export async function conversaDoNumero(admin: any, waId: string, connectionId: string | null): Promise<string | null> {
+  const dig = String(waId || '').replace(/\D/g, '')
+  const fim8 = dig.slice(-8)
+  if (fim8.length !== 8) return null
+  let q = admin.from('wa_conversations').select('id, wa_id').like('wa_id', '%' + fim8).limit(5)
+  q = connectionId ? q.eq('connection_id', connectionId) : q.is('connection_id', null)
+  const r = await q
+  const lista: any[] = r.data || []
+  // Mesmo DDD (o 9 a mais ou a menos do celular nao importa)
+  const ddd = dig.startsWith('55') ? dig.slice(2, 4) : ''
+  const certa = lista.find(function(c) { const d = String(c.wa_id || '').replace(/\D/g, ''); return !ddd || d.slice(2, 4) === ddd })
+  return certa ? String(certa.id) : null
+}

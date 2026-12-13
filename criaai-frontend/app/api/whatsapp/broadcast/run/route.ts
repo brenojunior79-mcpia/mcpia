@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { adminClient, graphError, graphFetch, requireAdmin, waConfig } from '@/lib/whatsapp'
-import { montarParams, payloadModelo, type ParamCfg } from '@/lib/waBroadcast'
+import { conversaDoNumero, gravarDisparoNaConversa, montarParams, payloadModelo, type ParamCfg } from '@/lib/waBroadcast'
 
 export const maxDuration = 60
 export const dynamic = 'force-dynamic'
@@ -51,7 +51,14 @@ export async function POST(req: NextRequest) {
     }
     if (res.ok) {
       est.enviados++
-      await admin.from('wa_broadcast_recipients').update({ status: 'sent', wa_message_id: res.data?.messages?.[0]?.id || null, sent_at: new Date().toISOString(), error: null }).eq('id', r.id)
+      const wamid = res.data?.messages?.[0]?.id || null
+      const quando = new Date().toISOString()
+      await admin.from('wa_broadcast_recipients').update({ status: 'sent', wa_message_id: wamid, sent_at: quando, error: null }).eq('id', r.id)
+      // Quem ja tem conversa neste numero ve a mensagem do disparo na conversa na hora (quem nao tem, ve quando responder)
+      try {
+        const conv = await conversaDoNumero(admin, r.wa_id, camp.connection_id || null)
+        if (conv) await gravarDisparoNaConversa(admin, conv, { wa_message_id: wamid, sent_at: quando, name: r.name || null, status: 'sent' }, camp)
+      } catch (e) { /* so conforto: o envio ja foi feito */ }
       return
     }
     const code = Number(res.data?.error?.code)
