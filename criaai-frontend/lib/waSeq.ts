@@ -7,10 +7,30 @@ import { classificar } from '@/lib/waMedia'
 import { EVENTOS, type Metodo } from '@/lib/waAutoTipos'
 import { responderUltimaPendente, MARCA_FLUXO_IA } from '@/lib/waIA'
 import { COMPRA, LIMITE, lerEvento, passaFiltro, enviar, textoDoModelo, jaPagou } from '@/lib/waAuto'
-import { MAX_ATRASO_S, ehEnvio, lePos, segundosDoAtraso, type PassoSeq, type Sequencia, type Unidade } from '@/lib/waSeqTipos'
+import { MAX_ATRASO_S, MAX_ITENS, MAX_PAUSA_S, ehEnvio, expandirPassos, lePos, segundosDoAtraso, type ItemMsg, type PassoSeq, type Sequencia, type Unidade } from '@/lib/waSeqTipos'
 
 const JANELA_MS = 24 * 3600 * 1000
 const REPETIR_PALAVRA_HORAS = 12
+
+function idLimpo(v: any): string { return String(v || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24) }
+function caminhoOk(path: string): boolean { return !path || (path.indexOf('seq/') === 0 && path.indexOf('..') < 0) }
+
+// Um item de um bloco "Mensagens" vindo da tela; null = invalido
+function lerItem(x: any): ItemMsg | null {
+  const id = idLimpo(x?.id)
+  if (!id) return null
+  if (x?.tipo === 'texto') return { id, tipo: 'texto', texto: String(x.texto || '').slice(0, 4000) }
+  if (x?.tipo === 'pausa') return { id, tipo: 'pausa', segundos: Math.max(1, Math.min(MAX_PAUSA_S, Math.round(Number(x.segundos) || 1))) }
+  if (x?.tipo === 'audio' || x?.tipo === 'imagem' || x?.tipo === 'video' || x?.tipo === 'documento') {
+    const path = String(x.path || '')
+    if (!caminhoOk(path)) return null
+    const mime = String(x.mime || '').slice(0, 80)
+    const nome = String(x.nome || '').slice(0, 120)
+    if (x.tipo === 'audio') return { id, tipo: 'audio', path, mime, nome }
+    return { id, tipo: x.tipo, path, mime, nome, legenda: String(x.legenda || '').slice(0, 1000) }
+  }
+  return null
+}
 
 // ---------- validacao do que vem da tela ----------
 export function validarSeq(input: any): { ok: true; seq: Sequencia } | { ok: false; erro: string } {
@@ -45,10 +65,24 @@ export function validarSeq(input: any): { ok: true; seq: Sequencia } | { ok: fal
   const ids: Record<string, boolean> = {}
   for (const x of ((trigger as any).soltos || [])) ids[x.id] = true
   for (const s of raw) {
-    const id = String(s?.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24)
+    const id = idLimpo(s?.id)
     if (!id || ids[id]) return { ok: false, erro: 'Fluxo com blocos repetidos. Recarregue a página e tente de novo.' }
     ids[id] = true
-    if (s?.tipo === 'atraso') {
+    if (s?.tipo === 'mensagens') {
+      const itens: ItemMsg[] = []
+      for (const x of (Array.isArray(s.itens) ? s.itens : []).slice(0, MAX_ITENS)) {
+        const it = lerItem(x)
+        if (!it) return { ok: false, erro: 'Tem uma mensagem inválida no bloco. Envie o arquivo de novo.' }
+        if (ids[it.id]) return { ok: false, erro: 'Fluxo com blocos repetidos. Recarregue a página e tente de novo.' }
+        ids[it.id] = true
+        itens.push(it)
+      }
+      steps.push({ id, tipo: 'mensagens', itens })
+    } else if (s?.tipo === 'documento') {
+      const it = lerItem(s)
+      if (!it || it.tipo !== 'documento') return { ok: false, erro: 'Arquivo inválido. Envie de novo.' }
+      steps.push(it)
+    } else if (s?.tipo === 'atraso') {
       const u = String(s.unidade)
       const unidade: Unidade = u === 'segundos' || u === 'horas' || u === 'dias' ? u : 'minutos'
       const valor = Math.round(Number(s.valor))
@@ -68,7 +102,7 @@ export function validarSeq(input: any): { ok: true; seq: Sequencia } | { ok: fal
       steps.push({ id, tipo: 'texto', texto })
     } else if (s?.tipo === 'audio' || s?.tipo === 'imagem' || s?.tipo === 'video') {
       const path = String(s.path || '')
-      if (path && (path.indexOf('seq/') !== 0 || path.indexOf('..') >= 0)) return { ok: false, erro: 'Arquivo inválido. Envie de novo.' }
+      if (!caminhoOk(path)) return { ok: false, erro: 'Arquivo inválido. Envie de novo.' }
       const mime = String(s.mime || '').slice(0, 80)
       const nome = String(s.nome || '').slice(0, 120)
       if (s.tipo === 'audio') steps.push({ id, tipo: 'audio', path, mime, nome })
@@ -102,14 +136,17 @@ export function validarSeq(input: any): { ok: true; seq: Sequencia } | { ok: fal
 export function erroParaLigar(seq: Sequencia): string {
   if (!seq.connection_id) return 'Escolha o número de WhatsApp do fluxo antes de ligar.'
   if (seq.trigger.tipo === 'palavra' && seq.trigger.palavras.length === 0) return 'Escreva a palavra que inicia o fluxo antes de ligar.'
-  const envios = seq.steps.filter(function(s) { return s.tipo !== 'atraso' && s.tipo !== 'resposta' && s.tipo !== 'ia' })
-  if (envios.length === 0) return 'Adicione pelo menos uma mensagem ao fluxo antes de ligar.'
   for (let i = 0; i < seq.steps.length - 1; i++) {
     if (seq.steps[i].tipo === 'ia') return 'O bloco "Transferir para a IA" precisa ser o último do fluxo (depois dele quem conversa é a IA).'
   }
   for (const s of seq.steps) {
+    if (s.tipo === 'mensagens' && !(s.itens || []).some(function(x) { return x.tipo !== 'pausa' })) return 'Tem um bloco de várias mensagens sem nenhuma mensagem.'
+  }
+  const lista = expandirPassos(seq.steps)
+  if (!lista.some(ehEnvio)) return 'Adicione pelo menos uma mensagem ao fluxo antes de ligar.'
+  for (const s of lista) {
     if (s.tipo === 'texto' && !s.texto.trim()) return 'Tem uma mensagem de texto vazia no fluxo.'
-    if ((s.tipo === 'audio' || s.tipo === 'imagem' || s.tipo === 'video') && !s.path) return 'Tem um bloco de ' + (s.tipo === 'audio' ? 'áudio' : s.tipo) + ' sem arquivo.'
+    if ((s.tipo === 'audio' || s.tipo === 'imagem' || s.tipo === 'video' || s.tipo === 'documento') && !s.path) return 'Tem ' + (s.tipo === 'audio' ? 'um áudio' : s.tipo === 'imagem' ? 'uma imagem' : s.tipo === 'video' ? 'um vídeo' : 'um documento') + ' sem arquivo no fluxo.'
     if (s.tipo === 'modelo' && !s.template) return 'Tem um bloco de modelo sem o modelo escolhido.'
   }
   return ''
@@ -174,7 +211,7 @@ async function fluxoVaiPassarParaIA(admin: any, p: { waId: string; connectionId:
     const lista: any[] = sq.data || []
     if (lista.length === 0) return false
     const porId: Record<string, any[]> = {}
-    for (const x of lista) porId[x.id] = Array.isArray(x.steps) ? x.steps : []
+    for (const x of lista) porId[x.id] = expandirPassos(Array.isArray(x.steps) ? x.steps : [])
     const q = await admin.from('wa_seq_runs').select('seq_id, step_index, data').in('seq_id', Object.keys(porId)).in('wa_id', variantes(p.waId)).eq('status', 'ativo').eq('is_test', false).gte('created_at', new Date(Date.now() - 6 * 3600 * 1000).toISOString()).limit(20)
     for (const r of (q.data || []) as any[]) {
       const passos = porId[r.seq_id] || []
@@ -241,7 +278,8 @@ export async function tratarEventoSequencias(admin: any, eventType: string, payl
 export async function criarTesteSeq(admin: any, seq: any, numero: string, nome: string, pularAtrasos: boolean): Promise<{ ok: boolean; erro?: string }> {
   const wa = normalizarNumero(numero)
   if (!wa) return { ok: false, erro: 'Número inválido. Use DDD + número.' }
-  const steps: PassoSeq[] = (Array.isArray(seq.steps) ? seq.steps : []).filter(function(s: PassoSeq) { return !(pularAtrasos && s.tipo === 'atraso') })
+  // Lista simples (as pausas dentro de "Várias mensagens" viram atraso e tambem sao puladas)
+  const steps: PassoSeq[] = expandirPassos(Array.isArray(seq.steps) ? seq.steps : []).filter(function(s: PassoSeq) { return !(pularAtrasos && s.tipo === 'atraso') })
   const r = await admin.from('wa_seq_runs').insert({
     seq_id: seq.id, dedupe_key: 'teste:' + Date.now(), wa_id: wa, name: primeiroNome(nome) || 'Teste', event_type: 'teste',
     data: { produto: 'Produto de teste', link: 'https://mcpia.site', metodo: '', steps_override: pularAtrasos ? steps : undefined },
@@ -278,7 +316,7 @@ async function registrar(admin: any, connId: string, run: any, tipo: string, cor
     if (!cid) return
     const agora = new Date().toISOString()
     await admin.from('wa_messages').insert({ conversation_id: cid, wa_message_id: waMsgId || null, direction: 'out', type: tipo, body: corpo || null, media_path: extra.media_path || null, mime: extra.mime || null, template: extra.template || null, status: 'sent', sent_by: null, created_at: agora })
-    const rotulo = tipo === 'image' ? '📷 ' + (corpo || 'Imagem') : tipo === 'video' ? '🎬 ' + (corpo || 'Vídeo') : tipo === 'audio' ? '🎤 Áudio' : corpo
+    const rotulo = tipo === 'image' ? '📷 ' + (corpo || 'Imagem') : tipo === 'video' ? '🎬 ' + (corpo || 'Vídeo') : tipo === 'audio' ? '🎤 Áudio' : tipo === 'document' ? '📄 ' + (corpo || 'Documento') : corpo
     await admin.from('wa_conversations').update({ last_message_at: agora, last_text: '🤖 ' + String(rotulo || '').slice(0, 120) }).eq('id', cid)
   } catch (e) { /* o historico e so conforto */ }
 }
@@ -287,7 +325,7 @@ async function registrar(admin: any, connId: string, run: any, tipo: string, cor
 type Resultado = { ok: boolean; code: number; msgId: string; erro: string }
 const cacheMidia: Record<string, { id: string; exp: number }> = {}
 
-async function enviarMidia(admin: any, token: string, phoneId: string, to: string, s: Extract<PassoSeq, { tipo: 'audio' | 'imagem' | 'video' }>): Promise<Resultado & { mime?: string; legenda?: string }> {
+async function enviarMidia(admin: any, token: string, phoneId: string, to: string, s: Extract<PassoSeq, { tipo: 'audio' | 'imagem' | 'video' | 'documento' }>): Promise<Resultado & { mime?: string; legenda?: string }> {
   const falha = function(erro: string): Resultado { return { ok: false, code: 0, msgId: '', erro } }
   const cl = classificar(s.mime)
   if ('erro' in cl) return falha(cl.erro)
@@ -316,6 +354,7 @@ async function enviarMidia(admin: any, token: string, phoneId: string, to: strin
   const obj: any = { id: mediaId }
   const legenda = s.tipo === 'audio' ? '' : String((s as any).legenda || '')
   if (legenda && cl.kind !== 'audio') obj.caption = legenda
+  if (cl.kind === 'document') obj.filename = String(s.nome || 'documento').replace(/[\\/:*?"<>|]/g, '_').slice(0, 100)
   const r = await postMessage({ messaging_product: 'whatsapp', to, type: cl.kind, [cl.kind]: obj }, phoneId)
   if (r.ok) return { ok: true, code: 0, msgId: String(r.data?.messages?.[0]?.id || ''), erro: '', mime: cl.mime, legenda }
   return { ok: false, code: Number(r.data?.error?.code) || 0, msgId: '', erro: graphError(r.data) }
@@ -369,7 +408,8 @@ export async function processarSequencias(admin: any, token: string): Promise<{ 
       await admin.from('wa_seq_runs').update({ data: limpo }).eq('id', run.id)
     }
 
-    const steps: PassoSeq[] = Array.isArray(run.data?.steps_override) ? run.data.steps_override : (Array.isArray(sq.steps) ? sq.steps : [])
+    // Cada mensagem de um bloco "Várias mensagens" vira um passo proprio (com a pausa natural entre elas)
+    const steps: PassoSeq[] = expandirPassos(Array.isArray(run.data?.steps_override) ? run.data.steps_override : (Array.isArray(sq.steps) ? sq.steps : []))
     let idx: number = run.step_index
     let parou = false
     while (idx < steps.length) {
@@ -430,6 +470,8 @@ export async function processarSequencias(admin: any, token: string): Promise<{ 
           if (repetido) { idx++; continue }
           r = await enviarTexto(cn.phone_number_id, run.wa_id, texto)
           if (r.ok) { tipoMsg = 'text'; corpo = texto }
+        } else if (s.tipo === 'mensagens') {
+          idx++; continue // nunca chega aqui: o bloco ja foi aberto em mensagens soltas
         } else {
           const m = await enviarMidia(admin, token, cn.phone_number_id, run.wa_id, s)
           r = m

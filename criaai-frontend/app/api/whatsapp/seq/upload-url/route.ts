@@ -22,7 +22,6 @@ export async function POST(req: NextRequest) {
   const size = Number(input?.size || 0)
   const c = classificar(String(input?.mime || ''))
   if ('erro' in c) return NextResponse.json({ error: c.erro }, { status: 400 })
-  if (c.kind === 'document') return NextResponse.json({ error: 'Aqui só entram áudio, imagem e vídeo.' }, { status: 400 })
   if (!(size > 0)) return NextResponse.json({ error: 'Arquivo vazio.' }, { status: 400 })
   if (size > c.max) return NextResponse.json({ error: 'Arquivo grande demais (máximo ' + Math.round(c.max / 1048576) + ' MB para este tipo).' }, { status: 400 })
   const ext = (String(input?.filename || '').split('.').pop() || 'bin').replace(/[^a-zA-Z0-9]/g, '').slice(0, 8) || 'bin'

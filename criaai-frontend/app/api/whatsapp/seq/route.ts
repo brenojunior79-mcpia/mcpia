@@ -55,7 +55,11 @@ export async function POST(req: NextRequest) {
     const cur = await admin.from('wa_sequencias').select('*').eq('id', id).maybeSingle()
     if (!cur.data) return NextResponse.json({ error: 'Fluxo nao encontrado.' }, { status: 404 })
     const c: any = cur.data
-    const steps = (Array.isArray(c.steps) ? c.steps : []).map(function(s: any) { return { ...s, id: novoId() } })
+    const steps = (Array.isArray(c.steps) ? c.steps : []).map(function(s: any) {
+      const n: any = { ...s, id: novoId() }
+      if (Array.isArray(s.itens)) n.itens = s.itens.map(function(x: any) { return { ...x, id: novoId() } })
+      return n
+    })
     const ins = await admin.from('wa_sequencias').insert({ name: String(c.name).slice(0, 70) + ' (cópia)', enabled: false, connection_id: c.connection_id, trigger: c.trigger, steps, cancel_on_purchase: c.cancel_on_purchase }).select('id').single()
     if (ins.error || !ins.data) return NextResponse.json({ error: 'Nao foi possivel duplicar.' }, { status: 500 })
     return NextResponse.json({ ok: true, id: ins.data.id })

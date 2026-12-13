@@ -100,6 +100,7 @@ com um assistente de IA chamado **Júnior**.
 - Codigo: `lib/waSeq.ts` (validacao, gatilhos, motor), `lib/waSeqTipos.ts` (tipos), `components/whatsapp/ConstrutorFluxo.tsx` (tela em blocos), rotas `app/api/whatsapp/seq/*`.
 - Gatilhos: palavra enviada (numero de Recuperacao, repete so apos 12 h; o assistente nao responde essa mensagem) e eventos da Hubla (via `tratarEventoSequencias` no webhook da Hubla).
 - Blocos: atraso (1 s a 30 dias), texto, audio, imagem, video (so dentro de 24 h da ultima mensagem da pessoa) e modelo aprovado.
+- Bloco "Várias mensagens" (`tipo: 'mensagens'`, lista `itens`): texto, áudio, imagem, vídeo, documento e pausa (1 s a 10 min) no mesmo bloco. Qualquer bloco de texto/áudio/imagem/vídeo vira esse bloco pelo "Adicionar" do painel. O motor abre o bloco em passos soltos com `expandirPassos` (`lib/waSeqTipos.ts`): o `step_index` dos runs conta esses passos soltos (a tela casa com `fimExpandido`) e cada envio grava o id do item.
 - Motor: pg_cron `wa-seq-run` a cada 15 s chama `/api/whatsapp/seq/run` (mesmo segredo `x-auto-secret`).
 - Os fluxos antigos por evento (`wa_auto_flows`: "Pix Gerado" e "Aprovada") continuam separados e rodando em `lib/waAuto.ts`.
 - Produtos para filtrar fluxos: aba "Produtos" (`components/whatsapp/Produtos.tsx`, rota `app/api/whatsapp/produtos`), guardados em `wa_settings` chave `produtos`. No fluxo escolhe-se o produto numa lista (`SeletorProduto.tsx`); o motor confere se o nome do produto da Hubla CONTEM o nome escolhido.

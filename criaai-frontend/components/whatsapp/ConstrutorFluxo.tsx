@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import SeletorProduto from '@/components/whatsapp/SeletorProduto'
 import { createClient } from '@/lib/supabase-browser'
 import { EVENTOS, VARIAVEIS } from '@/lib/waAutoTipos'
-import { ehEnvio, novoId, textoAtraso, ROTULO_TIPO, type PassoSeq, type Pos, type Sequencia, type Unidade } from '@/lib/waSeqTipos'
+import { ehEnvio, fimExpandido, novoId, textoAtraso, MAX_ITENS, MAX_PAUSA_S, ROTULO_TIPO, type ItemMsg, type PassoSeq, type Pos, type Sequencia, type Unidade } from '@/lib/waSeqTipos'
 
 export type StatsSeq = { runs: { step_index: number; status: string; vencido: boolean; n: number }[]; sends: { step_id: string; status: string; n: number }[] }
 export type ConexaoSeq = { id: string; name: string; display_phone: string | null; active: boolean }
@@ -22,11 +22,48 @@ const MENU: { tipo: PassoSeq['tipo']; icone: string; cor: string; desc: string }
   { tipo: 'audio', icone: '🎤', cor: '#16a34a', desc: 'Envia um áudio' },
   { tipo: 'imagem', icone: '🖼️', cor: '#16a34a', desc: 'Envia uma imagem com legenda' },
   { tipo: 'video', icone: '🎬', cor: '#16a34a', desc: 'Envia um vídeo com legenda' },
+  { tipo: 'mensagens', icone: '🗂️', cor: '#16a34a', desc: 'Texto, áudio, imagem, vídeo e documento no mesmo bloco' },
   { tipo: 'modelo', icone: '📄', cor: '#16a34a', desc: 'Modelo aprovado da Meta (vale depois de 24 horas)' },
 ]
+function iconeDe(tipo: string): string { const m = MENU.find(function(x) { return x.tipo === tipo }); return m ? m.icone : '📎' }
+
+// Itens do bloco "Várias mensagens"
+const ITENS: { tipo: ItemMsg['tipo']; nome: string; ti: string; icone: string }[] = [
+  { tipo: 'texto', nome: 'Texto', ti: 'ti-message-circle', icone: '💬' },
+  { tipo: 'audio', nome: 'Áudio', ti: 'ti-microphone', icone: '🎤' },
+  { tipo: 'imagem', nome: 'Imagem', ti: 'ti-photo', icone: '🖼️' },
+  { tipo: 'video', nome: 'Vídeo', ti: 'ti-video', icone: '🎬' },
+  { tipo: 'documento', nome: 'Documento', ti: 'ti-file-text', icone: '📄' },
+  { tipo: 'pausa', nome: 'Pausa', ti: 'ti-clock', icone: '⏱' },
+]
+function novoItem(tipo: ItemMsg['tipo']): ItemMsg {
+  const id = novoId()
+  if (tipo === 'texto') return { id, tipo, texto: '' }
+  if (tipo === 'pausa') return { id, tipo, segundos: 5 }
+  if (tipo === 'audio') return { id, tipo, path: '', mime: '', nome: '' }
+  return { id, tipo, path: '', mime: '', nome: '', legenda: '' }
+}
+// Um bloco de mensagem simples vira o primeiro item do bloco "Várias mensagens" (mantem o id, para os numeros continuarem)
+function itemDoPasso(p: PassoSeq): ItemMsg | null {
+  if (p.tipo === 'texto') return { id: p.id, tipo: 'texto', texto: p.texto }
+  if (p.tipo === 'audio') return { id: p.id, tipo: 'audio', path: p.path, mime: p.mime, nome: p.nome }
+  if (p.tipo === 'imagem' || p.tipo === 'video' || p.tipo === 'documento') return { id: p.id, tipo: p.tipo, path: p.path, mime: p.mime, nome: p.nome, legenda: p.legenda }
+  return null
+}
+function resumoItem(it: ItemMsg): string {
+  if (it.tipo === 'texto') return '💬 ' + (it.texto.trim() || '(texto vazio)')
+  if (it.tipo === 'pausa') return '⏱ Pausa de ' + it.segundos + ' s'
+  const ic = it.tipo === 'audio' ? '🎤 ' : it.tipo === 'imagem' ? '🖼️ ' : it.tipo === 'video' ? '🎬 ' : '📄 '
+  return ic + (it.path ? (it.nome || it.tipo) : '(sem arquivo)')
+}
+type TipoArquivo = 'audio' | 'imagem' | 'video' | 'documento'
+const ACEITA: Record<TipoArquivo, string> = { audio: 'audio/*', imagem: 'image/jpeg,image/png', video: 'video/mp4,video/3gpp', documento: '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv' }
+const LIMITE_TXT: Record<TipoArquivo, string> = { audio: 'mp3, m4a, aac, ogg ou amr, até 16 MB.', imagem: 'JPG ou PNG, até 5 MB.', video: 'MP4 ou 3GP, até 16 MB.', documento: 'PDF, Word, Excel, PowerPoint ou texto, até 20 MB.' }
 
 function novoPasso(tipo: PassoSeq['tipo']): PassoSeq {
   const id = novoId()
+  if (tipo === 'mensagens') return { id, tipo, itens: [novoItem('texto')] }
+  if (tipo === 'documento') return { id, tipo, path: '', mime: '', nome: '', legenda: '' }
   if (tipo === 'atraso') return { id, tipo, valor: 5, unidade: 'segundos' }
   if (tipo === 'ia') return { id, tipo }
   if (tipo === 'resposta') return { id, tipo, valor: 0, unidade: 'horas', aoExpirar: 'encerrar' }
@@ -41,19 +78,24 @@ function novoPasso(tipo: PassoSeq['tipo']): PassoSeq {
 function numeros(st: StatsSeq | undefined, passos: PassoSeq[], i: number) {
   const s = st || { runs: [], sends: [] }
   const p = passos[i]
+  // O motor conta os passos com cada mensagem de "Várias mensagens" separada: fim = posicao logo depois deste bloco
+  const fim = fimExpandido(passos, i)
   if (p && (p.tipo === 'atraso' || p.tipo === 'resposta' || p.tipo === 'ia')) {
     let agendado = 0, pendente = 0, concluido = 0
     for (const r of s.runs) {
-      if (r.status === 'ativo' && r.step_index === i + 1) { if (r.vencido) pendente += r.n; else agendado += r.n }
-      else if (r.step_index > i + 1 || (r.status === 'concluido' && r.step_index === i + 1)) concluido += r.n
+      if (r.status === 'ativo' && r.step_index === fim) { if (r.vencido) pendente += r.n; else agendado += r.n }
+      else if (r.step_index > fim || (r.status === 'concluido' && r.step_index === fim)) concluido += r.n
     }
     return { agendado, pendente, concluido }
   }
+  // Várias mensagens: enviado/entregue/lido contam pela primeira mensagem (uma por pessoa); falha conta qualquer uma
+  const ids = p && p.tipo === 'mensagens' ? p.itens.filter(function(x) { return x.tipo !== 'pausa' }).map(function(x) { return x.id }) : p ? [p.id] : []
+  const base = ids[0]
   let enviado = 0, entregue = 0, lido = 0, falha = 0
   for (const x of s.sends) {
-    if (!p || x.step_id !== p.id) continue
+    if (ids.indexOf(x.step_id) < 0) continue
     if (x.status === 'failed') falha += x.n
-    else { enviado += x.n; if (x.status === 'delivered' || x.status === 'read') entregue += x.n; if (x.status === 'read') lido += x.n }
+    else if (x.step_id === base) { enviado += x.n; if (x.status === 'delivered' || x.status === 'read') entregue += x.n; if (x.status === 'read') lido += x.n }
   }
   const pct = function(a: number, b: number) { return b > 0 ? Math.round((a / b) * 100) + '%' : '0%' }
   return { enviado, entregue: pct(entregue, enviado), lido: pct(lido, enviado), falha: pct(falha, enviado + falha) }
@@ -107,7 +149,8 @@ export default function ConstrutorFluxo({ inicial, conexoes, stats, onVoltar }: 
   const [modelos, setModelos] = useState<Modelo[]>([])
   const [carregandoModelos, setCarregandoModelos] = useState(false)
   const [urls, setUrls] = useState<Record<string, string>>({})
-  const [enviando, setEnviando] = useState(false)
+  const [enviandoId, setEnviandoId] = useState<string | null>(null) // bloco ou item cujo arquivo esta subindo
+  const enviando = enviandoId !== null
   const [teste, setTeste] = useState(false)
   const [tNum, setTNum] = useState('')
   const [tNome, setTNome] = useState('')
@@ -166,12 +209,17 @@ export default function ConstrutorFluxo({ inicial, conexoes, stats, onVoltar }: 
 
   // Link para tocar/ver o arquivo do bloco selecionado
   const passoSel = seq.steps.find(function(s) { return s.id === sel })
-  const caminhoSel = passoSel && (passoSel.tipo === 'audio' || passoSel.tipo === 'imagem' || passoSel.tipo === 'video') ? passoSel.path : ''
+  const caminhosSel: string[] = !passoSel ? [] : passoSel.tipo === 'mensagens'
+    ? passoSel.itens.map(function(x) { return x.tipo !== 'texto' && x.tipo !== 'pausa' ? x.path : '' }).filter(Boolean)
+    : (passoSel.tipo === 'audio' || passoSel.tipo === 'imagem' || passoSel.tipo === 'video' || passoSel.tipo === 'documento') && passoSel.path ? [passoSel.path] : []
+  const chaveCaminhos = caminhosSel.join('|')
   useEffect(function() {
-    if (!caminhoSel || urls[caminhoSel]) return
-    fetch('/api/whatsapp/seq/upload-url', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ver: caminhoSel }) })
-      .then(function(r) { return r.json() }).then(function(j) { if (j.url) setUrls(function(u) { return { ...u, [caminhoSel]: j.url } }) }).catch(function() {})
-  }, [caminhoSel])
+    for (const c of caminhosSel) {
+      if (urls[c]) continue
+      fetch('/api/whatsapp/seq/upload-url', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ver: c }) })
+        .then(function(r) { return r.json() }).then(function(j) { if (j.url) setUrls(function(u) { return { ...u, [c]: j.url } }) }).catch(function() {})
+    }
+  }, [chaveCaminhos])
 
   const idxCorte = corteId ? seq.steps.findIndex(function(x) { return x.id === corteId }) : -1
   const conectados = idxCorte >= 0 ? idxCorte : seq.steps.length
@@ -209,7 +257,7 @@ export default function ConstrutorFluxo({ inicial, conexoes, stats, onVoltar }: 
   }
   function duplicar(i: number) {
     const o = seq.steps[i]
-    const c: PassoSeq = { ...(o as any), id: novoId(), ...(o.pos ? { pos: { x: o.pos.x + 30, y: o.pos.y + 40 } } : {}) }
+    const c: PassoSeq = { ...(o as any), id: novoId(), ...(o.tipo === 'mensagens' ? { itens: o.itens.map(function(x) { return { ...x, id: novoId() } }) } : {}), ...(o.pos ? { pos: { x: o.pos.x + 30, y: o.pos.y + 40 } } : {}) }
     mudar(function(s) { const l = s.steps.slice(); l.splice(i + 1, 0, c); return { ...s, steps: l } })
     setSel(c.id)
   }
@@ -261,21 +309,63 @@ export default function ConstrutorFluxo({ inicial, conexoes, stats, onVoltar }: 
     setTestando(false)
   }
 
-  async function enviarArquivo(p: PassoSeq, f: File) {
-    if (p.tipo !== 'audio' && p.tipo !== 'imagem' && p.tipo !== 'video') return
-    setEnviando(true); setMsg('')
+  // Sobe o arquivo direto para o armazenamento; devolve onde ficou (ou null, com o motivo na tela)
+  async function subirArquivo(quem: string, tipo: TipoArquivo, f: File): Promise<{ path: string; mime: string; nome: string } | null> {
+    setEnviandoId(quem); setMsg('')
     try {
       const r = await fetch('/api/whatsapp/seq/upload-url', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mime: f.type, size: f.size, filename: f.name }) })
       const j = await r.json().catch(function() { return {} })
-      if (!r.ok) { setMsg(j.error || 'Não consegui enviar o arquivo.'); setEnviando(false); return }
-      const esperado = p.tipo === 'imagem' ? 'image' : p.tipo
-      if (j.kind !== esperado) { setMsg('Esse arquivo não é ' + (p.tipo === 'audio' ? 'um áudio' : p.tipo === 'imagem' ? 'uma imagem' : 'um vídeo') + '.'); setEnviando(false); return }
+      if (!r.ok) { setMsg(j.error || 'Não consegui enviar o arquivo.'); return null }
+      const esperado = tipo === 'imagem' ? 'image' : tipo === 'documento' ? 'document' : tipo
+      if (j.kind !== esperado) { setMsg('Esse arquivo não é ' + (tipo === 'audio' ? 'um áudio' : tipo === 'imagem' ? 'uma imagem' : tipo === 'video' ? 'um vídeo' : 'um documento') + '.'); return null }
       const up = await createClient().storage.from('wa-media').uploadToSignedUrl(j.path, j.token, f, { contentType: j.mime })
-      if (up.error) { setMsg('Não consegui enviar o arquivo. Tente de novo.'); setEnviando(false); return }
-      setPasso(p.id, function(x) { return { ...(x as any), path: j.path, mime: j.mime, nome: f.name } })
+      if (up.error) { setMsg('Não consegui enviar o arquivo. Tente de novo.'); return null }
       setUrls(function(u) { const c = { ...u }; delete c[j.path]; return c })
-    } catch (e) { setMsg('Não consegui enviar o arquivo. Tente de novo.') }
-    setEnviando(false)
+      return { path: j.path, mime: j.mime, nome: f.name }
+    } catch (e) { setMsg('Não consegui enviar o arquivo. Tente de novo.'); return null }
+    finally { setEnviandoId(null) }
+  }
+
+  async function enviarArquivo(p: PassoSeq, f: File) {
+    if (p.tipo !== 'audio' && p.tipo !== 'imagem' && p.tipo !== 'video' && p.tipo !== 'documento') return
+    const a = await subirArquivo(p.id, p.tipo, f)
+    if (a) setPasso(p.id, function(x) { return { ...(x as any), path: a.path, mime: a.mime, nome: a.nome } })
+  }
+
+  // ---------- bloco "Várias mensagens" ----------
+  function setItens(pid: string, fn: (l: ItemMsg[]) => ItemMsg[]) {
+    setPasso(pid, function(x) { return x.tipo === 'mensagens' ? { ...x, itens: fn(x.itens) } : x })
+  }
+  function setItem(pid: string, iid: string, fn: (it: ItemMsg) => ItemMsg) {
+    setItens(pid, function(l) { return l.map(function(it) { return it.id === iid ? fn(it) : it }) })
+  }
+  function moverItem(pid: string, iid: string, d: number) {
+    setItens(pid, function(l) {
+      const i = l.findIndex(function(x) { return x.id === iid }), j = i + d
+      if (i < 0 || j < 0 || j >= l.length) return l
+      const c = l.slice(); const t = c[i]; c[i] = c[j]; c[j] = t
+      return c
+    })
+  }
+  // Adiciona mais uma mensagem ao bloco. Um bloco simples (texto, áudio, imagem, vídeo) vira "Várias mensagens" com o que já tinha em primeiro.
+  function adicionarItem(p: PassoSeq, tipo: ItemMsg['tipo']) {
+    const novo = novoItem(tipo)
+    if (p.tipo === 'mensagens') {
+      if (p.itens.length >= MAX_ITENS) { setMsg('Cabem até ' + MAX_ITENS + ' mensagens em um bloco. Crie outro bloco para continuar.'); return }
+      setItens(p.id, function(l) { return l.concat(novo) })
+      return
+    }
+    const primeiro = itemDoPasso(p)
+    if (!primeiro) return
+    const nid = novoId()
+    mudar(function(s) { return { ...s, steps: s.steps.map(function(x) { return x.id === p.id ? ({ id: nid, tipo: 'mensagens', itens: [primeiro, novo], ...(x.pos ? { pos: x.pos } : {}) } as PassoSeq) : x }) } })
+    if (corteId === p.id) setCorteId(nid)
+    setSel(nid)
+  }
+  async function arquivoDoItem(pid: string, it: ItemMsg, f: File) {
+    if (it.tipo === 'texto' || it.tipo === 'pausa') return
+    const a = await subirArquivo(it.id, it.tipo, f)
+    if (a) setItem(pid, it.id, function(x) { return { ...(x as any), path: a.path, mime: a.mime, nome: a.nome } })
   }
 
   function voltar() {
@@ -482,7 +572,7 @@ export default function ConstrutorFluxo({ inicial, conexoes, stats, onVoltar }: 
     const p = n.passo
     const selecionado = sel === n.key
     const cor = !p ? '#f59e0b' : p.tipo === 'atraso' ? '#ef4444' : p.tipo === 'resposta' ? '#8b5cf6' : p.tipo === 'ia' ? '#0ea5e9' : '#16a34a'
-    const icone = !p ? '🔔' : MENU.find(function(m) { return m.tipo === p.tipo })!.icone
+    const icone = !p ? '🔔' : iconeDe(p.tipo)
     const tag = !p ? 'Gatilho' : p.tipo === 'atraso' || p.tipo === 'resposta' || p.tipo === 'ia' ? 'Lógica' : 'Mensagem'
     const titulo = !p ? 'Quando…' : ROTULO_TIPO[p.tipo]
     const num = p ? numeros(stats, seq.steps, n.i) as any : null
@@ -496,7 +586,14 @@ export default function ConstrutorFluxo({ inicial, conexoes, stats, onVoltar }: 
     else if (p.tipo === 'resposta') corpo = <div style={caixa}>↩️ Espera a pessoa responder{p.valor > 0 ? ' por até ' + p.valor + ' ' + p.unidade + ' (depois ' + (p.aoExpirar === 'continuar' ? 'continua' : 'encerra') + ')' : ''}</div>
     else if (p.tipo === 'texto') corpo = <div style={{ ...caixa, maxHeight: 96, overflow: 'hidden', whiteSpace: 'pre-wrap' }}>{p.texto || <i style={{ color: 'var(--muted2)' }}>Mensagem vazia. Clique para escrever.</i>}</div>
     else if (p.tipo === 'audio') corpo = <div style={caixa}>{p.path ? '🎤 ' + (p.nome || 'áudio') : <i style={{ color: 'var(--muted2)' }}>Sem áudio. Clique para enviar.</i>}</div>
-    else if (p.tipo === 'imagem' || p.tipo === 'video') corpo = <div style={caixa}>{p.path ? (p.tipo === 'imagem' ? '🖼️ ' : '🎬 ') + (p.nome || p.tipo) + (p.legenda ? ' — ' + p.legenda.slice(0, 40) : '') : <i style={{ color: 'var(--muted2)' }}>Sem arquivo. Clique para enviar.</i>}</div>
+    else if (p.tipo === 'imagem' || p.tipo === 'video' || p.tipo === 'documento') corpo = <div style={caixa}>{p.path ? (p.tipo === 'imagem' ? '🖼️ ' : p.tipo === 'video' ? '🎬 ' : '📄 ') + (p.nome || p.tipo) + (p.legenda ? ' — ' + p.legenda.slice(0, 40) : '') : <i style={{ color: 'var(--muted2)' }}>Sem arquivo. Clique para enviar.</i>}</div>
+    else if (p.tipo === 'mensagens') corpo = (
+      <div style={{ ...caixa, display: 'flex', flexDirection: 'column', gap: 3 }}>
+        {p.itens.length === 0 && <i style={{ color: 'var(--muted2)' }}>Sem mensagens. Clique para adicionar.</i>}
+        {p.itens.slice(0, 6).map(function(it) { return <div key={it.id} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{resumoItem(it)}</div> })}
+        {p.itens.length > 6 && <div style={{ color: 'var(--muted2)' }}>+ {p.itens.length - 6} mensagem(ns)</div>}
+      </div>
+    )
     else corpo = <div style={caixa}>{p.template ? '📄 ' + p.template : <i style={{ color: 'var(--muted2)' }}>Escolha o modelo. Clique aqui.</i>}</div>
     const pausa = p && ehEnvio(p) && n.i > 0 && ehEnvio(seq.steps[n.i - 1])
     const arrastando = !!dragPos && dragPos.key === n.key
@@ -606,7 +703,86 @@ export default function ConstrutorFluxo({ inicial, conexoes, stats, onVoltar }: 
     }
     const p = passoSel
     if (!p) return null
-    const titulo = <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 10, color: 'var(--text)' }}>{MENU.find(function(m) { return m.tipo === p.tipo })!.icone} {ROTULO_TIPO[p.tipo]}</div>
+    const titulo = <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 10, color: 'var(--text)' }}>{iconeDe(p.tipo)} {ROTULO_TIPO[p.tipo]}</div>
+    // Botoes "Adicionar" no fim de um bloco de mensagem: mais mensagens no mesmo bloco
+    const adicionarMais = (
+      <div style={{ marginTop: 14, border: '1.5px dashed var(--border2, var(--border))', borderRadius: 12, padding: 12 }}>
+        <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--muted2)', marginBottom: 8 }}>{p.tipo === 'mensagens' ? 'Adicionar' : 'Adicionar mais mensagens neste bloco'}</div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {ITENS.map(function(x) {
+            return <button key={x.tipo} type="button" onClick={function() { adicionarItem(p, x.tipo) }} style={chipAdd}><i className={'ti ' + x.ti} />{x.nome}</button>
+          })}
+        </div>
+      </div>
+    )
+    if (p.tipo === 'mensagens') {
+      return (
+        <div>
+          {titulo}
+          <div style={{ fontSize: 12, color: 'var(--muted2)', lineHeight: 1.5, marginBottom: 10 }}>As mensagens saem nesta ordem, uma depois da outra, com uma pequena pausa natural entre elas. Use a <b>Pausa</b> para esperar mais tempo.</div>
+          {p.itens.length === 0 && <div style={{ ...caixa, marginBottom: 10 }}>Nenhuma mensagem ainda. Use os botões abaixo.</div>}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {p.itens.map(function(it, k) {
+              const info = ITENS.find(function(x) { return x.tipo === it.tipo })!
+              const url = it.tipo !== 'texto' && it.tipo !== 'pausa' && it.path ? urls[it.path] : ''
+              return (
+                <div key={it.id} style={{ border: '1px solid var(--border)', borderRadius: 12, padding: 10, background: 'var(--surface)', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                    <span style={{ width: 28, height: 28, borderRadius: 8, background: it.tipo === 'pausa' ? '#0ea5e91f' : '#16a34a1f', color: it.tipo === 'pausa' ? '#0284c7' : '#15803d', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, flexShrink: 0 }}><i className={'ti ' + info.ti} /></span>
+                    <b style={{ fontSize: 13.5, color: 'var(--text)', flex: 1 }}>{info.nome}</b>
+                    <button type="button" title="Subir" aria-label="Subir mensagem" disabled={k === 0} onClick={function() { moverItem(p.id, it.id, -1) }} style={{ ...iconeBtn, fontSize: 15, opacity: k === 0 ? 0.3 : 1 }}><i className="ti ti-chevron-up" /></button>
+                    <button type="button" title="Descer" aria-label="Descer mensagem" disabled={k === p.itens.length - 1} onClick={function() { moverItem(p.id, it.id, 1) }} style={{ ...iconeBtn, fontSize: 15, opacity: k === p.itens.length - 1 ? 0.3 : 1 }}><i className="ti ti-chevron-down" /></button>
+                    <button type="button" title="Apagar esta mensagem" aria-label="Apagar mensagem" onClick={function() { setItens(p.id, function(l) { return l.filter(function(x) { return x.id !== it.id }) }) }} style={{ ...iconeBtn, fontSize: 15, color: '#dc2626' }}><i className="ti ti-trash" /></button>
+                  </div>
+                  {it.tipo === 'texto' && (
+                    <div>
+                      <textarea className="at-input" rows={4} value={it.texto} placeholder="Escreva a mensagem. Use {{nome}} para o primeiro nome da pessoa." onChange={function(e) { const v = e.target.value; setItem(p.id, it.id, function(x) { return { ...(x as any), texto: v } }) }} style={{ resize: 'vertical' }} />
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }}>
+                        <button type="button" onClick={function() { setItem(p.id, it.id, function(x) { return { ...(x as any), texto: (x as any).texto + '{{nome}}' } }) }} style={miniTxt}>+ {'{{nome}}'}</button>
+                        <span style={{ fontSize: 12, color: 'var(--muted2)' }}>{it.texto.length}/4000</span>
+                      </div>
+                    </div>
+                  )}
+                  {it.tipo === 'pausa' && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 13, color: 'var(--text)' }}>
+                      Esperar
+                      <input className="at-input" type="number" min={1} max={MAX_PAUSA_S} value={it.segundos} onChange={function(e) { const v = Math.max(1, Math.min(MAX_PAUSA_S, Math.round(Number(e.target.value) || 1))); setItem(p.id, it.id, function(x) { return { ...(x as any), segundos: v } }) }} style={{ width: 80 }} />
+                      segundos antes da próxima mensagem
+                      <div style={{ fontSize: 11.5, color: 'var(--muted2)', flexBasis: '100%' }}>De 1 segundo a 10 minutos. Para esperar mais, use o bloco Atraso inteligente.</div>
+                    </div>
+                  )}
+                  {it.tipo !== 'texto' && it.tipo !== 'pausa' && (
+                    <div>
+                      {it.path ? (
+                        <div style={{ marginBottom: 8 }}>
+                          {it.tipo === 'audio' && (url ? <audio controls src={url} style={{ width: '100%' }} /> : <div style={caixa}>Carregando áudio…</div>)}
+                          {it.tipo === 'imagem' && (url ? <img src={url} alt="" style={{ width: '100%', borderRadius: 10 }} /> : <div style={caixa}>Carregando imagem…</div>)}
+                          {it.tipo === 'video' && (url ? <video controls src={url} style={{ width: '100%', borderRadius: 10 }} /> : <div style={caixa}>Carregando vídeo…</div>)}
+                          {it.tipo === 'documento' && <div style={caixa}>📄 {url ? <a href={url} target="_blank" rel="noreferrer" style={{ color: 'var(--accent)', fontWeight: 700 }}>{it.nome || 'Abrir documento'}</a> : (it.nome || 'Documento')}</div>}
+                          {it.tipo !== 'documento' && <div style={{ fontSize: 12, color: 'var(--muted2)', marginTop: 4 }}>{it.nome}</div>}
+                        </div>
+                      ) : <div style={{ ...caixa, marginBottom: 8 }}>Nenhum arquivo ainda.</div>}
+                      <label style={{ ...miniTxt, display: 'inline-block', opacity: enviando ? 0.6 : 1 }}>
+                        {enviandoId === it.id ? 'Enviando…' : it.path ? 'Trocar arquivo' : 'Escolher arquivo'}
+                        <input type="file" accept={ACEITA[it.tipo]} disabled={enviando} style={{ display: 'none' }} onChange={function(e) { const f = e.target.files && e.target.files[0]; if (f) arquivoDoItem(p.id, it, f); e.target.value = '' }} />
+                      </label>
+                      <div style={{ fontSize: 12, color: 'var(--muted2)', marginTop: 6 }}>{LIMITE_TXT[it.tipo]}</div>
+                      {it.tipo !== 'audio' && (
+                        <div style={{ marginTop: 8 }}>
+                          <label style={lab}>Legenda (opcional)</label>
+                          <textarea className="at-input" rows={2} value={it.legenda} onChange={function(e) { const v = e.target.value; setItem(p.id, it.id, function(x) { return { ...(x as any), legenda: v } }) }} style={{ resize: 'vertical' }} />
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+          {adicionarMais}
+        </div>
+      )
+    }
     if (p.tipo === 'atraso') {
       return (
         <div>
@@ -666,11 +842,12 @@ export default function ConstrutorFluxo({ inicial, conexoes, stats, onVoltar }: 
             <button onClick={function() { setPasso(p.id, function(x) { return { ...(x as any), texto: (x as any).texto + '{{nome}}' } }) }} style={miniTxt}>+ {'{{nome}}'}</button>
             <span style={{ fontSize: 12, color: 'var(--muted2)' }}>{p.texto.length}/4000</span>
           </div>
+          {adicionarMais}
         </div>
       )
     }
-    if (p.tipo === 'audio' || p.tipo === 'imagem' || p.tipo === 'video') {
-      const aceita = p.tipo === 'audio' ? 'audio/*' : p.tipo === 'imagem' ? 'image/jpeg,image/png' : 'video/mp4,video/3gpp'
+    if (p.tipo === 'audio' || p.tipo === 'imagem' || p.tipo === 'video' || p.tipo === 'documento') {
+      const aceita = ACEITA[p.tipo]
       const url = p.path ? urls[p.path] : ''
       return (
         <div>
@@ -680,20 +857,22 @@ export default function ConstrutorFluxo({ inicial, conexoes, stats, onVoltar }: 
               {p.tipo === 'audio' && (url ? <audio controls src={url} style={{ width: '100%' }} /> : <div style={caixa}>Carregando áudio…</div>)}
               {p.tipo === 'imagem' && (url ? <img src={url} alt="" style={{ width: '100%', borderRadius: 10 }} /> : <div style={caixa}>Carregando imagem…</div>)}
               {p.tipo === 'video' && (url ? <video controls src={url} style={{ width: '100%', borderRadius: 10 }} /> : <div style={caixa}>Carregando vídeo…</div>)}
-              <div style={{ fontSize: 12, color: 'var(--muted2)', marginTop: 4 }}>{p.nome}</div>
+              {p.tipo === 'documento' && <div style={caixa}>📄 {url ? <a href={url} target="_blank" rel="noreferrer" style={{ color: 'var(--accent)', fontWeight: 700 }}>{p.nome || 'Abrir documento'}</a> : (p.nome || 'Documento')}</div>}
+              {p.tipo !== 'documento' && <div style={{ fontSize: 12, color: 'var(--muted2)', marginTop: 4 }}>{p.nome}</div>}
             </div>
           ) : <div style={{ ...caixa, marginBottom: 10 }}>Nenhum arquivo ainda.</div>}
           <label style={{ ...miniTxt, display: 'inline-block', opacity: enviando ? 0.6 : 1 }}>
-            {enviando ? 'Enviando…' : p.path ? 'Trocar arquivo' : 'Escolher arquivo'}
+            {enviandoId === p.id ? 'Enviando…' : p.path ? 'Trocar arquivo' : 'Escolher arquivo'}
             <input type="file" accept={aceita} disabled={enviando} style={{ display: 'none' }} onChange={function(e) { const f = e.target.files && e.target.files[0]; if (f) enviarArquivo(p, f); e.target.value = '' }} />
           </label>
-          <div style={{ fontSize: 12, color: 'var(--muted2)', marginTop: 6 }}>{p.tipo === 'audio' ? 'mp3, m4a, aac, ogg ou amr, até 16 MB.' : p.tipo === 'imagem' ? 'JPG ou PNG, até 5 MB.' : 'MP4 ou 3GP, até 16 MB.'}</div>
+          <div style={{ fontSize: 12, color: 'var(--muted2)', marginTop: 6 }}>{LIMITE_TXT[p.tipo]}</div>
           {p.tipo !== 'audio' && (
             <div style={{ marginTop: 12 }}>
               <label style={lab}>Legenda (opcional)</label>
               <textarea className="at-input" rows={3} value={(p as any).legenda} onChange={function(e) { const v = e.target.value; setPasso(p.id, function(x) { return { ...(x as any), legenda: v } }) }} style={{ resize: 'vertical' }} />
             </div>
           )}
+          {adicionarMais}
         </div>
       )
     }
@@ -814,7 +993,7 @@ export default function ConstrutorFluxo({ inicial, conexoes, stats, onVoltar }: 
             </button>
           </div>
           <div className="at-busca"><i className="ti ti-search" /><input className="at-input" value={busca} onChange={function(e) { setBusca(e.target.value) }} placeholder="Buscar blocos" /></div>
-          {([['Mensagens', ['texto', 'audio', 'imagem', 'video', 'modelo']], ['Lógica', ['atraso', 'resposta', 'ia']]] as [string, string[]][]).map(function(g) {
+          {([['Mensagens', ['texto', 'audio', 'imagem', 'video', 'mensagens', 'modelo']], ['Lógica', ['atraso', 'resposta', 'ia']]] as [string, string[]][]).map(function(g) {
             const q = blocosRecolhidos ? '' : busca.trim().toLowerCase()
             const itens = MENU.filter(function(m) { return g[1].indexOf(m.tipo) >= 0 && (!q || (ROTULO_TIPO[m.tipo] + ' ' + m.desc).toLowerCase().indexOf(q) >= 0) })
             if (itens.length === 0) return null
@@ -914,6 +1093,7 @@ export default function ConstrutorFluxo({ inicial, conexoes, stats, onVoltar }: 
 
 const iconeBtn: React.CSSProperties = { cursor: 'pointer', width: 22, height: 22, borderRadius: 6, border: 0, background: 'transparent', color: 'var(--muted2)', fontSize: 12, padding: 0, lineHeight: '22px', flexShrink: 0 }
 const miniBtn: React.CSSProperties = { cursor: 'pointer', width: 28, height: 28, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', fontSize: 14, fontWeight: 700, padding: 0, lineHeight: '26px' }
+const chipAdd: React.CSSProperties = { cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', borderRadius: 10, padding: '7px 12px', fontWeight: 700, fontSize: 12.5, fontFamily: 'inherit' }
 const miniTxt: React.CSSProperties = { cursor: 'pointer', border: '1px solid var(--border)', background: 'var(--surface2)', color: 'var(--text)', borderRadius: 8, padding: '6px 12px', fontWeight: 700, fontSize: 12.5 }
 function abaBtn(on: boolean): React.CSSProperties {
   return { cursor: 'pointer', flex: 1, border: on ? '2px solid var(--accent)' : '1px solid var(--border)', background: on ? 'var(--accent-light)' : 'var(--surface2)', color: 'var(--text)', borderRadius: 10, padding: '8px 8px', fontWeight: 800, fontSize: 12.5 }
