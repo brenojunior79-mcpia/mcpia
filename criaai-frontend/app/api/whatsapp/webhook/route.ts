@@ -38,6 +38,15 @@ function describe(m: any): { type: string; body: string | null; preview: string;
   }
 }
 
+// O contato reagiu com emoji a uma mensagem (ou tirou a reacao): so marca na mensagem, nao vira mensagem nova
+async function gravarReacao(admin: any, m: any): Promise<void> {
+  const alvo = String(m?.reaction?.message_id || '')
+  if (!alvo) return
+  const emoji = typeof m?.reaction?.emoji === 'string' && m.reaction.emoji ? m.reaction.emoji.slice(0, 16) : null
+  const r = await admin.from('wa_messages').update({ reacao_in: emoji }).eq('wa_message_id', alvo)
+  if (r.error) console.error('[whatsapp] reacao:', r.error.message)
+}
+
 async function saveMedia(admin: any, convId: string, msgId: string, mediaId: string, mime: string | null): Promise<void> {
   try {
     const meta = await graphFetch(mediaId)
@@ -154,6 +163,7 @@ export async function POST(req: NextRequest) {
           // Respostas das pessoas ao numero de Recuperacao entram no "Chat de recuperacao" (sem respostas automaticas)
           if (connId) {
             for (const m of v.messages || []) {
+              if (m.type === 'reaction') { await gravarReacao(admin, m); continue }
               const d = describe(m)
               if (!d) continue
               const name = (v.contacts || []).find(function(c: any) { return c.wa_id === m.from })?.profile?.name || null
@@ -203,6 +213,7 @@ export async function POST(req: NextRequest) {
         }
 
         for (const m of v.messages || []) {
+          if (m.type === 'reaction') { await gravarReacao(admin, m); continue }
           const d = describe(m)
           if (!d) continue
           const name = (v.contacts || []).find(function(c: any) { return c.wa_id === m.from })?.profile?.name || null

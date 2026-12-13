@@ -73,6 +73,7 @@ com um assistente de IA chamado **Júnior**.
 - Tela: `app/dashboard/atendimento/page.tsx`. Webhook: `app/api/whatsapp/webhook/route.ts`. Envio: `app/api/whatsapp/send/route.ts`.
 - Tabelas: `wa_conversations`, `wa_messages`, `wa_connections`, `wa_flows`, `wa_settings`.
 - O painel carrega as 500 mensagens **mais recentes** de cada conversa (conversas longas já escondiam as novas por causa disso; não volte para ordem crescente).
+- Reações com emoji: a equipe reage pelo botão de carinha ao lado da mensagem (rota `app/api/whatsapp/reagir`, só dentro das 24 h); o emoji fica em `wa_messages.reacao_out`. Quando o contato reage, o webhook grava em `reacao_in` (não vira mensagem nova). Áudios têm botão de velocidade 1x / 1,5x / 2x (`AudioMsg`).
 
 ## Notificações (push)
 

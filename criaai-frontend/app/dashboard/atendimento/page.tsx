@@ -22,7 +22,7 @@ type Pessoa = { id: string; nome: string; email: string; admin: boolean; escopo?
 // Quem atende aquele chat (admin e 'todos' atendem os dois)
 function atendeCanal(p: Pessoa, rec: boolean): boolean { return p.admin || p.escopo === 'todos' || (p.escopo === 'recuperacao') === rec }
 type Conv = { profile_id?: string | null; connection_id: string | null; id: string; assigned_to: string | null; wa_id: string; name: string | null; profile_label: string | null; status: string; unread: number; last_text: string | null; last_message_at: string; last_inbound_at: string | null; ia_ativa?: boolean; ia_humano?: boolean }
-type Msg = { wa_message_id?: string | null; reply_to_wa_id?: string | null; id: string; conversation_id: string; direction: 'in' | 'out'; sent_by?: string | null; type: string; body: string | null; media_path: string | null; mime: string | null; status: string; error: string | null; created_at: string; template?: { name: string; language: string; params: string[] } | null }
+type Msg = { wa_message_id?: string | null; reply_to_wa_id?: string | null; id: string; conversation_id: string; direction: 'in' | 'out'; sent_by?: string | null; type: string; body: string | null; media_path: string | null; mime: string | null; status: string; error: string | null; created_at: string; template?: { name: string; language: string; params: string[] } | null; reacao_in?: string | null; reacao_out?: string | null }
 type Canal = 'suporte' | 'recuperacao' | 'assistente'
 type Status = { connected: boolean; missing?: string[]; webhookUrl?: string; number?: string; name?: string; quality?: string; error?: string }
 
@@ -180,6 +180,32 @@ function LinkPrev({ url }: { url: string }) {
   )
 }
 
+// Audio com botao de velocidade (1x, 1,5x, 2x), igual ao WhatsApp
+const VELOCIDADES = [1, 1.5, 2]
+function AudioMsg({ src }: { src: string }) {
+  const ref = useRef<HTMLAudioElement | null>(null)
+  const [vel, setVel] = useState(1)
+  function aplicar(v: number) {
+    const a = ref.current
+    if (!a) return
+    a.defaultPlaybackRate = v // o navegador volta para a velocidade padrao quando o audio carrega
+    a.playbackRate = v
+  }
+  function trocar() {
+    const v = VELOCIDADES[(VELOCIDADES.indexOf(vel) + 1) % VELOCIDADES.length]
+    setVel(v); aplicar(v)
+  }
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6, maxWidth: '100%' }}>
+      <audio ref={ref} controls preload="none" src={src} onPlay={function() { aplicar(vel) }} onLoadedMetadata={function() { aplicar(vel) }} style={{ maxWidth: '100%', height: 36, minWidth: 0 }} />
+      <button type="button" onClick={trocar} title="Mudar a velocidade do áudio" aria-label={'Velocidade do áudio: ' + String(vel).replace('.', ',') + ' vezes'} style={{ cursor: 'pointer', flexShrink: 0, border: 0, borderRadius: 999, padding: '4px 9px', fontSize: 12, fontWeight: 800, fontFamily: 'inherit', background: vel === 1 ? 'rgba(0,0,0,0.08)' : '#16a34a', color: vel === 1 ? 'inherit' : '#fff' }}>{String(vel).replace('.', ',')}x</button>
+    </div>
+  )
+}
+
+// Emojis para reagir a uma mensagem (os mesmos do WhatsApp)
+const EMOJIS_REACAO = ['👍', '❤️', '😂', '😮', '😢', '🙏']
+
 function Midia({ m, onFoto }: { m: Msg; onFoto: (src: string) => void }) {
   if (!m.media_path) return null
   const src = '/api/whatsapp/media?m=' + m.id
@@ -192,7 +218,7 @@ function Midia({ m, onFoto }: { m: Msg; onFoto: (src: string) => void }) {
     )
   }
   if (m.type === 'image' || m.type === 'sticker') return <img src={src} alt="Imagem" loading="lazy" decoding="async" onClick={function() { onFoto(src) }} style={{ maxWidth: '100%', maxHeight: 280, borderRadius: 8, display: 'block', marginBottom: m.body ? 6 : 0, cursor: 'zoom-in' }} />
-  if (m.type === 'audio') return <audio controls preload="none" src={src} style={{ maxWidth: '100%', height: 36 }} />
+  if (m.type === 'audio') return <AudioMsg src={src} />
   if (m.type === 'video') return <video controls preload="metadata" src={src} style={{ maxWidth: '100%', maxHeight: 280, borderRadius: 8 }} />
   return <a href={src} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit', fontWeight: 700 }}>📎 Abrir arquivo</a>
 }
@@ -204,6 +230,7 @@ export default function AtendimentoPage() {
   const [msgs, setMsgs] = useState<Msg[]>([])
   const [aba, setAba] = useState<'abertas' | 'naolidas' | 'resolvidas'>('abertas')
   const [busca, setBusca] = useState('')
+  const [reagindo, setReagindo] = useState<string | null>(null) // mensagem com a lista de emojis aberta
   const [novaConv, setNovaConv] = useState<{ numero: string; nome: string; conn: string; erro: string; abrindo: boolean } | null>(null)
   // Busca em TODAS as conversas (nome, numero e frases das mensagens enviadas ou recebidas), alem das 600 mais recentes da lista
   const [achadas, setAchadas] = useState<Conv[]>([])
@@ -280,7 +307,7 @@ export default function AtendimentoPage() {
   }, [])
 
   const carregarMsgs = useCallback(async function(id: string, descartar?: string) {
-    const r = await supabase.from('wa_messages').select('id, conversation_id, direction, sent_by, type, body, media_path, mime, status, error, created_at, wa_message_id, reply_to_wa_id, template').eq('conversation_id', id).order('created_at', { ascending: false }).limit(500)
+    const r = await supabase.from('wa_messages').select('id, conversation_id, direction, sent_by, type, body, media_path, mime, status, error, created_at, wa_message_id, reply_to_wa_id, template, reacao_in, reacao_out').eq('conversation_id', id).order('created_at', { ascending: false }).limit(500)
     if (!r.error && r.data && selRef.current === id) {
       // Pega as 500 mais RECENTES (conversas longas nao podem esconder as mensagens novas) e volta para a ordem do mais antigo para o mais novo
       const reais = (r.data as Msg[]).slice().reverse()
@@ -643,6 +670,31 @@ export default function AtendimentoPage() {
     setErro('Este tipo de mensagem não dá para reenviar por aqui. Envie o arquivo de novo.')
   }
 
+  // A lista de emojis fecha ao trocar de conversa, ao clicar fora dela ou com Esc
+  useEffect(function() { setReagindo(null) }, [sel])
+  useEffect(function() {
+    if (!reagindo) return
+    function fora(e: MouseEvent) { const t = e.target as HTMLElement | null; if (!t || !t.closest || !t.closest('[role="menu"], button[aria-label="Reagir com emoji"]')) setReagindo(null) }
+    function esc(e: KeyboardEvent) { if (e.key === 'Escape') setReagindo(null) }
+    document.addEventListener('mousedown', fora); document.addEventListener('keydown', esc)
+    return function() { document.removeEventListener('mousedown', fora); document.removeEventListener('keydown', esc) }
+  }, [reagindo])
+
+  // Reage com emoji a uma mensagem; clicar de novo no mesmo emoji tira a reação
+  async function reagir(m: Msg, emoji: string) {
+    if (!atual) return
+    setReagindo(null); setErro('')
+    const antes = m.reacao_out || null
+    const novo = antes === emoji ? '' : emoji
+    function marcar(v: string | null) { setMsgs(function(old) { return old.map(function(x) { return x.id === m.id ? { ...x, reacao_out: v } : x }) }) }
+    marcar(novo || null)
+    try {
+      const r = await fetch('/api/whatsapp/reagir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ conversationId: atual.id, messageId: m.id, emoji: novo }) })
+      const j = await r.json().catch(function() { return {} })
+      if (!r.ok) { marcar(antes); setErro(j.error || 'Não consegui enviar a reação.') }
+    } catch (e) { marcar(antes); setErro('Sem conexão. Tente de novo.') }
+  }
+
   async function enviarModelo(modelo: TplSend) {
     if (!atual || enviando) return
     setErro('')
@@ -970,7 +1022,7 @@ export default function AtendimentoPage() {
         @media (max-width: 760px) { .at-head-acoes { flex: 1 1 100%; padding-left: 0; } .at-head-acoes > * { flex: 0 0 auto; } }
         .at-item:hover { background: var(--surface2); }
         .at-resp { opacity: 0; transition: opacity .12s; }
-        .at-bolha:hover .at-resp, .at-resp:focus { opacity: 1; }
+        .at-bolha:hover .at-resp, .at-resp:focus, .at-resp.on { opacity: 1; }
         @media (hover: none) { .at-resp { opacity: 0.55; } }
         .at-msgs { background-color: #efeae2; background-image: ${PAPEL_CLARO}; background-size: 260px 260px; }
         [data-theme='dark'] .at-msgs { background-color: #0b141a; background-image: ${PAPEL_ESCURO}; }
@@ -1420,7 +1472,25 @@ export default function AtendimentoPage() {
                         {meu && m.status === 'failed' && (m.type === 'text' || m.type === 'template') && <button onClick={function() { reenviar(m) }} disabled={enviando} style={{ cursor: enviando ? 'not-allowed' : 'pointer', marginTop: 4, border: '1px solid #b91c1c', background: '#fff', color: '#b91c1c', borderRadius: 8, padding: '4px 10px', fontSize: 12, fontWeight: 800, opacity: enviando ? 0.6 : 1 }}>↻ Reenviar</button>}
                       </div>
                       {m.wa_message_id && janelaAberta && <button className="at-resp" title="Responder esta mensagem" onClick={function() { setRespondendo(m); const t = document.querySelector('textarea.at-input') as HTMLTextAreaElement | null; if (t) t.focus() }} style={{ cursor: 'pointer', border: 0, background: 'var(--surface2)', color: 'var(--muted2)', borderRadius: '50%', width: 28, height: 28, fontSize: 14, flexShrink: 0 }}>↩</button>}
+                      {m.wa_message_id && janelaAberta && m.type !== 'template' && (
+                        <div style={{ position: 'relative', flexShrink: 0 }}>
+                          <button className={'at-resp' + (reagindo === m.id ? ' on' : '')} title="Reagir com emoji" aria-label="Reagir com emoji" onClick={function() { setReagindo(reagindo === m.id ? null : m.id) }} style={{ cursor: 'pointer', border: 0, background: 'var(--surface2)', color: 'var(--muted2)', borderRadius: '50%', width: 28, height: 28, fontSize: 16, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><i className="ti ti-mood-smile" /></button>
+                          {reagindo === m.id && (
+                            <div role="menu" style={{ position: 'absolute', bottom: 34, [meu ? 'right' : 'left']: 0, zIndex: 20, display: 'flex', gap: 2, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 999, padding: '4px 6px', boxShadow: '0 6px 20px rgba(0,0,0,0.18)', whiteSpace: 'nowrap' }}>
+                              {EMOJIS_REACAO.map(function(e) {
+                                return <button key={e} type="button" role="menuitem" title={m.reacao_out === e ? 'Tirar reação' : 'Reagir com ' + e} onClick={function() { reagir(m, e) }} style={{ cursor: 'pointer', border: 0, borderRadius: '50%', width: 34, height: 34, fontSize: 20, lineHeight: 1, background: m.reacao_out === e ? 'rgba(22,163,74,0.18)' : 'transparent' }}>{e}</button>
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      )}
                       </div>
+                      {(m.reacao_in || m.reacao_out) && (
+                        <div style={{ alignSelf: meu ? 'flex-end' : 'flex-start', margin: meu ? '-8px 12px 4px 0' : '-8px 0 4px 12px', position: 'relative', zIndex: 1, display: 'inline-flex', gap: 2, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 999, padding: '1px 6px', fontSize: 14, lineHeight: '20px', boxShadow: '0 1px 3px rgba(0,0,0,0.12)' }}>
+                          {m.reacao_in && <span title={'Reação de ' + nomeDe(atual)}>{m.reacao_in}</span>}
+                          {m.reacao_out && <span title="Sua reação (clique para tirar)" onClick={function() { reagir(m, m.reacao_out as string) }} style={{ cursor: 'pointer' }}>{m.reacao_out}</span>}
+                        </div>
+                      )}
                     </div>
                   )
                 })}
