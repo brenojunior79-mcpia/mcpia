@@ -68,7 +68,7 @@ function SazonalCard({ product, exemplo }: { product: any; exemplo?: boolean }) 
     <div style={{ background: 'var(--surface)', border: '2px solid var(--border)', borderRadius: 18, overflow: 'hidden', boxShadow: 'var(--shadow-sm)', opacity: encerrado ? 0.6 : 1, display: 'flex', flexDirection: 'column' }}>
       <div style={{ position: 'relative', height: 170, overflow: 'hidden', background: product.colorBg }}>
         {product.image ? (
-          <img src={product.image} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top' }} onError={function(e: any) { e.target.style.display = 'none' }} />
+          <img loading="lazy" decoding="async" src={product.image} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top' }} onError={function(e: any) { e.target.style.display = 'none' }} />
         ) : (
           <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 44 }}>{product.tipo === 'fisico' ? '📦' : '🎁'}</div>
         )}

@@ -60,7 +60,7 @@ const platforms = [
 function PlatformLogo({ logoUrl, fallback, bg }: { logoUrl: string; fallback: string; bg: string }) {
   return (
     <div style={{ width: 56, height: 56, background: bg + '22', border: '1.5px solid ' + bg + '44', borderRadius: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0, position: 'relative' }}>
-      <img
+      <img loading="lazy" decoding="async"
         src={logoUrl}
         alt=""
         width={34}

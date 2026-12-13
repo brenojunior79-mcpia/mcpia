@@ -218,7 +218,7 @@ function ProductCard({ product, selected, onToggle }: { product: any; selected: 
       {/* Imagem do produto */}
       <div style={{ position: 'relative', height: 170, overflow: 'hidden', background: product.colorBg }}>
         {product.image ? (
-          <img
+          <img loading="lazy" decoding="async"
             src={product.image}
             alt={product.name}
             style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: (product as any).imagePosition || 'top' }}

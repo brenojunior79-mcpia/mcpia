@@ -116,7 +116,7 @@ export default function AdminRankingPage() {
                       <td style={{ padding: '10px 12px', minWidth: 260 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                           <div style={{ width: 32, height: 32, borderRadius: '50%', overflow: 'hidden', flexShrink: 0, background: 'linear-gradient(135deg,#f97316,#fb923c)', color: '#fff', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                            {l.avatar_url ? <img src={l.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : String(l.nome || '?').charAt(0).toUpperCase()}
+                            {l.avatar_url ? <img loading="lazy" decoding="async" src={l.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : String(l.nome || '?').charAt(0).toUpperCase()}
                           </div>
                           <div style={{ minWidth: 0 }}>
                             <div style={{ fontWeight: 700 }}>{l.nome || 'Sem nome'}{premio ? ' · R$ ' + premio : ''}</div>

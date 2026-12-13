@@ -98,7 +98,7 @@ function DeviceMockup({ device, imageUrl, loading, title }: { device: string; im
             background: '#e9e9ee', display: 'flex', alignItems: 'center', justifyContent: 'center',
           }}>
             {imageUrl ? (
-              <img src={imageUrl} alt={title || 'Capa do ebook'} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+              <img loading="lazy" decoding="async" src={imageUrl} alt={title || 'Capa do ebook'} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
             ) : placeholder}
             {/* Reflexo glossy */}
             <div style={{ position: 'absolute', top: 0, left: 0, width: '55%', height: '100%', background: 'linear-gradient(115deg, rgba(255,255,255,0.35) 0%, rgba(255,255,255,0.05) 30%, transparent 55%)', pointerEvents: 'none', mixBlendMode: 'overlay' }} />
@@ -161,7 +161,7 @@ function DeviceMockup({ device, imageUrl, loading, title }: { device: string; im
           display: 'flex', alignItems: 'center', justifyContent: 'center',
         }}>
           {imageUrl ? (
-            <img src={imageUrl} alt={title || 'Capa do ebook'} style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
+            <img loading="lazy" decoding="async" src={imageUrl} alt={title || 'Capa do ebook'} style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
           ) : placeholder}
 
           {/* Reflexo de vidro na tela */}
@@ -180,7 +180,7 @@ function Capa3D({ title, subtitle, gradient, icon, author, imageUrl }: { title: 
         onMouseEnter={function(e) { (e.currentTarget as HTMLElement).style.transform = 'rotate(0deg) scale(1.03)' }}
         onMouseLeave={function(e) { (e.currentTarget as HTMLElement).style.transform = 'rotate(-1.5deg)' }}
       >
-        <img
+        <img loading="lazy" decoding="async"
           src={imageUrl}
           alt={title || 'Capa do ebook'}
           style={{

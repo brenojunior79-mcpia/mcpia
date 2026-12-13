@@ -1,22 +1,25 @@
 'use client'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import dynamic from 'next/dynamic'
 import { createClient } from '@/lib/supabase-browser'
-import Modelos, { type Tpl } from '@/components/whatsapp/Modelos'
+import type { Tpl } from '@/components/whatsapp/Modelos'
 import TemplatePicker, { type TplSend } from '@/components/whatsapp/TemplatePicker'
 // Aba Atendentes escondida por enquanto (ordem do Breno). Para voltar: recoloque a aba na lista e o <Atendentes />.
 // import Atendentes from '@/components/whatsapp/Atendentes'
-import Fluxos from '@/components/whatsapp/Fluxos'
-import Produtos from '@/components/whatsapp/Produtos'
-import BaseConhecimento from '@/components/whatsapp/BaseConhecimento'
-import Conexoes from '@/components/whatsapp/Conexoes'
-import Eventos from '@/components/whatsapp/Eventos'
-import Disparo from '@/components/whatsapp/Disparo'
-import Webhooks from '@/components/whatsapp/Webhooks'
-import Contatos from '@/components/whatsapp/Contatos'
-import EditorImagem from '@/components/whatsapp/EditorImagem'
-import GerenciarRapidas, { type Rapida } from '@/components/whatsapp/GerenciarRapidas'
+import type { Rapida } from '@/components/whatsapp/GerenciarRapidas'
 import { paraMp3 } from '@/lib/audioMp3'
 import { classificar } from '@/lib/waMedia'
+const Modelos = dynamic(() => import('@/components/whatsapp/Modelos'), { ssr: false })
+const Fluxos = dynamic(() => import('@/components/whatsapp/Fluxos'), { ssr: false })
+const Produtos = dynamic(() => import('@/components/whatsapp/Produtos'), { ssr: false })
+const BaseConhecimento = dynamic(() => import('@/components/whatsapp/BaseConhecimento'), { ssr: false })
+const Conexoes = dynamic(() => import('@/components/whatsapp/Conexoes'), { ssr: false })
+const Eventos = dynamic(() => import('@/components/whatsapp/Eventos'), { ssr: false })
+const Disparo = dynamic(() => import('@/components/whatsapp/Disparo'), { ssr: false })
+const Webhooks = dynamic(() => import('@/components/whatsapp/Webhooks'), { ssr: false })
+const Contatos = dynamic(() => import('@/components/whatsapp/Contatos'), { ssr: false })
+const EditorImagem = dynamic(() => import('@/components/whatsapp/EditorImagem'), { ssr: false })
+const GerenciarRapidas = dynamic(() => import('@/components/whatsapp/GerenciarRapidas'), { ssr: false })
 
 type Pessoa = { id: string; nome: string; email: string; admin: boolean; escopo?: string }
 // Quem atende aquele chat (admin e 'todos' atendem os dois)
@@ -206,20 +209,26 @@ function AudioMsg({ src }: { src: string }) {
 // Emojis para reagir a uma mensagem (os mesmos do WhatsApp)
 const EMOJIS_REACAO = ['👍', '❤️', '😂', '😮', '😢', '🙏']
 
+// PDF: a previa so carrega quando a pessoa toca (antes abria o PDF de todas as mensagens ao mesmo tempo e travava o celular)
+function PdfMsg({ src, temTexto }: { src: string; temTexto: boolean }) {
+  const [ver, setVer] = useState(false)
+  return (
+    <div style={{ marginBottom: temTexto ? 6 : 0 }}>
+      {ver
+        ? <iframe src={src + '&inline=1#toolbar=0&navpanes=0&view=FitH'} title="Prévia do PDF" style={{ display: 'block', width: 'min(380px, 68vw)', height: 250, border: '1px solid rgba(0,0,0,0.15)', borderRadius: 8, background: '#fff' }} />
+        : <button type="button" onClick={function() { setVer(true) }} style={{ cursor: 'pointer', border: '1px solid rgba(0,0,0,0.15)', background: 'rgba(0,0,0,0.05)', color: 'inherit', borderRadius: 8, padding: '10px 14px', fontWeight: 700, fontSize: 13 }}>📄 Ver prévia do PDF</button>}
+      <a href={src} target="_blank" rel="noopener noreferrer" style={{ display: 'block', marginTop: 4, color: 'inherit', fontWeight: 700, fontSize: 13 }}>📎 Abrir PDF em outra aba</a>
+    </div>
+  )
+}
+
 function Midia({ m, onFoto }: { m: Msg; onFoto: (src: string) => void }) {
   if (!m.media_path) return null
   const src = '/api/whatsapp/media?m=' + m.id
-  if (String(m.mime || '').toLowerCase().split(';')[0].trim() === 'application/pdf') {
-    return (
-      <div style={{ marginBottom: m.body ? 6 : 0 }}>
-        <iframe src={src + '&inline=1#toolbar=0&navpanes=0&view=FitH'} loading="lazy" title="Prévia do PDF" style={{ display: 'block', width: 'min(380px, 68vw)', height: 250, border: '1px solid rgba(0,0,0,0.15)', borderRadius: 8, background: '#fff' }} />
-        <a href={src} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: 4, color: 'inherit', fontWeight: 700, fontSize: 13 }}>📎 Abrir PDF em outra aba</a>
-      </div>
-    )
-  }
+  if (String(m.mime || '').toLowerCase().split(';')[0].trim() === 'application/pdf') return <PdfMsg src={src} temTexto={!!m.body} />
   if (m.type === 'image' || m.type === 'sticker') return <img src={src} alt="Imagem" loading="lazy" decoding="async" onClick={function() { onFoto(src) }} style={{ maxWidth: '100%', maxHeight: 280, borderRadius: 8, display: 'block', marginBottom: m.body ? 6 : 0, cursor: 'zoom-in' }} />
   if (m.type === 'audio') return <AudioMsg src={src} />
-  if (m.type === 'video') return <video controls preload="metadata" src={src} style={{ maxWidth: '100%', maxHeight: 280, borderRadius: 8 }} />
+  if (m.type === 'video') return <video controls preload="none" playsInline src={src} style={{ maxWidth: '100%', maxHeight: 280, borderRadius: 8 }} />
   return <a href={src} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit', fontWeight: 700 }}>📎 Abrir arquivo</a>
 }
 
@@ -287,6 +296,8 @@ export default function AtendimentoPage() {
   const selRef = useRef<string | null>(null)
   selRef.current = sel
   const cacheMsgs = useRef<Record<string, Msg[]>>({})
+  // Quantas mensagens carregar por conversa (150 mais recentes; o botao "Ver anteriores" aumenta). 500 de uma vez deixava o celular lento.
+  const limMsgs = useRef<Record<string, number>>({})
 
   const carregarConvs = useCallback(async function() {
     // Suporte e recuperacao buscados separados, para um nao empurrar o outro para fora do limite
@@ -307,7 +318,7 @@ export default function AtendimentoPage() {
   }, [])
 
   const carregarMsgs = useCallback(async function(id: string, descartar?: string) {
-    const r = await supabase.from('wa_messages').select('id, conversation_id, direction, sent_by, type, body, media_path, mime, status, error, created_at, wa_message_id, reply_to_wa_id, template, reacao_in, reacao_out').eq('conversation_id', id).order('created_at', { ascending: false }).limit(500)
+    const r = await supabase.from('wa_messages').select('id, conversation_id, direction, sent_by, type, body, media_path, mime, status, error, created_at, wa_message_id, reply_to_wa_id, template, reacao_in, reacao_out').eq('conversation_id', id).order('created_at', { ascending: false }).limit(limMsgs.current[id] || 150)
     if (!r.error && r.data && selRef.current === id) {
       // Pega as 500 mais RECENTES (conversas longas nao podem esconder as mensagens novas) e volta para a ordem do mais antigo para o mais novo
       const reais = (r.data as Msg[]).slice().reverse()
@@ -458,7 +469,12 @@ export default function AtendimentoPage() {
     return function() { if (tm) clearTimeout(tm); supabase.removeChannel(ch) }
   }, [staff, sel, carregarMsgs])
 
-  useEffect(function() { if (fim.current) fim.current.scrollIntoView({ block: 'end' }) }, [msgs.length, sel])
+  const ultimaMsgId = useRef('')
+  useEffect(function() {
+    const u = msgs.length ? msgs[msgs.length - 1].id : ''
+    if (fim.current && u !== ultimaMsgId.current) fim.current.scrollIntoView({ block: 'end' })
+    ultimaMsgId.current = u
+  }, [msgs, sel])
 
   async function abrir(c: Conv) {
     setSel(c.id); setMsgs(cacheMsgs.current[c.id] || []); setErro(''); setTexto('')
@@ -979,23 +995,128 @@ export default function AtendimentoPage() {
     return function() { vivo = false; clearTimeout(t) }
   }, [termo, staff])
 
-  const lista = buscaAtiva ? achadas.map(function(a) { return convs.find(function(c) { return c.id === a.id }) || a }) : convs.filter(function(c) {
-    if (canalDaConv(c) !== canal) return false
-    if (aba === 'naolidas') {
-      // Nao lidas: todas as conversas abertas com mensagem nova, de qualquer atendente (que voce pode ver)
-      if (c.status === 'resolvida' || !(c.unread > 0)) return false
-    } else {
-      if ((aba === 'abertas') !== (c.status !== 'resolvida')) return false
-      if (filtro === 'sem' && c.assigned_to) return false
-      if (filtro !== 'todas' && filtro !== 'sem' && c.assigned_to !== filtro) return false
-    }
-    const q = busca.trim().toLowerCase()
-    if (!q) return true
-    return nomeDe(c).toLowerCase().indexOf(q) >= 0 || c.wa_id.indexOf(q.replace(/\D/g, '') || '§') >= 0 || (c.profile_label || '').toLowerCase().indexOf(q) >= 0
-  })
+  const lista = useMemo(function() {
+    return buscaAtiva ? achadas.map(function(a) { return convs.find(function(c) { return c.id === a.id }) || a }) : convs.filter(function(c) {
+      if (canalDaConv(c) !== canal) return false
+      if (aba === 'naolidas') {
+        // Nao lidas: todas as conversas abertas com mensagem nova, de qualquer atendente (que voce pode ver)
+        if (c.status === 'resolvida' || !(c.unread > 0)) return false
+      } else {
+        if ((aba === 'abertas') !== (c.status !== 'resolvida')) return false
+        if (filtro === 'sem' && c.assigned_to) return false
+        if (filtro !== 'todas' && filtro !== 'sem' && c.assigned_to !== filtro) return false
+      }
+      const q = busca.trim().toLowerCase()
+      if (!q) return true
+      return nomeDe(c).toLowerCase().indexOf(q) >= 0 || c.wa_id.indexOf(q.replace(/\D/g, '') || '§') >= 0 || (c.profile_label || '').toLowerCase().indexOf(q) >= 0
+    })
+  }, [buscaAtiva, achadas, convs, canal, aba, filtro, busca, iaGeral])
   const naoLidasCanal = function(k: Canal) { return convs.reduce(function(n, c) { return n + (canalDaConv(c) === k && c.status !== 'resolvida' ? c.unread : 0) }, 0) }
   const abertasCanal = function(k: Canal) { return convs.filter(function(c) { return canalDaConv(c) === k && c.status !== 'resolvida' }).length }
   const totalNaoLidas = convs.reduce(function(n, c) { return n + (c.status !== 'resolvida' ? c.unread : 0) }, 0)
+
+  // ===== Velocidade no celular =====
+  // Digitar uma letra refaz a tela inteira. Para a lista de conversas e as mensagens nao serem redesenhadas a cada letra,
+  // elas ficam guardadas (useMemo) e so se refazem quando os dados delas mudam. Os botoes chamam as funcoes mais novas por aqui.
+  const hnd = useRef<any>({})
+  hnd.current = { abrir: abrir, marcarNaoLida: marcarNaoLida, reagir: reagir, reenviar: reenviar }
+  const listaJSX = useMemo(function() {
+    return lista.map(function(c) {
+              const on = c.id === sel
+              return (
+                <div key={c.id} className={'at-item' + (on ? ' at-on' : '')} onClick={function() { if (modoSel) setMarcadas(function(m) { const n = { ...m }; if (n[c.id]) delete n[c.id]; else n[c.id] = true; return n }); else { if (buscaAtiva && canalDaConv(c) !== canal) setCanal(canalDaConv(c)); hnd.current.abrir(c) } }} style={{ display: 'flex', gap: 12, padding: '12px 14px', cursor: 'pointer', borderBottom: '1px solid var(--border)', background: modoSel && marcadas[c.id] ? 'rgba(22,163,74,0.10)' : undefined, alignItems: modoSel ? 'center' : undefined }}>
+                  {modoSel && <input type="checkbox" readOnly checked={!!marcadas[c.id]} style={{ width: 18, height: 18, flexShrink: 0, pointerEvents: 'none' }} />}
+                  <Avatar c={c} size={44} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                      <div style={{ fontWeight: c.unread > 0 ? 800 : 600, fontSize: 14, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nomeDe(c)}</div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                        {!(c.unread > 0) && !modoSel && <button title="Marcar como não lida" aria-label="Marcar como não lida" onClick={function(e) { e.stopPropagation(); hnd.current.marcarNaoLida(c.id) }} style={{ cursor: 'pointer', border: 0, background: 'transparent', color: 'var(--muted2)', fontSize: 15, padding: 0, lineHeight: 1 }}><i className="ti ti-mail" /></button>}
+                        <div style={{ fontSize: 11.5, fontWeight: c.unread > 0 ? 700 : 500, color: c.unread > 0 ? '#16a34a' : 'var(--muted2)', fontVariantNumeric: 'tabular-nums' }}>{hora(c.last_message_at)}</div>
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
+                      <div style={{ fontSize: 12.5, color: buscaAtiva && trechos[c.id] ? 'var(--text)' : 'var(--muted2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{buscaAtiva && trechos[c.id] ? '💬 ' + trechos[c.id] : c.last_text}</div>
+                      {c.unread > 0 && <span className="at-n" style={{ background: '#16a34a', minWidth: 20, height: 20 }}>{c.unread}</span>}
+                    </div>
+                    {((isAdmin || !c.assigned_to) || iaOn(c)) && (
+                      <div className="at-meta" style={{ gap: 10 }}>
+                        {(isAdmin || !c.assigned_to) && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: c.assigned_to ? 'var(--muted2)' : '#b45309' }}><i className={'ti ti-' + (c.assigned_to ? 'user' : 'hourglass')} />{c.assigned_to ? primeiroNome(c.assigned_to) : 'Em espera'}</span>}
+                        {iaOn(c) && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: '#7c3aed' }}><i className="ti ti-robot" />Assistente</span>}
+                      </div>
+                    )}
+                    {c.profile_label && <div className="at-meta" style={{ color: 'var(--accent)' }}><i className="ti ti-school" /><span>{c.profile_label}</span></div>}
+                  </div>
+                </div>
+              )
+            })
+  }, [lista, sel, modoSel, marcadas, buscaAtiva, trechos, isAdmin, nomes, pessoas, iaGeral, canal])
+  const msgsJSX = useMemo(function() {
+    if (!atual) return null
+    return msgs.map(function(m, i) {
+                  const novoDia = i === 0 || new Date(msgs[i - 1].created_at).toDateString() !== new Date(m.created_at).toDateString()
+                  const meu = m.direction === 'out'
+                  const primeiroGrupo = novoDia || i === 0 || msgs[i - 1].direction !== m.direction || msgs[i - 1].type === 'system'
+                  if (m.type === 'system') return <div key={m.id} className="at-sys" style={{ alignSelf: 'center', textAlign: 'center', fontSize: 12.5, margin: '8px 0', maxWidth: '85%' }}>{m.body}</div>
+                  return (
+                    <div key={m.id} style={{ display: 'flex', flexDirection: 'column', marginTop: primeiroGrupo && !novoDia ? 6 : 0 }}>
+                      {novoDia && <div className="at-dia" style={{ alignSelf: 'center', margin: '10px 0' }}>{diaMsg(m.created_at)}</div>}
+                      <div className="at-bolha" style={{ alignSelf: meu ? 'flex-end' : 'flex-start', display: 'flex', flexDirection: meu ? 'row-reverse' : 'row', alignItems: 'center', gap: 4, maxWidth: '100%' }}>
+                      <div id={m.wa_message_id ? 'msg-' + m.wa_message_id : undefined} className={'at-m ' + (meu ? 'at-m-out' : 'at-m-in') + (primeiroGrupo ? ' at-tail' : '')} style={{ maxWidth: 'min(78%, 520px)', padding: '7px 10px 5px', fontSize: 14, lineHeight: 1.4, wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>
+                        {meu && !m.sent_by && m.type === 'text' && <div style={{ fontSize: 10.5, fontWeight: 800, opacity: 0.7, marginBottom: 2 }}>🤖 Resposta automática</div>}
+                        {meu && m.sent_by && <div style={{ fontSize: 12, fontWeight: 800, opacity: 0.75, marginBottom: 3 }}>👤 {nomes[m.sent_by] || 'Atendente'}</div>}
+                        {m.reply_to_wa_id && (function() {
+                          const q = msgs.find(function(x) { return x.wa_message_id === m.reply_to_wa_id })
+                          return (
+                            <div onClick={function() { const el = document.getElementById('msg-' + m.reply_to_wa_id); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }) }} style={{ cursor: q ? 'pointer' : 'default', borderLeft: '3px solid #16a34a', background: 'rgba(0,0,0,0.06)', borderRadius: 6, padding: '4px 8px', marginBottom: 5, fontSize: 12.5, lineHeight: 1.3 }}>
+                              <div style={{ fontWeight: 800, fontSize: 11.5, color: '#15803d' }}>{q ? (q.direction === 'out' ? (q.sent_by ? (nomes[q.sent_by] || 'Atendente') : 'Resposta automática') : nomeDe(atual as Conv)) : 'Mensagem'}</div>
+                              <div style={{ opacity: 0.8, overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' as any }}>{q ? resumo(q) : 'Mensagem anterior'}</div>
+                            </div>
+                          )
+                        })()}
+                        <Midia m={m} onFoto={setFoto} />
+                        {m.type !== 'audio' && m.body && <div><Texto t={m.body} /></div>}
+                        {m.type === 'template' && m.template && m.template.name && (function() {
+                          // O botão do modelo não vem na mensagem salva: busca na lista de modelos e mostra igual ao WhatsApp
+                          const mt = (tplsDaConversa || []).find(function(x) { return x.name === m.template!.name })
+                          if (!mt || !mt.buttons || mt.buttons.length === 0) return null
+                          return (
+                            <div style={{ marginTop: 6, borderTop: '1px solid rgba(0,0,0,0.12)' }}>
+                              {mt.buttons.map(function(bt, k) { return <div key={k} style={{ textAlign: 'center', padding: '8px 4px', fontWeight: 700, fontSize: 14, color: '#0b6fb8', borderTop: k > 0 ? '1px solid rgba(0,0,0,0.08)' : 'none' }}><i className="ti ti-external-link" style={{ marginRight: 6 }} />{bt}</div> })}
+                            </div>
+                          )
+                        })()}
+                        {m.type !== 'audio' && acharLinks(m.body).map(function(u) { return <LinkPrev key={u} url={u} /> })}
+                        {!m.media_path && m.type !== 'text' && m.type !== 'template' && !m.body && <div style={{ opacity: 0.7 }}>[{m.type}]</div>}
+                        <div style={{ fontSize: 10.5, opacity: 0.65, textAlign: 'right', marginTop: 2 }}>{horaMsg(m.created_at)} {meu && <Tick s={m.status} />}</div>
+                        {m.status === 'failed' && m.error && <div style={{ fontSize: 11.5, color: '#b91c1c' }}>{m.error}</div>}
+                        {m.status === 'failed' && /part of an experiment/i.test(m.error || '') && <div style={{ fontSize: 11.5, color: '#92400e', marginTop: 2 }}>A Meta bloqueou modelos de marketing para este número (experimento dela). Não há como contornar: fale com a pessoa por outro canal e peça para ela mandar uma mensagem primeiro.</div>}
+                        {meu && m.status === 'failed' && (m.type === 'text' || m.type === 'template') && <button onClick={function() { hnd.current.reenviar(m) }} disabled={enviando} style={{ cursor: enviando ? 'not-allowed' : 'pointer', marginTop: 4, border: '1px solid #b91c1c', background: '#fff', color: '#b91c1c', borderRadius: 8, padding: '4px 10px', fontSize: 12, fontWeight: 800, opacity: enviando ? 0.6 : 1 }}>↻ Reenviar</button>}
+                      </div>
+                      {m.wa_message_id && janelaAberta && <button className="at-resp" title="Responder esta mensagem" onClick={function() { setRespondendo(m); const t = document.querySelector('textarea.at-input') as HTMLTextAreaElement | null; if (t) t.focus() }} style={{ cursor: 'pointer', border: 0, background: 'var(--surface2)', color: 'var(--muted2)', borderRadius: '50%', width: 28, height: 28, fontSize: 14, flexShrink: 0 }}>↩</button>}
+                      {m.wa_message_id && janelaAberta && m.type !== 'template' && (
+                        <div style={{ position: 'relative', flexShrink: 0 }}>
+                          <button className={'at-resp' + (reagindo === m.id ? ' on' : '')} title="Reagir com emoji" aria-label="Reagir com emoji" onClick={function() { setReagindo(reagindo === m.id ? null : m.id) }} style={{ cursor: 'pointer', border: 0, background: 'var(--surface2)', color: 'var(--muted2)', borderRadius: '50%', width: 28, height: 28, fontSize: 16, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><i className="ti ti-mood-smile" /></button>
+                          {reagindo === m.id && (
+                            <div role="menu" style={{ position: 'absolute', bottom: 34, [meu ? 'right' : 'left']: 0, zIndex: 20, display: 'flex', gap: 2, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 999, padding: '4px 6px', boxShadow: '0 6px 20px rgba(0,0,0,0.18)', whiteSpace: 'nowrap' }}>
+                              {EMOJIS_REACAO.map(function(e) {
+                                return <button key={e} type="button" role="menuitem" title={m.reacao_out === e ? 'Tirar reação' : 'Reagir com ' + e} onClick={function() { hnd.current.reagir(m, e) }} style={{ cursor: 'pointer', border: 0, borderRadius: '50%', width: 34, height: 34, fontSize: 20, lineHeight: 1, background: m.reacao_out === e ? 'rgba(22,163,74,0.18)' : 'transparent' }}>{e}</button>
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                      </div>
+                      {(m.reacao_in || m.reacao_out) && (
+                        <div style={{ alignSelf: meu ? 'flex-end' : 'flex-start', margin: meu ? '-8px 12px 4px 0' : '-8px 0 4px 12px', position: 'relative', zIndex: 1, display: 'inline-flex', gap: 2, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 999, padding: '1px 6px', fontSize: 14, lineHeight: '20px', boxShadow: '0 1px 3px rgba(0,0,0,0.12)' }}>
+                          {m.reacao_in && <span title={'Reação de ' + nomeDe(atual as Conv)}>{m.reacao_in}</span>}
+                          {m.reacao_out && <span title="Sua reação (clique para tirar)" onClick={function() { hnd.current.reagir(m, m.reacao_out as string) }} style={{ cursor: 'pointer' }}>{m.reacao_out}</span>}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })
+  }, [msgs, nomes, janelaAberta, atual, tplsDaConversa, reagindo, enviando])
 
   if (staff === null) return <div style={{ padding: 24, color: 'var(--muted2)' }}>Carregando…</div>
   if (!staff) return <div style={{ padding: 24, color: 'var(--text)' }}>Este menu é só para a equipe de atendimento.</div>
@@ -1094,7 +1215,7 @@ export default function AtendimentoPage() {
         [data-theme='dark'] .at-dia { background: #182229; color: #8696a0; }
         .at-sys { background: #fff5c4; color: #54656f; border-radius: 8px; padding: 6px 12px; box-shadow: 0 1px 1px rgba(11,20,26,0.13); }
         [data-theme='dark'] .at-sys { background: #1f2c34; color: #ffd279; }
-        .at-item { transition: background .15s; }
+        .at-item { transition: background .15s; content-visibility: auto; contain-intrinsic-size: auto 84px; }
         .at-item.at-on { background: rgba(22,163,74,0.10); }
         .at-item.at-on:hover { background: rgba(22,163,74,0.14); }
         .at-input { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border2); background: var(--surface2); color: var(--text); font-size: 14px; outline: none; font-family: inherit; transition: border-color .15s, box-shadow .15s; caret-color: #16a34a; }
@@ -1346,35 +1467,7 @@ export default function AtendimentoPage() {
           </div>
           <div style={{ flex: 1, overflowY: 'auto' }}>
             {lista.length === 0 && <div style={{ padding: '36px 20px', fontSize: 13.5, color: 'var(--muted2)', textAlign: 'center', lineHeight: 1.5 }}><i className={'ti ti-' + (buscaAtiva ? 'search' : 'inbox')} style={{ display: 'block', fontSize: 30, marginBottom: 8, opacity: 0.6 }} />{buscaAtiva ? (buscando ? 'Buscando…' : 'Nenhuma conversa encontrada para “' + termo + '”.') : aba === 'abertas' ? 'Nenhuma conversa aberta.' : aba === 'naolidas' ? 'Nenhuma mensagem não lida.' : 'Nenhuma conversa finalizada.'}</div>}
-            {lista.map(function(c) {
-              const on = c.id === sel
-              return (
-                <div key={c.id} className={'at-item' + (on ? ' at-on' : '')} onClick={function() { if (modoSel) setMarcadas(function(m) { const n = { ...m }; if (n[c.id]) delete n[c.id]; else n[c.id] = true; return n }); else { if (buscaAtiva && canalDaConv(c) !== canal) setCanal(canalDaConv(c)); abrir(c) } }} style={{ display: 'flex', gap: 12, padding: '12px 14px', cursor: 'pointer', borderBottom: '1px solid var(--border)', background: modoSel && marcadas[c.id] ? 'rgba(22,163,74,0.10)' : undefined, alignItems: modoSel ? 'center' : undefined }}>
-                  {modoSel && <input type="checkbox" readOnly checked={!!marcadas[c.id]} style={{ width: 18, height: 18, flexShrink: 0, pointerEvents: 'none' }} />}
-                  <Avatar c={c} size={44} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                      <div style={{ fontWeight: c.unread > 0 ? 800 : 600, fontSize: 14, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nomeDe(c)}</div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                        {!(c.unread > 0) && !modoSel && <button title="Marcar como não lida" aria-label="Marcar como não lida" onClick={function(e) { e.stopPropagation(); marcarNaoLida(c.id) }} style={{ cursor: 'pointer', border: 0, background: 'transparent', color: 'var(--muted2)', fontSize: 15, padding: 0, lineHeight: 1 }}><i className="ti ti-mail" /></button>}
-                        <div style={{ fontSize: 11.5, fontWeight: c.unread > 0 ? 700 : 500, color: c.unread > 0 ? '#16a34a' : 'var(--muted2)', fontVariantNumeric: 'tabular-nums' }}>{hora(c.last_message_at)}</div>
-                      </div>
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
-                      <div style={{ fontSize: 12.5, color: buscaAtiva && trechos[c.id] ? 'var(--text)' : 'var(--muted2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{buscaAtiva && trechos[c.id] ? '💬 ' + trechos[c.id] : c.last_text}</div>
-                      {c.unread > 0 && <span className="at-n" style={{ background: '#16a34a', minWidth: 20, height: 20 }}>{c.unread}</span>}
-                    </div>
-                    {((isAdmin || !c.assigned_to) || iaOn(c)) && (
-                      <div className="at-meta" style={{ gap: 10 }}>
-                        {(isAdmin || !c.assigned_to) && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: c.assigned_to ? 'var(--muted2)' : '#b45309' }}><i className={'ti ti-' + (c.assigned_to ? 'user' : 'hourglass')} />{c.assigned_to ? primeiroNome(c.assigned_to) : 'Em espera'}</span>}
-                        {iaOn(c) && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: '#7c3aed' }}><i className="ti ti-robot" />Assistente</span>}
-                      </div>
-                    )}
-                    {c.profile_label && <div className="at-meta" style={{ color: 'var(--accent)' }}><i className="ti ti-school" /><span>{c.profile_label}</span></div>}
-                  </div>
-                </div>
-              )
-            })}
+            {listaJSX}
           </div>
         </div>
 
@@ -1431,69 +1524,8 @@ export default function AtendimentoPage() {
               </div>
 
               <div className="at-msgs" style={{ flex: 1, overflowY: 'auto', padding: '14px 4% 8px 4%', display: 'flex', flexDirection: 'column', gap: 2 }}>
-                {msgs.map(function(m, i) {
-                  const novoDia = i === 0 || new Date(msgs[i - 1].created_at).toDateString() !== new Date(m.created_at).toDateString()
-                  const meu = m.direction === 'out'
-                  const primeiroGrupo = novoDia || i === 0 || msgs[i - 1].direction !== m.direction || msgs[i - 1].type === 'system'
-                  if (m.type === 'system') return <div key={m.id} className="at-sys" style={{ alignSelf: 'center', textAlign: 'center', fontSize: 12.5, margin: '8px 0', maxWidth: '85%' }}>{m.body}</div>
-                  return (
-                    <div key={m.id} style={{ display: 'flex', flexDirection: 'column', marginTop: primeiroGrupo && !novoDia ? 6 : 0 }}>
-                      {novoDia && <div className="at-dia" style={{ alignSelf: 'center', margin: '10px 0' }}>{diaMsg(m.created_at)}</div>}
-                      <div className="at-bolha" style={{ alignSelf: meu ? 'flex-end' : 'flex-start', display: 'flex', flexDirection: meu ? 'row-reverse' : 'row', alignItems: 'center', gap: 4, maxWidth: '100%' }}>
-                      <div id={m.wa_message_id ? 'msg-' + m.wa_message_id : undefined} className={'at-m ' + (meu ? 'at-m-out' : 'at-m-in') + (primeiroGrupo ? ' at-tail' : '')} style={{ maxWidth: 'min(78%, 520px)', padding: '7px 10px 5px', fontSize: 14, lineHeight: 1.4, wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>
-                        {meu && !m.sent_by && m.type === 'text' && <div style={{ fontSize: 10.5, fontWeight: 800, opacity: 0.7, marginBottom: 2 }}>🤖 Resposta automática</div>}
-                        {meu && m.sent_by && <div style={{ fontSize: 12, fontWeight: 800, opacity: 0.75, marginBottom: 3 }}>👤 {nomes[m.sent_by] || 'Atendente'}</div>}
-                        {m.reply_to_wa_id && (function() {
-                          const q = msgs.find(function(x) { return x.wa_message_id === m.reply_to_wa_id })
-                          return (
-                            <div onClick={function() { const el = document.getElementById('msg-' + m.reply_to_wa_id); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }) }} style={{ cursor: q ? 'pointer' : 'default', borderLeft: '3px solid #16a34a', background: 'rgba(0,0,0,0.06)', borderRadius: 6, padding: '4px 8px', marginBottom: 5, fontSize: 12.5, lineHeight: 1.3 }}>
-                              <div style={{ fontWeight: 800, fontSize: 11.5, color: '#15803d' }}>{q ? (q.direction === 'out' ? (q.sent_by ? (nomes[q.sent_by] || 'Atendente') : 'Resposta automática') : nomeDe(atual)) : 'Mensagem'}</div>
-                              <div style={{ opacity: 0.8, overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' as any }}>{q ? resumo(q) : 'Mensagem anterior'}</div>
-                            </div>
-                          )
-                        })()}
-                        <Midia m={m} onFoto={setFoto} />
-                        {m.type !== 'audio' && m.body && <div><Texto t={m.body} /></div>}
-                        {m.type === 'template' && m.template && m.template.name && (function() {
-                          // O botão do modelo não vem na mensagem salva: busca na lista de modelos e mostra igual ao WhatsApp
-                          const mt = (tplsDaConversa || []).find(function(x) { return x.name === m.template!.name })
-                          if (!mt || !mt.buttons || mt.buttons.length === 0) return null
-                          return (
-                            <div style={{ marginTop: 6, borderTop: '1px solid rgba(0,0,0,0.12)' }}>
-                              {mt.buttons.map(function(bt, k) { return <div key={k} style={{ textAlign: 'center', padding: '8px 4px', fontWeight: 700, fontSize: 14, color: '#0b6fb8', borderTop: k > 0 ? '1px solid rgba(0,0,0,0.08)' : 'none' }}><i className="ti ti-external-link" style={{ marginRight: 6 }} />{bt}</div> })}
-                            </div>
-                          )
-                        })()}
-                        {m.type !== 'audio' && acharLinks(m.body).map(function(u) { return <LinkPrev key={u} url={u} /> })}
-                        {!m.media_path && m.type !== 'text' && m.type !== 'template' && !m.body && <div style={{ opacity: 0.7 }}>[{m.type}]</div>}
-                        <div style={{ fontSize: 10.5, opacity: 0.65, textAlign: 'right', marginTop: 2 }}>{horaMsg(m.created_at)} {meu && <Tick s={m.status} />}</div>
-                        {m.status === 'failed' && m.error && <div style={{ fontSize: 11.5, color: '#b91c1c' }}>{m.error}</div>}
-                        {m.status === 'failed' && /part of an experiment/i.test(m.error || '') && <div style={{ fontSize: 11.5, color: '#92400e', marginTop: 2 }}>A Meta bloqueou modelos de marketing para este número (experimento dela). Não há como contornar: fale com a pessoa por outro canal e peça para ela mandar uma mensagem primeiro.</div>}
-                        {meu && m.status === 'failed' && (m.type === 'text' || m.type === 'template') && <button onClick={function() { reenviar(m) }} disabled={enviando} style={{ cursor: enviando ? 'not-allowed' : 'pointer', marginTop: 4, border: '1px solid #b91c1c', background: '#fff', color: '#b91c1c', borderRadius: 8, padding: '4px 10px', fontSize: 12, fontWeight: 800, opacity: enviando ? 0.6 : 1 }}>↻ Reenviar</button>}
-                      </div>
-                      {m.wa_message_id && janelaAberta && <button className="at-resp" title="Responder esta mensagem" onClick={function() { setRespondendo(m); const t = document.querySelector('textarea.at-input') as HTMLTextAreaElement | null; if (t) t.focus() }} style={{ cursor: 'pointer', border: 0, background: 'var(--surface2)', color: 'var(--muted2)', borderRadius: '50%', width: 28, height: 28, fontSize: 14, flexShrink: 0 }}>↩</button>}
-                      {m.wa_message_id && janelaAberta && m.type !== 'template' && (
-                        <div style={{ position: 'relative', flexShrink: 0 }}>
-                          <button className={'at-resp' + (reagindo === m.id ? ' on' : '')} title="Reagir com emoji" aria-label="Reagir com emoji" onClick={function() { setReagindo(reagindo === m.id ? null : m.id) }} style={{ cursor: 'pointer', border: 0, background: 'var(--surface2)', color: 'var(--muted2)', borderRadius: '50%', width: 28, height: 28, fontSize: 16, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><i className="ti ti-mood-smile" /></button>
-                          {reagindo === m.id && (
-                            <div role="menu" style={{ position: 'absolute', bottom: 34, [meu ? 'right' : 'left']: 0, zIndex: 20, display: 'flex', gap: 2, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 999, padding: '4px 6px', boxShadow: '0 6px 20px rgba(0,0,0,0.18)', whiteSpace: 'nowrap' }}>
-                              {EMOJIS_REACAO.map(function(e) {
-                                return <button key={e} type="button" role="menuitem" title={m.reacao_out === e ? 'Tirar reação' : 'Reagir com ' + e} onClick={function() { reagir(m, e) }} style={{ cursor: 'pointer', border: 0, borderRadius: '50%', width: 34, height: 34, fontSize: 20, lineHeight: 1, background: m.reacao_out === e ? 'rgba(22,163,74,0.18)' : 'transparent' }}>{e}</button>
-                              })}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                      </div>
-                      {(m.reacao_in || m.reacao_out) && (
-                        <div style={{ alignSelf: meu ? 'flex-end' : 'flex-start', margin: meu ? '-8px 12px 4px 0' : '-8px 0 4px 12px', position: 'relative', zIndex: 1, display: 'inline-flex', gap: 2, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 999, padding: '1px 6px', fontSize: 14, lineHeight: '20px', boxShadow: '0 1px 3px rgba(0,0,0,0.12)' }}>
-                          {m.reacao_in && <span title={'Reação de ' + nomeDe(atual)}>{m.reacao_in}</span>}
-                          {m.reacao_out && <span title="Sua reação (clique para tirar)" onClick={function() { reagir(m, m.reacao_out as string) }} style={{ cursor: 'pointer' }}>{m.reacao_out}</span>}
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
+                {limMsgs.current[sel || ''] !== -1 && msgs.length >= (limMsgs.current[sel || ''] || 150) && <button type="button" onClick={function() { if (!sel) return; limMsgs.current[sel] = (limMsgs.current[sel] || 150) + 200; carregarMsgs(sel) }} style={{ alignSelf: 'center', cursor: 'pointer', border: '1px solid var(--border2)', background: 'var(--surface)', color: 'var(--text)', borderRadius: 999, padding: '7px 14px', fontSize: 12.5, fontWeight: 700, margin: '4px 0 8px' }}>Ver mensagens anteriores</button>}
+                {msgsJSX}
                 <div ref={fim} />
               </div>
 

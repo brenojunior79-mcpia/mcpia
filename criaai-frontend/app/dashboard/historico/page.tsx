@@ -87,7 +87,7 @@ export default function HistoricoPage() {
       </div>
     )
 
-    return <img src={thumb} alt="thumb" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 8 }} />
+    return <img loading="lazy" decoding="async" src={thumb} alt="thumb" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 8 }} />
   }
 
   return (
