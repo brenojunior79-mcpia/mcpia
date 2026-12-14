@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { acessoPermitido, adminClient, canAccessConv, GRAPH, graphError, phoneIdDaConversa, postMessage, requireStaff, waConfig } from '@/lib/whatsapp'
 import { classificar } from '@/lib/waMedia'
 import { pararFluxosPorAtendente } from '@/lib/waSeq'
+import { itensDaLinha } from '@/lib/waRapidas'
 
 export const maxDuration = 60
 export const dynamic = 'force-dynamic'
@@ -67,11 +68,11 @@ export async function POST(req: NextRequest) {
     // Mensagem rapida com imagens/videos: copia o arquivo guardado do botao (na posicao pedida) para a pasta desta conversa
     // (continua visivel na conversa mesmo se o botao for apagado)
     if (typeof media.rapidaId === 'string' && media.rapidaId) {
-      const rp = await admin.from('wa_respostas_rapidas').select('video_path, video_mime, video_nome, arquivos').eq('id', media.rapidaId).maybeSingle()
-      const d: any = rp.data || {}
-      const lista: any[] = Array.isArray(d.arquivos) ? d.arquivos : (d.video_path ? [{ path: d.video_path, mime: d.video_mime || 'video/mp4', nome: d.video_nome || 'video.mp4' }] : [])
+      const rp = await admin.from('wa_respostas_rapidas').select('texto, video_path, video_mime, video_nome, arquivos').eq('id', media.rapidaId).maybeSingle()
+      const lista: any[] = itensDaLinha(rp.data || {})
       const i = Number.isInteger(media.indice) ? Number(media.indice) : 0
-      const arq = lista[i]
+      // indice = posicao na lista de itens do botao (texto e pausa sao enviados pela tela; aqui so arquivos)
+      const arq = Number.isInteger(media.indice) ? lista[i] : lista.find(function(x: any) { return typeof x.path === 'string' })
       if (!arq || typeof arq.path !== 'string') return NextResponse.json({ error: 'Esse botao nao tem mais esse arquivo.' }, { status: 400 })
       const vp = String(arq.path)
       const ext = (vp.split('.').pop() || 'mp4').replace(/[^a-zA-Z0-9]/g, '').slice(0, 5) || 'mp4'

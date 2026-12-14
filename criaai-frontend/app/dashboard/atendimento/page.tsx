@@ -6,7 +6,15 @@ import type { Tpl } from '@/components/whatsapp/Modelos'
 import TemplatePicker, { type TplSend } from '@/components/whatsapp/TemplatePicker'
 // Aba Atendentes escondida por enquanto (ordem do Breno). Para voltar: recoloque a aba na lista e o <Atendentes />.
 // import Atendentes from '@/components/whatsapp/Atendentes'
-import type { Rapida } from '@/components/whatsapp/GerenciarRapidas'
+import type { Rapida, ItemRapidaTela } from '@/components/whatsapp/GerenciarRapidas'
+
+// Icone do botao da mensagem rapida pelo que ela envia
+function iconeRapida(itens?: ItemRapidaTela[]): string {
+  const tipos = (itens || []).map(function(i) { return i.tipo }).filter(function(t) { return t !== 'pausa' })
+  if (tipos.length > 1) return 'message-2'
+  const t = tipos[0]
+  return t === 'video' ? 'video' : t === 'imagem' ? 'photo' : t === 'audio' ? 'microphone' : t === 'documento' ? 'file-text' : 'bolt'
+}
 import { paraMp3 } from '@/lib/audioMp3'
 import { classificar } from '@/lib/waMedia'
 const Modelos = dynamic(() => import('@/components/whatsapp/Modelos'), { ssr: false })
@@ -274,6 +282,7 @@ export default function AtendimentoPage() {
   const [gerRapidas, setGerRapidas] = useState(false)
   // As respostas rapidas ficam escondidas e so aparecem quando o Breno toca no botao (evita enviar sem querer)
   const [verRapidas, setVerRapidas] = useState(false)
+  const [progressoRapida, setProgressoRapida] = useState('')
   const [editorImg, setEditorImg] = useState<Blob | null>(null)
   const [ferramentas, setFerramentas] = useState(false)
   const [pessoas, setPessoas] = useState<Pessoa[]>([])
@@ -614,29 +623,36 @@ export default function AtendimentoPage() {
     }
   }
 
-  function usarRapida(r: { texto: string; id?: string; tem_video?: boolean; arquivos?: { nome: string; tipo: string }[] }) {
+  function usarRapida(r: { texto: string; id?: string; tem_video?: boolean; itens?: ItemRapidaTela[] }) {
     const primeiro = (atual && atual.name ? atual.name : '').trim().split(/\s+/)[0] || ''
-    const txt = r.texto.indexOf('{{nome}}') >= 0 ? r.texto.split('{{nome}}').join(primeiro).replace(/\s+([,.!?])/g, '$1') : r.texto
-    if (r.tem_video && r.id) { enviarRapidaVideo(r.id, txt, r.arquivos && r.arquivos.length ? r.arquivos.length : 1); return }
-    enviar(undefined, txt)
+    const comNome = function(t: string) { return t.indexOf('{{nome}}') >= 0 ? t.split('{{nome}}').join(primeiro).replace(/\s+([,.!?])/g, '$1') : t }
+    // Botao com lista de itens (texto, audio, imagem, video, documento e pausa): envia um por um, na ordem
+    if (r.id && r.itens && r.itens.length && (r.itens.length > 1 || r.itens[0].tipo !== 'texto')) { enviarRapidaItens(r.id, r.itens, comNome); return }
+    enviar(undefined, comNome(r.texto))
   }
 
-  // Mensagem rapida com imagens e videos: o servidor pega cada arquivo guardado no botao e manda pelo WhatsApp, um por um e na ordem
-  // (o texto vai como legenda do primeiro arquivo)
-  async function enviarRapidaVideo(rapidaId: string, legenda: string, total: number) {
+  // Envia os itens do botao em ordem: texto pelo envio normal, arquivo pelo servidor (que pega o arquivo guardado) e pausa esperando aqui
+  async function enviarRapidaItens(rapidaId: string, itens: ItemRapidaTela[], comNome: (t: string) => string) {
     if (!atual || enviando) return
     const conv = atual.id
     setEnviando(true); setErro('')
     try {
-      for (let i = 0; i < total; i++) {
-        const r = await fetch('/api/whatsapp/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ conversationId: conv, media: { rapidaId: rapidaId, indice: i, caption: i === 0 ? legenda : '' } }) })
+      for (let i = 0; i < itens.length; i++) {
+        const it = itens[i]
+        if (selRef.current !== conv) break
+        setProgressoRapida('Enviando ' + (i + 1) + ' de ' + itens.length + '…')
+        if (it.tipo === 'pausa') { await new Promise(function(ok) { setTimeout(ok, Math.min(120, Math.max(1, it.s || 1)) * 1000) }); continue }
+        const body: any = it.tipo === 'texto' ? { conversationId: conv, text: comNome(it.texto || '') } : { conversationId: conv, media: { rapidaId: rapidaId, indice: i, caption: '' } }
+        if (it.tipo === 'texto' && !body.text.trim()) continue
+        const r = await fetch('/api/whatsapp/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
         const j = await r.json().catch(function() { return {} })
-        if (!r.ok) { setErro((j.error || 'Não foi possível enviar o arquivo.') + (total > 1 ? ' (arquivo ' + (i + 1) + ' de ' + total + ')' : '')); break }
+        if (!r.ok) { setErro((j.error || 'Não foi possível enviar.') + ' (item ' + (i + 1) + ' de ' + itens.length + ')'); break }
         await carregarMsgs(conv)
       }
       fetch('/api/whatsapp/read', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ conversationId: conv }) }).catch(function() {})
       await carregarMsgs(conv); carregarConvs()
     } catch (e) { setErro('Sem conexão. Tente de novo.') }
+    setProgressoRapida('')
     setEnviando(false)
   }
   const horasRestantes = atual && atual.last_inbound_at ? Math.max(0, Math.ceil((WIN - (Date.now() - new Date(atual.last_inbound_at).getTime())) / 3600000)) : 0
@@ -1542,7 +1558,7 @@ export default function AtendimentoPage() {
                   <>
                     <div style={{ fontSize: 11.5, color: 'var(--muted2)', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 5 }}><i className="ti ti-clock" />Você pode responder por mais ~{horasRestantes}h.</div>
                     {(function() {
-                      const lista: { id?: string; titulo: string; texto: string; tem_video?: boolean; arquivos?: { nome: string; tipo: string }[] }[] = rapidasDb[canalConv] || (atual.connection_id ? RAPIDAS : RAPIDAS_SUPORTE)
+                      const lista: { id?: string; titulo: string; texto: string; tem_video?: boolean; itens?: ItemRapidaTela[] }[] = rapidasDb[canalConv] || (atual.connection_id ? RAPIDAS : RAPIDAS_SUPORTE)
                       const btnModelo = <button type="button" title="Enviar modelo aprovado" onClick={function() { setMostrarTpl(!mostrarTpl) }} className={'at-ico' + (mostrarTpl ? ' on' : '')} style={{ borderRadius: 999, height: 'auto', padding: '6px 13px', marginBottom: 8, fontSize: 12.5 }}><i className="ti ti-template" />Modelo</button>
                       if (lista.length === 0 && !isAdmin) return <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{btnModelo}</div>
                       return (
@@ -1554,12 +1570,13 @@ export default function AtendimentoPage() {
                         {[/^reembolso$/i, /^app$/i, /^link da plataforma$/i].map(function(re) {
                           const r = lista.find(function(x) { return re.test(x.titulo.trim()) })
                           if (!r) return null
-                          return <button key={'atalho-' + (r.id || r.titulo)} type="button" disabled={enviando} title={r.texto} onClick={function() { if (window.confirm('Enviar "' + r.titulo + '" para ' + (atual && atual.name ? atual.name : 'esta pessoa') + '?')) usarRapida(r) }} style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5, border: '1px solid var(--border2)', background: 'var(--surface)', color: 'var(--text)', borderRadius: 999, padding: '6px 13px', fontSize: 12.5, fontWeight: 700, marginBottom: 8, opacity: enviando ? 0.55 : 1, fontFamily: 'inherit' }}><i className={'ti ti-' + (r.tem_video ? 'video' : 'bolt')} style={{ fontSize: 14, color: '#16a34a' }} />{r.titulo.trim().toUpperCase() === r.titulo.trim() ? r.titulo.trim().charAt(0) + r.titulo.trim().slice(1).toLowerCase() : r.titulo.trim()}</button>
+                          return <button key={'atalho-' + (r.id || r.titulo)} type="button" disabled={enviando} title={r.texto} onClick={function() { if (window.confirm('Enviar "' + r.titulo + '" para ' + (atual && atual.name ? atual.name : 'esta pessoa') + '?')) usarRapida(r) }} style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5, border: '1px solid var(--border2)', background: 'var(--surface)', color: 'var(--text)', borderRadius: 999, padding: '6px 13px', fontSize: 12.5, fontWeight: 700, marginBottom: 8, opacity: enviando ? 0.55 : 1, fontFamily: 'inherit' }}><i className={'ti ti-' + iconeRapida(r.itens)} style={{ fontSize: 14, color: '#16a34a' }} />{r.titulo.trim().toUpperCase() === r.titulo.trim() ? r.titulo.trim().charAt(0) + r.titulo.trim().slice(1).toLowerCase() : r.titulo.trim()}</button>
                         })}
                         </div>
+                        {progressoRapida && <div style={{ fontSize: 12.5, fontWeight: 700, color: '#15803d', marginBottom: 8 }}><i className="ti ti-clock" style={{ marginRight: 4 }} />{progressoRapida}</div>}
                         {verRapidas && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
                           {lista.map(function(r) {
-                            return <button key={r.id || r.titulo} disabled={enviando} title={r.texto} onClick={function() { setVerRapidas(false); usarRapida(r) }} style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5, border: '1px solid var(--border2)', background: 'var(--surface)', color: 'var(--text)', borderRadius: 999, padding: '5px 11px', fontSize: 12.5, fontWeight: 700, opacity: enviando ? 0.55 : 1, fontFamily: 'inherit' }}><i className={'ti ti-' + (r.tem_video ? (r.arquivos && r.arquivos.length && r.arquivos.every(function(a) { return a.tipo === 'imagem' }) ? 'photo' : 'video') : 'bolt')} style={{ fontSize: 14, color: '#16a34a' }} />{r.titulo}</button>
+                            return <button key={r.id || r.titulo} disabled={enviando} title={r.texto} onClick={function() { setVerRapidas(false); usarRapida(r) }} style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5, border: '1px solid var(--border2)', background: 'var(--surface)', color: 'var(--text)', borderRadius: 999, padding: '5px 11px', fontSize: 12.5, fontWeight: 700, opacity: enviando ? 0.55 : 1, fontFamily: 'inherit' }}><i className={'ti ti-' + iconeRapida(r.itens)} style={{ fontSize: 14, color: '#16a34a' }} />{r.titulo}</button>
                           })}
                           {isAdmin && <button onClick={function() { setGerRapidas(true) }} title="Adicionar, editar ou apagar mensagens rápidas" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4, border: '1px dashed var(--border2)', background: 'transparent', color: 'var(--muted2)', borderRadius: 999, padding: '5px 11px', fontSize: 12.5, fontWeight: 700, fontFamily: 'inherit' }}><i className="ti ti-plus" style={{ fontSize: 14 }} />Adicionar / editar</button>}
                         </div>}
