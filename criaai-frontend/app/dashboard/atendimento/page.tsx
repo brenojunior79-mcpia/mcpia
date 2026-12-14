@@ -1550,6 +1550,12 @@ export default function AtendimentoPage() {
                         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'flex-start' }}>
                         <button onClick={function() { setVerRapidas(!verRapidas) }} aria-expanded={verRapidas} style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid var(--border2)', background: verRapidas ? 'rgba(22,163,74,0.10)' : 'var(--surface)', color: 'var(--text)', borderRadius: 999, padding: '6px 13px', fontSize: 12.5, fontWeight: 700, marginBottom: 8, fontFamily: 'inherit' }}><i className="ti ti-bolt" style={{ color: '#16a34a' }} />{verRapidas ? 'Esconder respostas rápidas' : 'Respostas rápidas'}<i className={verRapidas ? 'ti ti-chevron-up' : 'ti ti-chevron-down'} /></button>
                         {btnModelo}
+                        {/* Atalhos ao lado do Modelo (pedido do Breno): as mensagens mais usadas, sem abrir a lista */}
+                        {[/^reembolso$/i, /^app$/i, /^link da plataforma$/i].map(function(re) {
+                          const r = lista.find(function(x) { return re.test(x.titulo.trim()) })
+                          if (!r) return null
+                          return <button key={'atalho-' + (r.id || r.titulo)} type="button" disabled={enviando} title={r.texto} onClick={function() { if (window.confirm('Enviar "' + r.titulo + '" para ' + (atual && atual.name ? atual.name : 'esta pessoa') + '?')) usarRapida(r) }} style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5, border: '1px solid var(--border2)', background: 'var(--surface)', color: 'var(--text)', borderRadius: 999, padding: '6px 13px', fontSize: 12.5, fontWeight: 700, marginBottom: 8, opacity: enviando ? 0.55 : 1, fontFamily: 'inherit' }}><i className={'ti ti-' + (r.tem_video ? 'video' : 'bolt')} style={{ fontSize: 14, color: '#16a34a' }} />{r.titulo.trim().toUpperCase() === r.titulo.trim() ? r.titulo.trim().charAt(0) + r.titulo.trim().slice(1).toLowerCase() : r.titulo.trim()}</button>
+                        })}
                         </div>
                         {verRapidas && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
                           {lista.map(function(r) {

@@ -991,18 +991,25 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
       if (/(consig|conseg|acess|entrar|entra[rn]|login|logar|senha|plataforma|site)/i.test(msgIn) && !/(comprei|paguei|ja comprei|já comprei)/i.test(msgIn)) {
         texto = 'Oi! Você já comprou a mentoria? Se sim, me conta que eu te ajudo a entrar.'
       } else {
-        texto = 'Me conta um pouquinho melhor o que você precisa' + nomeV + '? Se puder, manda um print da tela.'
+        texto = 'Me conta, com suas palavras, o que você precisa' + nomeV + '?'
       }
+    }
+    // Trava (ordem do Breno, 14/12/2026): nada de "Boa sorte!" (soava como se o Junior largasse a pessoa sozinha)
+    {
+      const fr = texto.split(/(?<=[.!?])\s+|\n+/).filter(function(f) { return f.trim() })
+      const sem = fr.filter(function(f) { return !/^\s*boa\s+sorte\b/i.test(f) })
+      if (sem.length < fr.length) texto = sem.length ? sem.join('\n\n').trim() : 'Deus abençoe! 🙏'
     }
     // Trava: se mesmo assim mandar a pessoa "chamar o suporte", tira a frase e passa para a equipe
     {
       const frases = texto.split(/(?<=[.!?])\s+|\n+/)
-      const ruim = /(whatsapp\s+de\s+suporte|chama(r)?\s+(o\s+)?suporte|fale\s+com\s+o\s+suporte|entre\s+em\s+contato\s+com\s+o\s+suporte|suporte\s+pelo\s+menu)/i
+      // Ordem do Breno (14/12/2026): tambem nunca mandar para o suporte da Cakto/Kiwify/Kaiross nem dizer "Boa sorte!"
+      const ruim = /(whatsapp\s+de\s+suporte|chama(r)?\s+(o\s+)?suporte|fale\s+com\s+o\s+suporte|entre\s+em\s+contato\s+com\s+o\s+suporte|suporte\s+pelo\s+menu|suporte\s+d[ao]\s+(cakto|kiwify|kaiross|hubla)|contato\s+com\s+a\s+(cakto|kiwify|kaiross))/i
       const boas = frases.filter(function(f) { return f.trim() && !ruim.test(f) })
       if (boas.length < frases.filter(function(f) { return f.trim() }).length) {
         // So tira a frase que manda a pessoa para o suporte; o Junior continua responsavel pela conversa
         texto = boas.join('\n\n').trim()
-        if (!texto) texto = 'Me conta um pouquinho melhor o que está acontecendo' + nomeV + '? Se puder, manda um print da tela.'
+        if (!texto) texto = 'Vamos resolver isso juntos' + nomeV + '. Me conta, com suas palavras, o que aparece na sua tela agora?'
       }
     }
     // Trava: o Junior e o responsavel, entao nao pode dizer que "um atendente / a equipe vai ajudar". Tira so a frase (a marca interna continua avisando o Breno em silencio).
