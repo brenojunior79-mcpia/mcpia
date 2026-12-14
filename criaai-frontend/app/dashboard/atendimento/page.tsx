@@ -614,22 +614,28 @@ export default function AtendimentoPage() {
     }
   }
 
-  function usarRapida(r: { texto: string; id?: string; tem_video?: boolean }) {
+  function usarRapida(r: { texto: string; id?: string; tem_video?: boolean; arquivos?: { nome: string; tipo: string }[] }) {
     const primeiro = (atual && atual.name ? atual.name : '').trim().split(/\s+/)[0] || ''
     const txt = r.texto.indexOf('{{nome}}') >= 0 ? r.texto.split('{{nome}}').join(primeiro).replace(/\s+([,.!?])/g, '$1') : r.texto
-    if (r.tem_video && r.id) { enviarRapidaVideo(r.id, txt); return }
+    if (r.tem_video && r.id) { enviarRapidaVideo(r.id, txt, r.arquivos && r.arquivos.length ? r.arquivos.length : 1); return }
     enviar(undefined, txt)
   }
 
-  // Mensagem rapida com video: o servidor pega o video guardado no botao e manda pelo WhatsApp (o texto vai como legenda)
-  async function enviarRapidaVideo(rapidaId: string, legenda: string) {
+  // Mensagem rapida com imagens e videos: o servidor pega cada arquivo guardado no botao e manda pelo WhatsApp, um por um e na ordem
+  // (o texto vai como legenda do primeiro arquivo)
+  async function enviarRapidaVideo(rapidaId: string, legenda: string, total: number) {
     if (!atual || enviando) return
+    const conv = atual.id
     setEnviando(true); setErro('')
     try {
-      const r = await fetch('/api/whatsapp/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ conversationId: atual.id, media: { rapidaId: rapidaId, caption: legenda } }) })
-      const j = await r.json().catch(function() { return {} })
-      if (!r.ok) setErro(j.error || 'Não foi possível enviar o vídeo.')
-      else { fetch('/api/whatsapp/read', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ conversationId: atual.id }) }).catch(function() {}); await carregarMsgs(atual.id); carregarConvs() }
+      for (let i = 0; i < total; i++) {
+        const r = await fetch('/api/whatsapp/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ conversationId: conv, media: { rapidaId: rapidaId, indice: i, caption: i === 0 ? legenda : '' } }) })
+        const j = await r.json().catch(function() { return {} })
+        if (!r.ok) { setErro((j.error || 'Não foi possível enviar o arquivo.') + (total > 1 ? ' (arquivo ' + (i + 1) + ' de ' + total + ')' : '')); break }
+        await carregarMsgs(conv)
+      }
+      fetch('/api/whatsapp/read', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ conversationId: conv }) }).catch(function() {})
+      await carregarMsgs(conv); carregarConvs()
     } catch (e) { setErro('Sem conexão. Tente de novo.') }
     setEnviando(false)
   }
@@ -1536,7 +1542,7 @@ export default function AtendimentoPage() {
                   <>
                     <div style={{ fontSize: 11.5, color: 'var(--muted2)', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 5 }}><i className="ti ti-clock" />Você pode responder por mais ~{horasRestantes}h.</div>
                     {(function() {
-                      const lista: { id?: string; titulo: string; texto: string; tem_video?: boolean }[] = rapidasDb[canalConv] || (atual.connection_id ? RAPIDAS : RAPIDAS_SUPORTE)
+                      const lista: { id?: string; titulo: string; texto: string; tem_video?: boolean; arquivos?: { nome: string; tipo: string }[] }[] = rapidasDb[canalConv] || (atual.connection_id ? RAPIDAS : RAPIDAS_SUPORTE)
                       const btnModelo = <button type="button" title="Enviar modelo aprovado" onClick={function() { setMostrarTpl(!mostrarTpl) }} className={'at-ico' + (mostrarTpl ? ' on' : '')} style={{ borderRadius: 999, height: 'auto', padding: '6px 13px', marginBottom: 8, fontSize: 12.5 }}><i className="ti ti-template" />Modelo</button>
                       if (lista.length === 0 && !isAdmin) return <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{btnModelo}</div>
                       return (
@@ -1547,7 +1553,7 @@ export default function AtendimentoPage() {
                         </div>
                         {verRapidas && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
                           {lista.map(function(r) {
-                            return <button key={r.id || r.titulo} disabled={enviando} title={r.texto} onClick={function() { setVerRapidas(false); usarRapida(r) }} style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5, border: '1px solid var(--border2)', background: 'var(--surface)', color: 'var(--text)', borderRadius: 999, padding: '5px 11px', fontSize: 12.5, fontWeight: 700, opacity: enviando ? 0.55 : 1, fontFamily: 'inherit' }}><i className={'ti ti-' + (r.tem_video ? 'video' : 'bolt')} style={{ fontSize: 14, color: '#16a34a' }} />{r.titulo}</button>
+                            return <button key={r.id || r.titulo} disabled={enviando} title={r.texto} onClick={function() { setVerRapidas(false); usarRapida(r) }} style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5, border: '1px solid var(--border2)', background: 'var(--surface)', color: 'var(--text)', borderRadius: 999, padding: '5px 11px', fontSize: 12.5, fontWeight: 700, opacity: enviando ? 0.55 : 1, fontFamily: 'inherit' }}><i className={'ti ti-' + (r.tem_video ? (r.arquivos && r.arquivos.length && r.arquivos.every(function(a) { return a.tipo === 'imagem' }) ? 'photo' : 'video') : 'bolt')} style={{ fontSize: 14, color: '#16a34a' }} />{r.titulo}</button>
                           })}
                           {isAdmin && <button onClick={function() { setGerRapidas(true) }} title="Adicionar, editar ou apagar mensagens rápidas" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4, border: '1px dashed var(--border2)', background: 'transparent', color: 'var(--muted2)', borderRadius: 999, padding: '5px 11px', fontSize: 12.5, fontWeight: 700, fontFamily: 'inherit' }}><i className="ti ti-plus" style={{ fontSize: 14 }} />Adicionar / editar</button>}
                         </div>}

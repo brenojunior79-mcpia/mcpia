@@ -64,16 +64,21 @@ export async function POST(req: NextRequest) {
     if (Date.now() - last > 24 * 60 * 60 * 1000) {
       return NextResponse.json({ error: 'Passaram 24 horas desde a ultima mensagem do aluno. Envie um modelo aprovado.', window: 'closed' }, { status: 409 })
     }
-    // Mensagem rapida com video: copia o video guardado do botao para a pasta desta conversa (continua visivel na conversa mesmo se o botao for apagado)
+    // Mensagem rapida com imagens/videos: copia o arquivo guardado do botao (na posicao pedida) para a pasta desta conversa
+    // (continua visivel na conversa mesmo se o botao for apagado)
     if (typeof media.rapidaId === 'string' && media.rapidaId) {
-      const rp = await admin.from('wa_respostas_rapidas').select('video_path, video_mime, video_nome').eq('id', media.rapidaId).maybeSingle()
-      const vp = (rp.data as any)?.video_path as string | undefined
-      if (!vp) return NextResponse.json({ error: 'Esse botao nao tem mais video.' }, { status: 400 })
+      const rp = await admin.from('wa_respostas_rapidas').select('video_path, video_mime, video_nome, arquivos').eq('id', media.rapidaId).maybeSingle()
+      const d: any = rp.data || {}
+      const lista: any[] = Array.isArray(d.arquivos) ? d.arquivos : (d.video_path ? [{ path: d.video_path, mime: d.video_mime || 'video/mp4', nome: d.video_nome || 'video.mp4' }] : [])
+      const i = Number.isInteger(media.indice) ? Number(media.indice) : 0
+      const arq = lista[i]
+      if (!arq || typeof arq.path !== 'string') return NextResponse.json({ error: 'Esse botao nao tem mais esse arquivo.' }, { status: 400 })
+      const vp = String(arq.path)
       const ext = (vp.split('.').pop() || 'mp4').replace(/[^a-zA-Z0-9]/g, '').slice(0, 5) || 'mp4'
       const destino = 'out/' + convId + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext
       const cp = await admin.storage.from('wa-media').copy(vp, destino)
-      if (cp.error) return NextResponse.json({ error: 'Nao consegui preparar o video. Tente de novo.' }, { status: 500 })
-      media = { path: destino, mime: (rp.data as any).video_mime || 'video/mp4', filename: (rp.data as any).video_nome || 'video.mp4', caption: typeof media.caption === 'string' ? media.caption : '' }
+      if (cp.error) return NextResponse.json({ error: 'Nao consegui preparar o arquivo. Tente de novo.' }, { status: 500 })
+      media = { path: destino, mime: arq.mime || 'video/mp4', filename: arq.nome || 'arquivo', caption: typeof media.caption === 'string' ? media.caption : '' }
     }
     const path = String(media.path)
     if (path.indexOf('out/' + convId + '/') !== 0 || path.indexOf('..') >= 0) return NextResponse.json({ error: 'Arquivo invalido.' }, { status: 400 })
