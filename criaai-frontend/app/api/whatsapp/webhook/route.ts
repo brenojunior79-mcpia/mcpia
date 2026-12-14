@@ -1,10 +1,18 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, after } from 'next/server'
 import { adminClient, graphFetch, postMessage, validSignature, waConfig } from '@/lib/whatsapp'
 import { abertoAgora, normalizar } from '@/lib/waHours'
 import { aplicaNome, casaPalavra } from '@/lib/waFlows'
 import { primeiroNome } from '@/lib/waBroadcast'
 import { tratarIA, estadoAgendaIA, registrarDisparoNaConversa } from '@/lib/waIA'
 import { tratarMensagemSequencias } from '@/lib/waSeq'
+import { falouEmReembolso } from '@/lib/juniorReembolso'
+import { enviarReembolsoAutomatico } from '@/lib/waReembolsoAuto'
+
+// Ordem do Breno (14/12/2026): falou de reembolso = manda sozinho a resposta rapida "REEMBOLSO" (depois de responder a Meta)
+function reembolsoAutomatico(admin: any, d: any, convId: string, waId: string, connectionId: string | null, nome: string | null) {
+  if (d.type !== 'text' || !falouEmReembolso(String(d.body || ''))) return
+  after(function() { return enviarReembolsoAutomatico(admin, { convId, waId, connectionId, nome }).then(function() {}) })
+}
 
 export const maxDuration = 120 // o Junior responde aqui dentro: IA principal + reserva + audio podem passar de 30 s (antes a funcao era cortada sem resposta e sem aviso)
 export const dynamic = 'force-dynamic'
@@ -180,6 +188,7 @@ export async function POST(req: NextRequest) {
               if (out?.conversation_id && out?.message_id) {
                 // A mensagem do disparo que a pessoa recebeu aparece na conversa (mesmo com o assistente desligado)
                 await registrarDisparoNaConversa(admin, out.conversation_id, String(m.from))
+                reembolsoAutomatico(admin, d, out.conversation_id, String(m.from), connId, name)
                 // Fluxo do construtor iniciado por palavra: ele responde (o assistente nao responde esta mensagem)
                 const iniciou = await tratarMensagemSequencias(admin, { convId: out.conversation_id, waId: String(m.from), msgId: String(m.id), tipo: d.type, texto: d.type === 'text' ? String(d.body || '') : '', nome: name, connectionId: connId })
                 if (!iniciou) await tratarIA(admin, out.conversation_id, String(m.from), out.message_id, d.type, name)
@@ -232,6 +241,7 @@ export async function POST(req: NextRequest) {
           if (out?.conversation_id && out?.message_id) {
             // Assistente de IA ligado pelo admin nesta conversa: ele responde e substitui o aviso de horario e os fluxos
             await registrarDisparoNaConversa(admin, out.conversation_id, String(m.from))
+            reembolsoAutomatico(admin, d, out.conversation_id, String(m.from), null, name)
             const iaLigada = await tratarIA(admin, out.conversation_id, String(m.from), out.message_id, d.type, name)
             const respondeu = iaLigada ? true : await respostaAutomatica(admin, out.conversation_id, String(m.from))
             if (!respondeu) await fluxosPersonalizados(admin, out.conversation_id, String(m.from), d.type === 'text' ? String(d.body || '') : '', name)

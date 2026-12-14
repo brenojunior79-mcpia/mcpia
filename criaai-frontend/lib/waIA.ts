@@ -18,6 +18,7 @@ import { AVISO_ENCERRAR_INICIO, MIN_AVISO_NA_RESPOSTA, avisoEncerramento, avisou
 import { agoraNoFuso, abertoAgora as abertoAgoraEm, normalizar as normalizarHorario, DIAS as DIAS_SEMANA, linhaHorarioAtendimento, type Horario } from '@/lib/waHours'
 import { REGRA_EXPRESS_WHATSAPP, pediuLiberarExpress, removerMarcaExpress, liberarExpressPeloJunior, emailDaMarca, conversaDaExpress, emailsDaPessoa } from '@/lib/juniorExpress'
 import { eventosDaPessoa } from '@/lib/juniorEventos'
+import { enviarReembolsoAutomatico } from '@/lib/waReembolsoAuto'
 import { AVISO_REEMBOLSO, conversaDeReembolso, reembolsoNaResposta, tirarFrasesDeReembolso, type FalaConversa } from '@/lib/juniorReembolso'
 import { REGRA_COMPRA_WHATSAPP, MENSAGEM_PRIMEIRO_ACESSO, pediuConsultarCompra, removerMarcaCompra, dadosDaMarcaCompra, consultarCompraPeloJunior } from '@/lib/juniorCompra'
 import { REGRA_CADASTRO_WHATSAPP, pediuLiberarCadastro, removerMarcaCadastro, emailDaMarcaCadastro, liberarCadastroPeloJunior, conversaDeProblemaDeAcesso, ultimoEmailDaPessoa, prometeuLiberarCadastro, pedeEmailDaCompra, emailNovoDaPessoa } from '@/lib/juniorCadastro'
@@ -239,6 +240,11 @@ async function passarReembolsoParaBreno(admin: any, convId: string, linhas: any[
     }
     await admin.from('wa_conversations').update(upd).eq('id', convId)
   } catch (e) { console.error('[wa-ia] reembolso: nao deu para passar a conversa') }
+  // Pedido percebido pelo Junior (ex.: audio): manda a resposta rapida "REEMBOLSO" (no maximo uma vez a cada 7 dias)
+  try {
+    const cv = await admin.from('wa_conversations').select('wa_id, connection_id').eq('id', convId).maybeSingle()
+    if (cv.data) await enviarReembolsoAutomatico(admin, { convId, waId: String((cv.data as any).wa_id), connectionId: (cv.data as any).connection_id || null, nome })
+  } catch (e) { /* segue */ }
 }
 
 // Quando o assistente deve responder nesta conversa:

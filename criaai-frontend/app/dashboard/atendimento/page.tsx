@@ -230,6 +230,32 @@ function PdfMsg({ src, temTexto }: { src: string; temTexto: boolean }) {
   )
 }
 
+// Varias fotos seguidas (sem texto, mesmo lado, ate 3 min de diferenca) aparecem juntas em quadradinhos, como no WhatsApp
+function fotoDeAlbum(m: Msg): boolean { return m.type === 'image' && !!m.media_path && !m.body && !m.reply_to_wa_id && m.status !== 'failed' }
+function mesmoAlbum(a: Msg, b: Msg): boolean {
+  return fotoDeAlbum(a) && fotoDeAlbum(b) && a.direction === b.direction && (a.sent_by || null) === (b.sent_by || null)
+    && Math.abs(new Date(b.created_at).getTime() - new Date(a.created_at).getTime()) <= 3 * 60 * 1000
+    && new Date(a.created_at).toDateString() === new Date(b.created_at).toDateString()
+}
+function Album({ fotos, aberto, onAbrir, onFoto }: { fotos: Msg[]; aberto: boolean; onAbrir: () => void; onFoto: (src: string) => void }) {
+  const mostrar = aberto ? fotos : fotos.slice(0, 4)
+  const sobra = fotos.length - 4
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 3, width: 'min(260px, 62vw)' }}>
+      {mostrar.map(function(f, k) {
+        const src = '/api/whatsapp/media?m=' + f.id
+        const mais = !aberto && k === 3 && sobra > 0
+        return (
+          <div key={f.id} onClick={function() { if (mais) onAbrir(); else onFoto(src) }} style={{ position: 'relative', aspectRatio: '1 / 1', borderRadius: 6, overflow: 'hidden', cursor: mais ? 'pointer' : 'zoom-in', background: 'rgba(0,0,0,0.08)' }}>
+            <img src={src} alt="Imagem" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+            {mais && <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.5)', color: '#fff', fontSize: 24, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>+{sobra + 1}</div>}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 function Midia({ m, onFoto }: { m: Msg; onFoto: (src: string) => void }) {
   if (!m.media_path) return null
   const src = '/api/whatsapp/media?m=' + m.id
@@ -539,6 +565,7 @@ export default function AtendimentoPage() {
   const atualConexao = atual ? atual.connection_id : null
   // Dados do aluno (plano e dia da compra), buscados na hora para sempre estarem atualizados
   const [foto, setFoto] = useState<string | null>(null)
+  const [albunsAbertos, setAlbunsAbertos] = useState<Record<string, boolean>>({})
   const [respondendo, setRespondendo] = useState<Msg | null>(null)
   useEffect(function() {
     if (!foto) return
@@ -1079,6 +1106,11 @@ export default function AtendimentoPage() {
                   const novoDia = i === 0 || new Date(msgs[i - 1].created_at).toDateString() !== new Date(m.created_at).toDateString()
                   const meu = m.direction === 'out'
                   const primeiroGrupo = novoDia || i === 0 || msgs[i - 1].direction !== m.direction || msgs[i - 1].type === 'system'
+                  // Foto que faz parte de um album ja mostrado na primeira foto: nao aparece sozinha
+                  if (i > 0 && mesmoAlbum(msgs[i - 1], m)) return null
+                  const album: Msg[] = [m]
+                  while (i + album.length < msgs.length && mesmoAlbum(album[album.length - 1], msgs[i + album.length])) album.push(msgs[i + album.length])
+                  const ultimaDoAlbum = album[album.length - 1]
                   if (m.type === 'system') return <div key={m.id} className="at-sys" style={{ alignSelf: 'center', textAlign: 'center', fontSize: 12.5, margin: '8px 0', maxWidth: '85%' }}>{m.body}</div>
                   return (
                     <div key={m.id} style={{ display: 'flex', flexDirection: 'column', marginTop: primeiroGrupo && !novoDia ? 6 : 0 }}>
@@ -1096,7 +1128,9 @@ export default function AtendimentoPage() {
                             </div>
                           )
                         })()}
-                        <Midia m={m} onFoto={setFoto} />
+                        {album.length > 1
+                          ? <Album fotos={album} aberto={!!albunsAbertos[m.id]} onAbrir={function() { setAlbunsAbertos(function(a) { return { ...a, [m.id]: true } }) }} onFoto={setFoto} />
+                          : <Midia m={m} onFoto={setFoto} />}
                         {m.type !== 'audio' && m.body && <div><Texto t={m.body} /></div>}
                         {m.type === 'template' && m.template && m.template.name && (function() {
                           // O botão do modelo não vem na mensagem salva: busca na lista de modelos e mostra igual ao WhatsApp
@@ -1110,7 +1144,7 @@ export default function AtendimentoPage() {
                         })()}
                         {m.type !== 'audio' && acharLinks(m.body).map(function(u) { return <LinkPrev key={u} url={u} /> })}
                         {!m.media_path && m.type !== 'text' && m.type !== 'template' && !m.body && <div style={{ opacity: 0.7 }}>[{m.type}]</div>}
-                        <div style={{ fontSize: 10.5, opacity: 0.65, textAlign: 'right', marginTop: 2 }}>{horaMsg(m.created_at)} {meu && <Tick s={m.status} />}</div>
+                        <div style={{ fontSize: 10.5, opacity: 0.65, textAlign: 'right', marginTop: 2 }}>{album.length > 1 ? album.length + ' fotos · ' : ''}{horaMsg(ultimaDoAlbum.created_at)} {meu && <Tick s={ultimaDoAlbum.status} />}</div>
                         {m.status === 'failed' && m.error && <div style={{ fontSize: 11.5, color: '#b91c1c' }}>{m.error}</div>}
                         {m.status === 'failed' && /part of an experiment/i.test(m.error || '') && <div style={{ fontSize: 11.5, color: '#92400e', marginTop: 2 }}>A Meta bloqueou modelos de marketing para este número (experimento dela). Não há como contornar: fale com a pessoa por outro canal e peça para ela mandar uma mensagem primeiro.</div>}
                         {meu && m.status === 'failed' && (m.type === 'text' || m.type === 'template') && <button onClick={function() { hnd.current.reenviar(m) }} disabled={enviando} style={{ cursor: enviando ? 'not-allowed' : 'pointer', marginTop: 4, border: '1px solid #b91c1c', background: '#fff', color: '#b91c1c', borderRadius: 8, padding: '4px 10px', fontSize: 12, fontWeight: 800, opacity: enviando ? 0.6 : 1 }}>↻ Reenviar</button>}
@@ -1138,7 +1172,7 @@ export default function AtendimentoPage() {
                     </div>
                   )
                 })
-  }, [msgs, nomes, janelaAberta, atual, tplsDaConversa, reagindo, enviando])
+  }, [msgs, nomes, janelaAberta, atual, tplsDaConversa, reagindo, enviando, albunsAbertos])
 
   if (staff === null) return <div style={{ padding: 24, color: 'var(--muted2)' }}>Carregando…</div>
   if (!staff) return <div style={{ padding: 24, color: 'var(--text)' }}>Este menu é só para a equipe de atendimento.</div>
