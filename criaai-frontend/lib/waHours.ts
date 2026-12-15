@@ -85,7 +85,7 @@ export async function linhaHorarioAtendimento(admin: any): Promise<string> {
     if (st.error) return ''
     const h = normalizar((st.data as any)?.value)
     return '# HORARIO DE ATENDIMENTO DO WHATSAPP (configurado no painel; vale mais que qualquer outro horario escrito na base)\n' +
-      'WhatsApp: ' + horarioPorExtenso(h) + ' (horario de Brasilia). Chat da plataforma (icone "Suporte online" no cantinho da tela): 24 horas, todos os dias. Use isso so para informar o horario, se perguntarem.'
+      'WhatsApp: ' + horarioPorExtenso(h) + ' (horario de Brasilia). Chat da plataforma (icone "Suporte 24H" no cantinho da tela): 24 horas, todos os dias. Use isso so para informar o horario, se perguntarem.'
   } catch (e) {
     return ''
   }

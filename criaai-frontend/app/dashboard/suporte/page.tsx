@@ -96,7 +96,7 @@ export default function SuportePage() {
 
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 18, fontSize: 13, color: 'var(--muted2)', lineHeight: 1.5 }}>
           <i className="ti ti-message" style={{ fontSize: 18, color: 'var(--accent)', flexShrink: 0, marginTop: 1 }} />
-          <span>Dúvida rápida sobre a plataforma? Toque no ícone roxo <strong>Suporte online</strong>, no cantinho da tela, e fale com o Júnior a qualquer hora.</span>
+          <span>Dúvida rápida sobre a plataforma? Toque no ícone roxo <strong>Suporte 24H</strong>, no cantinho da tela, e fale com o Júnior a qualquer hora.</span>
         </div>
       </div>
     </div>
