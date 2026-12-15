@@ -175,7 +175,8 @@ export default function Sidebar({ profile, user }: { profile: any, user: any }) 
     { href: '/dashboard', icon: 'ti-home', label: 'Painel do Aluno', locked: false },
     // Aula inicial (lib/acessoComeceAqui.ts): por enquanto so o admin ve, ate o Breno gravar a aula
     ...(podeVerComeceAqui(!!isAdmin) ? [{ href: '/dashboard/comece-aqui', icon: 'ti-player-play', label: 'Comece aqui', locked: false }] : []),
-    { href: '/dashboard/chat', icon: 'ti-brand-whatsapp', label: 'Suporte', locked: false },
+    // Suporte: atendimento da equipe pelo WhatsApp (horario + botao). O chat com o Junior fica so no icone roxo do cantinho; a tela /dashboard/chat continua existindo, so oculta do menu.
+    { href: '/dashboard/suporte', icon: 'ti-brand-whatsapp', label: 'Suporte', locked: false },
     // Menu por passos (pedido do Breno em 05/12/2026): Passo 1, 2, 3 e Seu produto
     { href: '/dashboard/plataformas', icon: 'ti-building-store', label: 'Plataformas', locked: false, secao: 'Passo 1 · Plataformas e produtos' },
     { href: '/dashboard/produtos', icon: 'ti-flame', label: 'Produtos em Alta', locked: false, secao: 'Passo 1 · Plataformas e produtos' },

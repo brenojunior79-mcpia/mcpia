@@ -1,117 +1,103 @@
 'use client'
-import Link from 'next/link'
 import { useEffect, useState } from 'react'
+
+type Dia = { nome: string; on: boolean; start: string; end: string }
+
+// Horario padrao enquanto carrega (o real vem do painel de Atendimento)
+const PADRAO: Dia[] = [
+  { nome: 'Segunda', on: true, start: '09:00', end: '18:00' }, { nome: 'Terça', on: true, start: '09:00', end: '18:00' },
+  { nome: 'Quarta', on: true, start: '09:00', end: '18:00' }, { nome: 'Quinta', on: true, start: '09:00', end: '18:00' },
+  { nome: 'Sexta', on: true, start: '09:00', end: '18:00' }, { nome: 'Sábado', on: true, start: '09:00', end: '13:00' },
+  { nome: 'Domingo', on: false, start: '09:00', end: '13:00' },
+]
+
+function hora(hm: string): string {
+  const p = String(hm || '').split(':')
+  return String(Number(p[0] || 0)) + 'h' + (p[1] && p[1] !== '00' ? p[1] : '')
+}
 
 export default function SuportePage() {
   const WHATSAPP = '553791348869'
-  const [isOpen, setIsOpen] = useState(false)
-  const [currentTime, setCurrentTime] = useState('')
+  const [dias, setDias] = useState<Dia[]>(PADRAO)
+  const [aberto, setAberto] = useState<boolean | null>(null)
+  const [hojeIdx, setHojeIdx] = useState(-1)
 
   useEffect(function() {
-    function check() {
-      const now = new Date()
-      const hour = now.getHours()
-      const day = now.getDay()
-      const weekday = day >= 1 && day <= 5
-      const inHours = hour >= 9 && hour < 18
-      setIsOpen(weekday && inHours)
-      setCurrentTime(now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))
+    // Dia da semana de hoje no horario de Brasilia (segunda = 0)
+    try {
+      const wd = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', weekday: 'short' }).format(new Date()).slice(0, 3).toLowerCase()
+      setHojeIdx(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].indexOf(wd))
+    } catch (e) {}
+    function carregar() {
+      fetch('/api/suporte/horario', { cache: 'no-store' }).then(function(r) { return r.ok ? r.json() : null }).then(function(j) {
+        if (!j) return
+        if (Array.isArray(j.dias) && j.dias.length === 7) setDias(j.dias)
+        setAberto(!!j.aberto)
+      }).catch(function() {})
     }
-    check()
-    const interval = setInterval(check, 60000)
-    return function() { clearInterval(interval) }
+    carregar()
+    const t = setInterval(carregar, 5 * 60 * 1000)
+    return function() { clearInterval(t) }
   }, [])
 
-  return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg)', padding: '32px 24px', fontFamily: 'Inter, sans-serif' }}>
-      <div style={{ maxWidth: 500, margin: '0 auto' }}>
+  const cor = aberto ? '#16a34a' : '#b45309'
 
-        {/* Header */}
-        <div style={{ marginBottom: 28 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 6 }}>
-            <div style={{ width: 48, height: 48, background: 'linear-gradient(135deg, #16a34a, #4ade80)', borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26, color: '#fff' }}><i className="ti ti-brand-whatsapp" /></div>
-            <div>
-              <h1 style={{ fontFamily: 'Syne, sans-serif', fontSize: 22, fontWeight: 800, margin: 0 }}>WhatsApp de Suporte</h1>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
-                <div style={{ width: 8, height: 8, borderRadius: '50%', background: isOpen ? '#16a34a' : '#ef4444', animation: isOpen ? 'pulse 2s ease infinite' : 'none' }} />
-                <span style={{ fontSize: 12, fontWeight: 600, color: isOpen ? '#16a34a' : '#ef4444' }}>
-                  {isOpen ? 'Online agora' : 'Fora do horário'} · {currentTime}
-                </span>
+  return (
+    <div style={{ minHeight: '100vh', background: 'var(--bg)', padding: '28px 16px', fontFamily: 'Inter, sans-serif', boxSizing: 'border-box' }}>
+      <div style={{ maxWidth: 500, margin: '0 auto', width: '100%' }}>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
+          <div style={{ width: 48, height: 48, background: 'linear-gradient(135deg, #16a34a, #4ade80)', borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <i className="ti ti-brand-whatsapp" style={{ fontSize: 26, color: '#fff' }} />
+          </div>
+          <div>
+            <h1 style={{ fontFamily: 'Syne, sans-serif', fontSize: 22, fontWeight: 800, margin: 0 }}>Suporte</h1>
+            <div style={{ fontSize: 13, color: 'var(--muted2)', marginTop: 2 }}>Atendimento da nossa equipe pelo WhatsApp</div>
+          </div>
+        </div>
+
+        {aberto !== null && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: aberto ? 'rgba(22,163,74,0.08)' : 'rgba(180,83,9,0.08)', border: '1px solid ' + (aberto ? 'rgba(22,163,74,0.25)' : 'rgba(180,83,9,0.25)'), borderRadius: 14, padding: '14px 16px', marginBottom: 16 }}>
+            <span style={{ width: 10, height: 10, borderRadius: '50%', background: cor, flexShrink: 0 }} />
+            <div style={{ fontSize: 14, fontWeight: 700, color: cor }}>
+              {aberto ? 'Equipe online agora' : 'Fora do horário de atendimento'}
+              <div style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--muted2)', marginTop: 2 }}>
+                {aberto ? 'Pode chamar que a gente responde.' : 'Pode deixar sua mensagem: respondemos assim que a equipe voltar.'}
               </div>
             </div>
           </div>
-        </div>
-
-        {/* Status horario */}
-        <div style={{
-          background: isOpen ? 'rgba(22,163,74,0.08)' : 'rgba(239,68,68,0.08)',
-          border: '1px solid ' + (isOpen ? 'rgba(22,163,74,0.25)' : 'rgba(239,68,68,0.25)'),
-          borderRadius: 14,
-          padding: '16px 20px',
-          marginBottom: 20,
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-            <span style={{ fontSize: 20 }}>{isOpen ? '✅' : '⏰'}</span>
-            <span style={{ fontWeight: 700, fontSize: 14, color: isOpen ? '#16a34a' : '#ef4444' }}>
-              {isOpen ? 'Equipe disponível agora!' : 'Fora do horário de atendimento'}
-            </span>
-          </div>
-          <p style={{ fontSize: 13, color: 'var(--muted2)', margin: 0, lineHeight: 1.6 }}>
-            Atendimento disponível de <strong>segunda a sexta</strong>, das <strong>9h às 18h</strong>.
-            {!isOpen && (
-              <span> Fora desse horário, use o <Link href="/dashboard/chat" style={{ color: 'var(--accent)', fontWeight: 600, textDecoration: 'none' }}>Assistente IA</Link> — disponível 24h!</span>
-            )}
-          </p>
-        </div>
-
-        {/* Fora do horario - CTA IA */}
-        {!isOpen && (
-          <Link href="/dashboard/chat" style={{
-            display: 'flex', alignItems: 'center', gap: 14,
-            background: 'linear-gradient(135deg, rgba(91,78,248,0.1), rgba(91,78,248,0.04))',
-            border: '1px solid rgba(91,78,248,0.2)',
-            borderRadius: 14, padding: '16px 20px', marginBottom: 20, textDecoration: 'none',
-          }}>
-            <div style={{ fontSize: 28, flexShrink: 0 }}>🤖</div>
-            <div>
-              <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--accent2)', marginBottom: 2 }}>Assistente IA disponível agora!</div>
-              <p style={{ fontSize: 12, color: 'var(--muted2)', margin: 0 }}>Tire suas dúvidas com nossa IA treinada. Resposta imediata, 24h por dia.</p>
-            </div>
-            <i className="ti ti-arrow-right" style={{ fontSize: 18, color: 'var(--accent2)', flexShrink: 0, marginLeft: 'auto' }} />
-          </Link>
         )}
 
-        {/* Mensagem principal */}
-        <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 16, padding: '28px 24px', marginBottom: 24, boxShadow: 'var(--shadow-sm)', textAlign: 'center' }}>
-          <div style={{ fontSize: 40, marginBottom: 16 }}>💬</div>
-          <h2 style={{ fontFamily: 'Syne, sans-serif', fontSize: 20, fontWeight: 800, color: 'var(--text)', marginBottom: 10 }}>
-            Está com dúvida em alguma coisa?
-          </h2>
-          <p style={{ fontSize: 15, color: 'var(--muted2)', lineHeight: 1.7, margin: 0 }}>
-            Fale com a gente que vamos te ajudar agora.
-          </p>
+        <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 16, padding: '18px 18px 8px', marginBottom: 18, boxShadow: 'var(--shadow-sm)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 15, marginBottom: 10, color: 'var(--text)' }}>
+            <i className="ti ti-clock" style={{ fontSize: 18, color: 'var(--accent)' }} /> Horário de atendimento
+          </div>
+          {dias.map(function(d, i) {
+            const hoje = i === hojeIdx
+            return (
+              <div key={d.nome} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '9px 0', borderTop: i === 0 ? 'none' : '1px solid var(--border)', fontSize: 14, fontWeight: hoje ? 800 : 500, color: d.on ? 'var(--text)' : 'var(--muted2)' }}>
+                <span>{d.nome}{hoje ? ' · hoje' : ''}</span>
+                <span>{d.on ? hora(d.start) + ' às ' + hora(d.end) : 'Sem atendimento'}</span>
+              </div>
+            )
+          })}
+          <div style={{ fontSize: 11.5, color: 'var(--muted2)', padding: '8px 0 10px' }}>Horário de Brasília.</div>
         </div>
 
-        {/* Botao WhatsApp */}
         <a
-          href={'https://wa.me/' + WHATSAPP + '?text=Ola, preciso de suporte na Plataforma do Cristao Prospero'}
+          href={'https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent('Olá, preciso de suporte na Plataforma do Cristão Próspero')}
           target="_blank"
           rel="noreferrer"
-          style={{
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
-            background: '#16a34a', color: '#fff', fontWeight: 700, fontSize: 16,
-            padding: '16px 32px', borderRadius: 14, textDecoration: 'none',
-            boxShadow: '0 8px 20px rgba(22,163,74,0.35)', width: '100%', boxSizing: 'border-box' as const,
-          }}
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, background: '#16a34a', color: '#fff', fontWeight: 700, fontSize: 16, padding: '16px 24px', borderRadius: 14, textDecoration: 'none', boxShadow: '0 8px 20px rgba(22,163,74,0.35)', width: '100%', boxSizing: 'border-box' }}
         >
           <i className="ti ti-brand-whatsapp" style={{ fontSize: 24 }} />
-          Falar com suporte agora
+          Chamar o suporte agora
         </a>
-        <p style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'center', marginTop: 10 }}>
-          Seg–Sex · 9h às 18h · Fora do horário? <Link href="/dashboard/chat" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 600 }}>Use o Assistente IA</Link>
-        </p>
 
-        <style>{`@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(22,163,74,0.4)}50%{box-shadow:0 0 0 6px rgba(22,163,74,0)}}`}</style>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 18, fontSize: 13, color: 'var(--muted2)', lineHeight: 1.5 }}>
+          <i className="ti ti-message" style={{ fontSize: 18, color: 'var(--accent)', flexShrink: 0, marginTop: 1 }} />
+          <span>Dúvida rápida sobre a plataforma? Toque no ícone roxo <strong>Suporte online</strong>, no cantinho da tela, e fale com o Júnior a qualquer hora.</span>
+        </div>
       </div>
     </div>
   )
