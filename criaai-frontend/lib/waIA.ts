@@ -885,7 +885,7 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     // Espelhamento: fala do jeito da pessoa (tom, palavras, tamanho, emojis)
     { const perfil = blocoPerfilPessoa(linhas); if (perfil) system = system + '\n\n' + perfil }
 
-    // Junior responde com a OpenAI (gpt-4o-mini); se ela falhar, o Claude Haiku responde de reserva (lib/iaJunior.ts)
+    // Junior responde com a OpenAI (GPT-6 Luna, reserva gpt-4o-mini); se ela falhar, o Claude Haiku responde de reserva (lib/iaJunior.ts)
     const chamarModelo = async function(sys: string, temp: number) {
       const rj = await responderJunior({ system: sys, msgs, maxTokens: 700, variar: temp > 0.4, timeoutMs: 22000 })
       return { ok: rj.ok, status: rj.status, j: { error: rj.via + ' ' + rj.motivo }, texto: rj.texto }

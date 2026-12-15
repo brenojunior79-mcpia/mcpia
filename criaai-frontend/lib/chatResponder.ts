@@ -112,7 +112,7 @@ export async function responderChatDoAluno(p: { db: any; userId: string; email: 
       }
     }
 
-    // Junior responde com a OpenAI (gpt-4o-mini); se ela falhar, o Claude Haiku responde de reserva (lib/iaJunior.ts)
+    // Junior responde com a OpenAI (GPT-6 Luna, reserva gpt-4o-mini); se ela falhar, o Claude Haiku responde de reserva (lib/iaJunior.ts)
     const rj = await responderJunior({ system: systemContent, msgs: apiMessages, maxTokens: 800, timeoutMs: 40000 })
     let reply: string = rj.texto
     // Anti-repeticao (igual ao WhatsApp): nao manda de novo o que o Junior ja disse nesta conversa

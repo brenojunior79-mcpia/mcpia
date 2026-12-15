@@ -1,4 +1,4 @@
-// "Cerebro" do Junior: gera a resposta com a OpenAI (gpt-4o-mini), que e a principal.
+// "Cerebro" do Junior: gera a resposta com a OpenAI (GPT-6 Luna desde 15/12/2026; o gpt-4o-mini fica de reserva), que e a principal.
 // Se a OpenAI falhar (sem credito, fora do ar), o Claude Haiku (Anthropic) responde de reserva.
 // Se as DUAS falharem, o Breno recebe um aviso no celular (no maximo um a cada 2 horas) para conferir os creditos.
 import Anthropic from '@anthropic-ai/sdk'
@@ -56,16 +56,39 @@ function arrumar(msgs: MsgJunior[]): Anthropic.MessageParam[] {
   return out
 }
 
+// Modelo da OpenAI (ordem do Breno, 15/12/2026): GPT-6 Luna, mais novo, mais esperto e mais barato que o gpt-4o-mini
+// (que a OpenAI desliga em 14/01/2027). Se o Luna recusar o pedido (nome ou parametro nao aceito), o gpt-4o-mini responde.
+export const MODELO_OPENAI = 'gpt-6-luna'
+const MODELO_OPENAI_RESERVA = 'gpt-4o-mini'
+
 async function viaOpenAI(system: string, msgs: MsgJunior[], maxTokens: number, temperatura: number, timeoutMs: number): Promise<RespostaJunior> {
+  const inicio = Date.now()
+  const novo = await chamarOpenAI(MODELO_OPENAI, system, msgs, maxTokens, temperatura, timeoutMs)
+  if (novo.ok) return novo
+  // Sem credito ou fora do ar: o modelo antigo tambem falharia (vai para o Claude de reserva)
+  if (novo.status === 401 || novo.status === 429 || novo.status === 0 || novo.status >= 500) return novo
+  console.error('[junior-ia] ' + MODELO_OPENAI + ' falhou (' + novo.status + ' ' + novo.motivo.slice(0, 160) + '); usando ' + MODELO_OPENAI_RESERVA)
+  const resto = Math.max(5000, timeoutMs - (Date.now() - inicio))
+  return chamarOpenAI(MODELO_OPENAI_RESERVA, system, msgs, maxTokens, temperatura, resto)
+}
+
+async function chamarOpenAI(modelo: string, system: string, msgs: MsgJunior[], maxTokens: number, temperatura: number, timeoutMs: number): Promise<RespostaJunior> {
   try {
+    // Modelos novos usam max_completion_tokens (com folga para o raciocinio interno; o tamanho da resposta e controlado pelo prompt)
+    // e so aceitam a temperatura padrao
+    const corpo: any = modelo === MODELO_OPENAI_RESERVA
+      ? { model: modelo, messages: [{ role: 'system', content: system }, ...msgs], max_tokens: maxTokens, temperature: temperatura }
+      : { model: modelo, messages: [{ role: 'system', content: system }, ...msgs], max_completion_tokens: Math.max(maxTokens * 3, 2500) }
     const r = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + process.env.OPENAI_API_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: 'gpt-4o-mini', messages: [{ role: 'system', content: system }, ...msgs], max_tokens: maxTokens, temperature: temperatura }),
+      body: JSON.stringify(corpo),
       signal: AbortSignal.timeout(timeoutMs),
     })
     const j: any = await r.json().catch(function() { return null })
     const texto = String(j?.choices?.[0]?.message?.content || '').trim()
+    // Respondeu mas sem texto (ex.: gastou tudo raciocinando): conta como falha "400" para tentar o modelo reserva
+    if (r.ok && !texto) return { ok: false, texto: '', status: 400, motivo: 'sem texto (' + String(j?.choices?.[0]?.finish_reason || '') + ')', via: 'openai' }
     return { ok: r.ok && !!texto, texto, status: r.status, motivo: r.ok ? '' : JSON.stringify(j?.error || '').slice(0, 300), via: 'openai' }
   } catch (e: any) {
     return { ok: false, texto: '', status: 0, motivo: String(e?.message || e).slice(0, 200), via: 'openai' }
