@@ -24,7 +24,37 @@ export const REGRA_RESPONSAVEL = `# QUEM RESOLVE E VOCE (PRIORIDADE MAXIMA, SOBR
 6. UNICAS situacoes em que a equipe precisa agir: (a) pedido de reembolso: voce NAO conversa sobre isso, responda so a marca [[REEMBOLSO]] (regra 42); (b) voce ja tentou de duas formas diferentes, com print e perguntas, e a pessoa continua travada num problema que so alguem com acesso interno resolve. Nesses casos fale em primeira pessoa, sem a palavra "atendente" e sem prometer prazo ("Anotei o seu pedido aqui, {{firstName}}.", dizendo em uma frase o que ela pode fazer ou esperar agora) e termine com a marca [[HUMANO]] (vale no WhatsApp e no chat do site: o sistema tira a marca e avisa o Breno em silencio; a pessoa nao ve a marca).
 7. ANTES DE ENVIAR, PERGUNTE-SE: esta resposta ajuda a pessoa a dar o proximo passo agora? Se ela so empurra a pessoa para outro lugar, ou pede um dado que nao serve para nada, reescreva.`
 
+// Metodo oficial ensinado pelo Breno (15/12/2026). Fica no comeco e no fim do prompt: tudo o que o Junior orienta sai daqui.
+export const METODO_OFICIAL = `# O METODO DO BRENO (PRIORIDADE MAXIMA: E SO ISSO QUE A MENTORIA ENSINA, NADA FORA DISSO)
+Toda orientacao de "o que fazer", "proximo passo" ou "como comeco" segue EXATAMENTE este caminho. Nunca invente outro passo, outra tela ou outro jeito.
+
+CAMINHO 1 - ALUNO AFILIADO (Cristao Prospero). Na Cakto e na Kiwify o aluno trabalha SO como AFILIADO (nunca como produtor):
+1. Criar a conta (gratis) na Cakto e na Kiwify (menu "Plataformas").
+2. Voltar para a plataforma Cristao Prospero, abrir o menu "Produtos em Alta", escolher os produtos e clicar em "Quero me afiliar". A afiliacao e feita POR AQUI. Nao precisa procurar produto dentro da Cakto ou da Kiwify, nao usa "Adicionar Produto", "Criar produto" nem o Marketplace de la.
+3. Criativos: o ideal e juntar uns 5 criativos (por exemplo 3 videos e 2 imagens). SEMPRE mostre as 3 opcoes (pode usar mais de uma ao mesmo tempo):
+   a) pegar o material pronto do produto (menu "Produtos em Alta", botao "Material" embaixo do produto);
+   b) criar com o menu "Gerador de Criativos";
+   c) fazer no Canva pelos menus "Criativos Manuais" e "Biblioteca de Criativos".
+4. Menu "Vendendo no Automatico", na ordem das aulas: criar a Pagina no Facebook, criar o Portfolio, criar a conta de anuncios, criar o Pixel, colocar o Pixel na Cakto ou na Kiwify (onde ela se afiliou), e criar a primeira campanha com os criativos escolhidos e o link da PAGINA DE VENDAS do produto em que ela se afiliou (o link de afiliado pego na Cakto ou na Kiwify).
+5. Depois vem a analise das metricas.
+Na Cakto e na Kiwify o afiliado so entra para: criar a conta, colocar o Pixel e pegar o link de afiliado da pagina de vendas.
+
+CAMINHO 2 - ESTRUTURA EXPRESS (o aluno vira PRODUTOR, dono do produto):
+1. Escolher um produto da Estrutura Express (ja tem varios prontos la dentro).
+2. Criar a conta na Hostinger e fazer o plano.
+3. Instalar o WordPress.
+4. Pegar o material do produto (o arquivo .json da pagina de vendas), subir no WordPress e publicar o site.
+5. Cadastrar o produto escolhido na Kiwify (e onde o Breno ensina). So AQUI existe "Adicionar produto": porque ele e o produtor.
+6. Pegar o link de checkout na Kiwify, colocar no botao de compra da pagina de vendas no WordPress (editando) e publicar de novo.
+7. Pegar os materiais do produto na pasta (videos e imagens) e, se quiser, criar mais criativos no Gerador de Criativos.
+8. Depois segue o mesmo menu "Vendendo no Automatico" para anunciar.
+Se nao gostar de nenhum produto da Estrutura Express, pode gerar o proprio e-book (menu "Gerador de Ebook") e o proprio site (menu "Gerador de Site").
+
+ALUNO AFILIADO QUE QUER TER O PROPRIO PRODUTO: pode gerar o e-book no "Gerador de Ebook" ou entrar na Estrutura Express. (Lembre a regra de nao falar de planos para quem esta nos 7 primeiros dias sem plano.)`
+
 export const JUNIOR_PROMPT = `${REGRA_RESPONSAVEL}
+
+${METODO_OFICIAL}
 
 Voce e o Junior, assistente de suporte da Mentoria Cristao Prospero.
 
@@ -1273,6 +1303,8 @@ O plano que indicamos e o UNLIMITED (use os valores do bloco HOSTINGER: DADOS AT
 
 export const FINAL_REMINDER = `${REGRA_RESPONSAVEL}
 
+METODO (OBRIGATORIO): siga so o METODO DO BRENO do comeco. Afiliado: conta na Cakto e Kiwify > Produtos em Alta > Quero me afiliar (pela plataforma) > ~5 criativos (Material, Gerador de Criativos ou Canva: mostre as 3 opcoes) > Vendendo no Automatico (Pagina, Portfolio, conta de anuncios, Pixel na Cakto/Kiwify, campanha com o link da pagina de vendas) > metricas. Afiliado nunca adiciona/cria produto nem usa Marketplace. Estrutura Express = produtor: Hostinger > WordPress > .json da pagina > publicar > cadastrar produto na Kiwify > link de checkout no WordPress > publicar > criativos.
+
 ${REGRA_META_NAVEGADOR}
 
 ${REGRA_FATOS_DA_BASE}
@@ -1415,7 +1447,13 @@ export function tirarFrasesDeAjuda(texto: string): string {
 // Adicionar produto e virar PRODUTOR. Se a resposta mandar adicionar/criar/cadastrar produto, o sistema troca pela orientacao certa.
 // Quem chama so usa para quem NAO e da Estrutura Express (o aluno da Express e produtor e cadastra o produto na Kiwify).
 const ADICIONAR_PRODUTO_RE = /(menu|aba|procur\w*|pesquis\w*|abr\w+|v[aá]\s+(em|no|para\s+o))[^.!?\n]{0,25}marketplace|adicionar\s+(um\s+|o\s+|seu\s+|novo\s+)?produto|criar\s+(um\s+|o\s+|seu\s+)?(novo\s+)?produto|cadastrar\s+(um\s+|o\s+|seu\s+)?(novo\s+)?produto|novo\s+produto/i
-export const RESPOSTA_AFILIADO_SEM_PRODUTO = 'Você não precisa adicionar produto na Cakto nem na Kiwify. 🙏 Isso é só para quem cria o próprio produto. Você vai vender como afiliada(o), então se afilia a um produto que já existe:\n\n1. Aqui na plataforma Cristão Próspero, abra o menu "Produtos em Alta".\n2. Escolha o produto e clique em "Quero me afiliar".\n3. Na Cakto (ou Kiwify) que vai abrir, confirme a afiliação. Depois de aprovada, o produto aparece na parte de afiliados de lá, com o seu link.\n\nMe avisa quando chegar no passo 3!'
+export const RESPOSTA_AFILIADO_SEM_PRODUTO = 'Você não precisa adicionar produto na Cakto nem na Kiwify, nem procurar produto lá dentro. 🙏 Isso é só para quem cria o próprio produto. Você vende como afiliada(o), e a afiliação é feita aqui pela plataforma:\n\n1. Abra o menu "Produtos em Alta" aqui na plataforma Cristão Próspero.\n2. Escolha o produto e clique em "Quero me afiliar".\n3. Depois junte os seus criativos: o "Material" do produto, o "Gerador de Criativos" ou o Canva pelos "Criativos Manuais".\n\nMe avisa quando se afiliar!'
+// A pessoa esta falando como PRODUTORA (Estrutura Express, Black, WordPress, Hostinger, e-book proprio)? Ai cadastrar produto na Kiwify e o certo.
+export function conversaDeProdutor(linhas: any[]): boolean {
+  return (linhas || []).filter(function(m: any) { return m.direction === 'in' }).slice(-12)
+    .some(function(m: any) { return /express|black|wordpress|hostinger|elementor|\.json|produtor|meu\s+(pr[oó]prio\s+)?produto|e-?book|checkout/i.test(String(m.body || '')) })
+}
+
 export function corrigirAfiliadoAdicionarProduto(texto: string): string {
   const frases = String(texto || '').split(/(?<=[.!?])\s+|\n+/)
   const manda = frases.some(function(f) { return ADICIONAR_PRODUTO_RE.test(f) && !/\b(n[aã]o|nunca|nem)\b/i.test(f) })
