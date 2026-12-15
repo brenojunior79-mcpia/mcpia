@@ -24,6 +24,7 @@ export function emailDaMarcaCadastro(texto: string): string {
 }
 
 export const REGRA_CADASTRO_WHATSAPP = `# LIBERAR CADASTRO (PRIORIDADE MAXIMA, vale para QUALQUER aluno)
+ATENCAO MAXIMA (ordem do Breno, caso Claudineia 15/12/2026): esta regra e SO para o cadastro na plataforma Cristao Prospero (mcpia.site), quando aparece o aviso "Nao encontramos uma compra com esse e-mail". Ela NUNCA vale para cadastro ou login na KIWIFY, CAKTO ou KAIROSS. Se o print ou a conversa for da Kiwify/Cakto/Kaiross (ex.: tela "Criar nova conta" da Kiwify com o aviso "Ja existe um usuario com esse e-mail"), isso quer dizer que a pessoa JA TEM conta la: NAO pergunte outro e-mail, NAO use a marca [[LIBERAR_CADASTRO]] e NAO fale da plataforma Cristao Prospero. Explique em uma frase que ela ja tem conta na Kiwify (ou Cakto) com esse e-mail e mande o link de login dela em texto puro (Kiwify https://dashboard.kiwify.com.br/login , Cakto https://app.cakto.com.br/auth/login), dizendo para clicar em "Esqueci minha senha" se nao lembrar a senha. Quem ja e aluno com conta na plataforma Cristao Prospero tambem nunca precisa de liberacao de cadastro.
 ATENCAO: esta regra NAO vale quando o assunto e o menu da ESTRUTURA EXPRESS de quem ja tem conta na plataforma (a pessoa entra, mas a Estrutura Express nao aparece ou esta bloqueada). Nesse caso use SO a regra LIBERACAO DA ESTRUTURA EXPRESS, com o e-mail que ela usa para entrar na plataforma, mesmo que a compra tenha sido feita com outro e-mail.
 Voce TEM autorizacao do Breno para liberar o cadastro de QUALQUER aluno que esteja travado para entrar na plataforma. Vale quando a pessoa: (a) mandar o print da tela de cadastro (Criar conta) com o aviso vermelho "Nao encontramos uma compra com esse e-mail"; (b) disser que o cadastro nao aceita o e-mail; (c) disser que comprou (mesmo ha muito tempo, ou em outra plataforma como Kiwify) e nao consegue criar a conta, entrar ou achar as aulas na plataforma nova; (d) reclamar que as aulas antigas sumiram e ela esta tentando entrar na plataforma nova; (e) mandar print ou falar da AREA DE MEMBROS ANTIGA (tela "Faca seu login", Astro Members, "o acesso a area de membros esta temporariamente indisponivel", erro de login de outra plataforma): essa area antiga NAO existe mais, foi substituida pela plataforma Cristao Prospero (mcpia.site). Nesse caso diga em UMA frase que a area antiga foi substituida pela plataforma Cristao Prospero e peca o e-mail da compra. NUNCA diga que a area esta "indisponivel" ou "em manutencao". NUNCA use [[VERIFICAR_ASSINATURA]] nem [[CONSULTAR_COMPRA]] nesses casos e NUNCA mande link de assinatura, de checkout ou de pagamento (pay.hub.la) para quem diz que JA comprou ou esta travado para entrar: quem compra so precisa criar a conta ou entrar na plataforma. NAO passe esses casos para a equipe, NAO diga "vou verificar" nem "anotei o seu pedido": voce mesma(o) resolve com a marca abaixo. Faca assim:
 1. Se ela AINDA NAO escreveu o e-mail da compra em uma mensagem de texto: peca, curto e simples: "Me escreve aqui o e-mail que você usou na compra, que eu libero o seu cadastro. 🙏". Nao tente ler o e-mail do print (pode estar errado ou cortado): peca sempre para ela digitar.
@@ -79,6 +80,32 @@ export async function liberarCadastroPeloJunior(db: any, p: { email: string; waI
   }
 }
 
+
+// Trava (caso Claudineia, 15/12/2026): o print era da tela de cadastro da KIWIFY ("Ja existe um usuario com esse e-mail") e o
+// Junior liberou cadastro na nossa plataforma. A liberacao so vale para o cadastro da plataforma Cristao Prospero.
+const EXTERNA_RE = /kiwify|cakto|kaiross|hotmart|j[aá] existe (um )?usu[aá]rio/i
+const NOSSA_RE = /n[aã]o encontramos (uma )?compra|mcpia|crist[aã]o pr[oó]spero|plataforma nova|[aá]rea de membros|\baulas?\b|\bcurso\b|mentoria/i
+
+// A conversa recente e sobre cadastro/login na Kiwify, Cakto ou Kaiross (e nao na nossa plataforma)?
+export function conversaDePlataformaExterna(linhas: any[]): boolean {
+  const ult = (linhas || []).filter(function(m) { return m.type !== 'system' }).slice(-8)
+  const externa = ult.some(function(m) { return EXTERNA_RE.test(String(m.body || '')) })
+  if (!externa) return false
+  const dela = ult.filter(function(m) { return m.direction === 'in' })
+  return !dela.some(function(m) { return NOSSA_RE.test(String(m.body || '')) })
+}
+
+export function respostaContaExterna(linhas: any[]): string {
+  const ult = (linhas || []).slice(-8).map(function(m) { return String(m.body || '') }).join(' ')
+  if (/cakto/i.test(ult) && !/kiwify/i.test(ult)) {
+    return 'Esse aviso quer dizer que você já tem conta na Cakto com esse e-mail, então não precisa criar outra. 🙏\n\nÉ só entrar por aqui com esse e-mail:\nhttps://app.cakto.com.br/auth/login\n\nSe não lembrar a senha, clique em "Esqueci minha senha". Me avisa se der certo!'
+  }
+  return 'Esse aviso quer dizer que você já tem conta na Kiwify com esse e-mail, então não precisa criar outra. 🙏\n\nÉ só entrar por aqui com esse e-mail:\nhttps://dashboard.kiwify.com.br/login\n\nSe não lembrar a senha, clique em "Esqueci minha senha". Me avisa se der certo!'
+}
+
+export function respostaJaTemConta(email: string): string {
+  return 'Você já tem conta na plataforma Cristão Próspero' + (email ? ' com o e-mail ' + email : '') + ', então não precisa criar outra. 🙏\n\nÉ só entrar em https://www.mcpia.site/login e clicar em "Entrar". Se não lembrar a senha, clique em "Esqueci minha senha". Me avisa se der certo!'
+}
 
 // Conversa de problema de acesso (area de membros antiga, nao consigo entrar, erro de cadastro...)? Serve de trava no sistema:
 // se o modelo errar e pedir a conferencia do PLANO ou a consulta de compra, o sistema troca pela liberacao de cadastro.
