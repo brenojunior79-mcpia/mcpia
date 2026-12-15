@@ -209,7 +209,7 @@ export default function PlataformasPage() {
           <div>
             <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--accent2)', marginBottom: 4 }}>Como comecar?</div>
             <p style={{ fontSize: 13, color: 'var(--muted2)', margin: 0, lineHeight: 1.6 }}>
-              1. Crie sua conta gratuita em cada plataforma · 2. Acesse o marketplace de afiliados · 3. Escolha os produtos em alta e gere seu link · 4. Use a plataforma para criar os criativos e vender!
+              1. Crie sua conta gratuita na Cakto e na Kiwify · 2. Volte aqui e abra o menu Produtos em Alta · 3. Escolha o produto e toque em “Quero me afiliar” · 4. Junte os seus criativos e comece a vender!
             </p>
           </div>
         </div>

@@ -18,7 +18,7 @@ const blocks = [
       {
         id: 2,
         title: 'Criando pagina',
-        description: 'Passo a passo para criar sua pagina de vendas antes de comecar a anunciar.',
+        description: 'Passo a passo para criar a sua Pagina do Facebook, que aparece nos seus anuncios.',
         videoId: '1133546045',
         icon: '🖥️',
       },

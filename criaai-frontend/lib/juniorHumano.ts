@@ -31,6 +31,30 @@ const REMOVER_SEMPRE: RegExp[] = [
   /^am(a|ã)nh(a|ã)\s+estarei/i,
 ]
 
+// Aberturas de robo que muitas vezes vem coladas com a instrucao ("Obrigada por compartilhar, agora toque em X.").
+// Ordem do Breno (15/12/2026): pessoa de verdade nao agradece cada print nem pede desculpa "pela confusao" toda hora.
+// Sai so a abertura (ate a primeira virgula, dois-pontos ou travessao); se a frase for so isso, sai a frase inteira.
+const ABERTURAS_FRASE: RegExp[] = [
+  /^(muito\s+)?(obrigad[oa]|agrade[cç]o|valeu)\s+(por|pela|pelo)\s+(me\s+)?(ter\s+)?(a\s+|o\s+|sua\s+|seu\s+|essa\s+|esse\s+)?(imagem|print|foto|captura|envi|compartilh|mandar|informa|detalhe|explica|paci[eê]ncia|retorno|mensagem|audio|[aá]udio)/i,
+  /^(vi|recebi|olhei)\s+(a|o|sua|seu)\s+(imagem|print|foto|captura)\b/i,
+  /^(?:(?:ah|opa|ops|oops|nossa|poxa|eita)[,!.]?\s+)?(?:me\s+)?(?:desculp\w*|perd[aã]o|perdoe|sinto\s+muito|pe[cç]o\s+desculpas?)\b[^.!?\n]{0,40}(?:confus|mal[- ]entendid|transtorno|inconvenien|demora|engano|equivoc)/i,
+  /^(eu\s+)?(entendo|compreendo)\s+(a\s+|o\s+)?(sua\s+|seu\s+)?(frustra|preocupa|d[uú]vida|situa|desconforto|chateac|irrita|ang[uú]stia)/i,
+  /^entendi\s+(a\s+|o\s+)?(sua\s+|seu\s+)?(preocupa|frustra|d[uú]vida|situa|confus)/i,
+]
+// Tira a abertura de robo do comeco da frase. Devolve '' quando a frase era so a abertura.
+function semAberturaDeRobo(frase: string): string {
+  let x = String(frase || '').trim()
+  for (let volta = 0; volta < 2; volta++) {
+    const solto = x.replace(EMOJI_QUALQUER, '').trim()
+    if (!ABERTURAS_FRASE.some(function(r) { return r.test(solto) })) return x
+    const m = x.match(/^[^,;:\u2013\u2014!]{2,140}?(?:[,;:\u2013\u2014!]|\s-\s)\s*(.+)$/)
+    if (!m || m[1].replace(EMOJI_QUALQUER, '').trim().length < 8) return ''
+    x = m[1].trim()
+    x = x.charAt(0).toUpperCase() + x.slice(1)
+  }
+  return x
+}
+
 // So depois da primeira mensagem da conversa
 const REMOVER_SE_JA_FALOU: RegExp[] = [
   /^deus\s+aben[cç]oe/i,
@@ -78,7 +102,27 @@ export function humanizarResposta(texto: string, opts?: { jaFalou?: boolean; jaP
       if (!linha.trim() || /\[\[[A-Z_]+/.test(linha) || /https?:\/\//i.test(linha) && frases(linha).length === 1) { saida.push(linha); if (linha.trim()) primeira = false; continue }
       const mantidas: string[] = []
       let tirou = false
-      for (let f of frases(linha)) {
+      // "1. Acesse X." vira uma frase so (antes o "1." ficava sozinho quando a frase do passo era cortada)
+      const fs0 = frases(linha)
+      const fsJ: string[] = []
+      for (let k = 0; k < fs0.length; k++) {
+        if (/^\s*\d{1,2}\s*[.)\-]\s*$/.test(fs0[k]) && k + 1 < fs0.length) { fsJ.push(fs0[k].trim() + ' ' + fs0[k + 1].trim()); k++ }
+        else fsJ.push(fs0[k])
+      }
+      for (let f of fsJ) {
+        const ehPasso = /^\s*\d{1,2}\s*[.)\-]\s+\S/.test(f)
+        if (ehPasso) {
+          // Passo numerado nunca some inteiro: so sai o "me avise quando fizer" do fim
+          const semAviso = tirarPedidoDeAvisoDoPasso(f.trim())
+          if (semAviso.replace(/^\s*\d{1,2}\s*[.)\-]\s*/, '').trim().length >= 4) mantidas.push(semAviso)
+          else tirou = true
+          continue
+        }
+        {
+          const semAb = semAberturaDeRobo(f)
+          if (!semAb) { tirou = true; continue }
+          f = semAb
+        }
         const x = f.trim()
         const solto = x.replace(EMOJI_QUALQUER, '').trim()
         if (!solto) { if (!tirou) mantidas.push(x); continue }
@@ -87,6 +131,10 @@ export function humanizarResposta(texto: string, opts?: { jaFalou?: boolean; jaP
         if (jaFalou && REMOVER_SE_JA_FALOU.some(function(r) { return r.test(solto) })) { tirou = true; continue }
         if (jaPerg && /(como\s+(est[aã]o|est[aá])\s+(indo\s+)?(as\s+aulas|a\s+plataforma)|(como\s+)?voc[eê]\s+est[aá]\s+indo\s+(l[aá]\s+)?na\s+plataforma|j[aá]\s+conseguiu\s+acessar)/i.test(solto)) continue
         if (/^no\s+entanto,?\s+posso\s+ajudar\s+apenas/i.test(solto)) { mantidas.push('Isso foge do que eu consigo te ajudar por aqui. Se for sobre a mentoria, pode falar.'); continue }
+        {
+          const semParece = f.trim().replace(/^(?:(?:eu\s+)?vejo\s+que|pelo\s+que\s+(?:vejo|vi|aparece)(?:\s+(?:na|no)\s+(?:sua\s+|seu\s+)?(?:imagem|print|foto|tela))?|parece\s+que|pela\s+(?:imagem|foto)|pelo\s+print|na\s+(?:imagem|foto)\s+que\s+voc[eê]\s+(?:mandou|enviou))\s*,?\s+/i, '')
+          if (semParece !== f.trim() && semParece.length >= 8) f = semParece.charAt(0).toUpperCase() + semParece.slice(1)
+        }
         if (primeira && mantidas.length === 0) {
           const semAbertura = x.replace(ABERTURA, '')
           if (semAbertura !== x) { if (!semAbertura.replace(EMOJI_QUALQUER, '').trim()) { tirou = true; continue }; f = semAbertura.charAt(0).toUpperCase() + semAbertura.slice(1) }
@@ -95,7 +143,7 @@ export function humanizarResposta(texto: string, opts?: { jaFalou?: boolean; jaP
       }
       if (mantidas.length) { saida.push(mantidas.join(' ')); primeira = false }
     }
-    t = saida.join('\n').replace(/\n{3,}/g, '\n\n').trim()
+    t = umaPerguntaSo(saida.join('\n').replace(/\n{3,}/g, '\n\n').trim())
     // 3) emojis: sem os de enfeite e no maximo 2 por mensagem
     t = t.replace(EMOJIS_ENFEITE, '')
     let n = 0
@@ -128,6 +176,81 @@ export function semNomeSoltoNoComeco(texto: string, nome?: string): string {
 // Regra de estilo para o prompt do modelo (o filtro acima e a rede de seguranca)
 export const REGRA_ESTILO_HUMANO = `JEITO DE PESSOA, NAO DE ROBO (PRIORIDADE MAXIMA): escreva como uma pessoa de verdade no WhatsApp. NUNCA use estas frases de IA nem parecidas: "Fico feliz em saber...", "Que bom que...", "Que bom!", "Estou aqui para ajudar", "Estarei aqui para te ajudar", "Qualquer duvida, estou a disposicao", "Pode me chamar quando quiser", "Espero ter ajudado", "Conte comigo", "Vamos juntos", "Vamos resolver isso", "Vamos la", "Sem problemas", "Claro, vou te ajudar", "Com certeza!", "Otima pergunta", "Compreendo", "Entendi, obrigado por me contar", "Parece que voce esta compartilhando...", "Como posso te ajudar com..." (so "Como posso te ajudar?" sozinho, na saudacao da regra 24, e permitido), "Um momento, por favor", "Ate mais", "Aqui estao algumas sugestoes". Nao abra a resposta com "Perfeito!", "Otimo!", "Entendi!", "Certo!" nem com o nome da pessoa (excecao: a saudacao da regra 24, "Ola, Nome, tudo bem? Como posso te ajudar?", quando a pessoa so cumprimentou). Va direto ao assunto (responda o que ela disse e mande o proximo passo ou a pergunta). Nao se despeca em toda mensagem e nao repita "Deus abencoe" nem "A paz do Senhor" depois da primeira mensagem. Nao repita uma pergunta que ja fez (ex.: "como estao indo as aulas?"). No maximo 1 emoji por mensagem e nunca emoji de festa (✨🎉🚀💪). Nao peca para a pessoa avisar que fez o passo; mande so o passo. NAO REPITA: nunca mande de novo uma pergunta, oferta ou frase que voce ja mandou nesta conversa (por exemplo a mesma oferta de desconto). Releia o que a pessoa acabou de dizer e responda a ISSO. Se ela contou um problema (doenca, cirurgia, sem dinheiro, sem condicoes, afastada do trabalho, familia doente), acolha em uma frase humana (por exemplo desejando melhoras) e deixe a porta aberta ("quando voce estiver melhor, e so me chamar"), sem insistir na oferta.`
 
+// Uma pergunta por mensagem (regras 20 e 44): se vierem duas ou mais perguntas, fica so a primeira.
+// Pergunta = frase terminada em "?" (o "?" dentro de link nao conta).
+export function umaPerguntaSo(texto: string): string {
+  const t = String(texto || '')
+  try {
+    const ehPergunta = function(fr: string) {
+      const x = fr.replace(EMOJI_QUALQUER, '').trim()
+      return /\?\)?\s*$/.test(x) && !/,\s*(certo|n[eé]|ok|t[aá]|tudo\s+bem|combinado)\s*\?\)?\s*$/i.test(x)
+    }
+    const dependeDaPergunta = /^(assim|dessa\s+forma|desse\s+jeito|com\s+isso|sabendo\s+disso|isso\s+(vai\s+)?(me\s+)?ajud)/i
+    const generica = /em\s+qu(e|al)\s+(etapa|tela|parte|passo|ponto)|onde\s+voc[eê]\s+(est[aá]|parou)/i
+    const linhas = t.split('\n')
+    const todas: string[] = []
+    linhas.forEach(function(linha) { if (linha.trim() && !/\[\[[A-Z_]+/.test(linha)) frases(linha).forEach(function(fr) { if (ehPergunta(fr)) todas.push(fr.trim()) }) })
+    if (todas.length < 2) return t
+    // Fica a primeira pergunta especifica; "em qual etapa/tela voce esta?" so fica se nao houver outra
+    const fica = todas.find(function(p) { return !generica.test(p) }) || todas[0]
+    let usada = false
+    let acabouDeTirar = false
+    const saida = linhas.map(function(linha) {
+      if (!linha.trim() || /\[\[[A-Z_]+/.test(linha)) return linha
+      const ficam: string[] = []
+      for (const fr of frases(linha)) {
+        if (ehPergunta(fr)) {
+          if (usada || fr.trim() !== fica) { acabouDeTirar = true; continue }
+          usada = true
+        } else if (acabouDeTirar && dependeDaPergunta.test(fr.trim())) { acabouDeTirar = false; continue }
+        acabouDeTirar = false
+        ficam.push(fr.trim())
+      }
+      return ficam.join(' ')
+    })
+    const r = saida.join('\n').replace(/\n{3,}/g, '\n\n').trim()
+    return r.replace(EMOJI_QUALQUER, '').replace(/\s/g, '').length >= 3 ? r : t
+  } catch (e) { return t }
+}
+
+// Tira so o pedaco "e me avise quando estiver la" / ", quando fizer me conta" de dentro de um passo (o passo continua).
+export function tirarPedidoDeAvisoDoPasso(frase: string): string {
+  const f = String(frase || '')
+  if (PAGAMENTO.test(f)) return f
+  const r = f
+    .replace(/\s*(?:,|;|\be\b)?\s*(?:depois\s+)?me\s+(?:avis[ae]|conta|fala|diz|chama)\b[^.!?\n]*([.!?]?)\s*$/i, '$1')
+    .replace(/\s*(?:,|;|\be\b)?\s*(?:quando|assim\s+que|depois\s+que)\b[^.!?\n]{0,60}\bme\s+(?:avis|conta|fala|diz)\w*[^.!?\n]*([.!?]?)\s*$/i, '$1')
+    .trim()
+  return /[.!?:]$/.test(r) ? r : r + '.'
+}
+
+// Resposta quebrada pelos filtros (casos reais de 15/12/2026): "Siga estes passos:" sem os passos, "Isso pode acontecer por algumas razoes. 1."
+export function respostaQuebrada(texto: string): boolean {
+  const t = String(texto || '').replace(/\[\[[^\]]*\]\]/g, ' ').replace(EMOJI_QUALQUER, '').trim()
+  if (!t) return false
+  if (/:\s*$/.test(t)) return true
+  if (/(^|\n|\s)\d{1,2}\s*[.)\-]?\s*$/.test(t)) return true
+  if (/(^|\n)\s*\d{1,2}\s*[.)\-]?\s*(\n|$)/.test(t)) return true
+  return false
+}
+
+// Conserta o que der: tira o numero solto e a ultima linha que so anuncia uma lista ("Siga estes passos:").
+// Devolve '' quando nao sobra nada que preste (quem chama pede outra resposta ou avisa a equipe).
+export function consertarQuebrada(texto: string): string {
+  const marcas = (String(texto || '').match(/\[\[[^\]]*\]\]/g) || [])
+  let t = String(texto || '').replace(/\[\[[^\]]*\]\]/g, ' ')
+  for (let i = 0; i < 4; i++) {
+    const antes = t
+    t = t.replace(/(^|\n)\s*\d{1,2}\s*[.)\-]?\s*(?=\n|$)/g, '$1')
+    t = t.replace(/\s+\d{1,2}\s*[.)\-]?\s*$/, '')
+    t = t.replace(/(^|\n|[.!?]\s+)[^.!?\n]*:\s*$/, '$1')
+    t = t.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim()
+    if (t === antes) break
+  }
+  if (t.replace(EMOJI_QUALQUER, '').replace(/\s/g, '').length < 15) return ''
+  return (t + (marcas.length ? ' ' + marcas.join(' ') : '')).trim()
+}
+
 // ---- Anti-repeticao: o Junior nao manda de novo o que ja mandou na conversa ----
 function tokens(s: string): string[] {
   return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\[\[[^\]]*\]\]/g, ' ').replace(/https?:\/\/\S+/g, ' ').replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(function(w) { return w.length > 2 })
@@ -140,6 +263,13 @@ function parecidos(a: string[], b: string[]): boolean {
   ka.forEach(function(w) { if (B[w]) inter++ })
   const uniao = ka.length + kb.length - inter
   return uniao > 0 && inter / uniao >= 0.75
+}
+
+// A pessoa nao entendeu ou pediu de novo ("??", "que passos?", "nao entendi", "nao veio o link")? Ai repetir (com calma) e o certo.
+export function pessoaPediuDeNovo(mensagensNovas: string[]): boolean {
+  const t = (mensagensNovas || []).join(' \n ').trim()
+  if (!t) return false
+  return /^[\s?!.]+$/.test(t) || /n[aã]o\s+entendi|n[aã]o\s+(veio|chegou|apareceu|mandou)|que(ais)?\s+passos?|qual\s+passo|como\s+assim|cad[eê]|oi\s*\?|repete|de\s+novo|explica\s+(melhor|de\s+novo|direito)|n[aã]o\s+t[oô]\s+entendendo|n[aã]o\s+estou\s+entendendo|onde\s+(est[aá]|fica|t[aá])\s+(o|a|os|as)\s/i.test(t)
 }
 
 // Tira do texto os paragrafos que repetem algo que o assistente ja disse. todoRepetido = nada novo sobrou.
@@ -157,6 +287,9 @@ export function tirarRepetido(texto: string, anteriores: string[]): { texto: str
     }
     const sobra = novos.filter(function(p) { return p }).join('\n\n').trim()
     if (!repetiu) return { texto: texto, todoRepetido: false, repetiu: false }
+    // Caso real (15/12/2026): sobrava so "Siga estes passos:" e os passos sumiam. Se o que sobra termina em dois-pontos
+    // (ou e so uma introducao curta), manda a resposta inteira: repetir e melhor do que mandar pela metade.
+    if (sobra && (/:\s*$/.test(sobra) || (sobra.length < 60 && /passo|segue|seguinte|assim|isso|link/i.test(sobra)))) return { texto: texto, todoRepetido: false, repetiu: false }
     if (!sobra) return { texto: '', todoRepetido: true, repetiu: true }
     return { texto: (sobra + (marcas.length ? ' ' + marcas.join(' ') : '')).trim(), todoRepetido: false, repetiu: true }
   } catch (e) {

@@ -6,7 +6,8 @@ import { REGRA_COMPRA_CHAT, pediuConsultarCompra, removerMarcaCompra, dadosDaMar
 import { REGRA_ASSINATURA_CHAT, pediuVerificarAssinatura, removerMarcaAssinatura, emailsDaMarcaAssinatura, verificarAssinaturaPeloJunior } from '@/lib/juniorAssinatura'
 import { blocoAnunciosDoAluno } from '@/lib/juniorCampanhas'
 import { responderJunior } from '@/lib/iaJunior'
-import { tirarRepetido, semNomeSoltoNoComeco } from '@/lib/juniorHumano'
+import { tirarRepetido, semNomeSoltoNoComeco, respostaQuebrada, consertarQuebrada } from '@/lib/juniorHumano'
+import { fichaDoAluno } from '@/lib/juniorFicha'
 import { reembolsoNaResposta, tirarFrasesDeReembolso } from '@/lib/juniorReembolso'
 import { passarChatParaBrenoPorReembolso, avisarBrenoCasoDoChat } from '@/lib/chatReembolso'
 import { corrigirAfiliadoAdicionarProduto, conversaDeProdutor, regraPrecoBlack, JUNIOR_PROMPT, FINAL_REMINDER, NEW_STUDENT_RULE, situacaoPlanoAluno, REGRAS_ESTILO_CHAT, limparRespostaChat, tipoFinalConversa, situacaoFinalConversa } from '@/lib/junior'
@@ -96,6 +97,9 @@ export async function responderChatDoAluno(p: { db: any; userId: string; email: 
       const falasAluno = messages.filter(function(m) { return m.role === 'user' }).slice(-3).map(function(m) { return m.content })
       const blocoAn = await blocoAnunciosDoAluno(dbAn, user.id, user.email || null, falasAluno)
       if (blocoAn) systemContent = systemContent + '\n\n' + blocoAn
+      // Ficha do aluno (ordem do Breno, 15/12/2026): em que parte da jornada a pessoa esta, para conduzir ao proximo passo dela
+      const ficha = await fichaDoAluno(dbAn, user.id, { temExpress: jaTemExpress })
+      if (ficha) systemContent = systemContent + '\n\n' + ficha
     } catch (e) {}
 
     // Se veio uma imagem (print), monta a ultima mensagem do aluno no formato de visao da OpenAI
@@ -182,10 +186,12 @@ export async function responderChatDoAluno(p: { db: any; userId: string; email: 
         if ((res as any).humano) pediuHumano = true
       }
     } else {
-      // Mesma conduta do WhatsApp: sem ** e so um passo por mensagem. Se a limpeza tirar tudo (ex.: so promessa de equipe ou so a marca),
+      // Mesma conduta do WhatsApp: sem ** e no maximo 3 passos por mensagem. Se a limpeza tirar tudo (ex.: so promessa de equipe ou so a marca),
       // vai um texto neutro: antes voltava o texto cru, com a frase proibida ou a marca aparecendo para o aluno.
       reply = limparRespostaChat(removerMarcaCompra(removerMarcaAssinatura(removerMarcaExpress(reply))))
       if (!reply.trim()) reply = pediuHumano ? 'Anotei o seu pedido aqui' + (firstName ? ', ' + firstName : '') + '.' : 'Me conta com as suas palavras o que está acontecendo, que eu te ajudo.'
+      // Trava (15/12/2026): resposta quebrada pelos filtros ("Siga estes passos:" sem os passos, "1." sozinho) nunca sai assim
+      if (respostaQuebrada(reply)) reply = consertarQuebrada(reply) || 'Me conta com as suas palavras o que você está tentando fazer agora, que eu te digo o próximo passo.'
     }
     if (pediuHumano) {
       try {

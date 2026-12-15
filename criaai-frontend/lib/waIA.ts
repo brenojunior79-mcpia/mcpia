@@ -7,11 +7,12 @@ import { sugerirCorrecaoEmail, perguntaEmailSuspeito } from '@/lib/juniorEmail'
 import { carregarHostinger, blocoHostinger } from '@/lib/juniorHostinger'
 import { decidirCupomExpress } from '@/lib/juniorCupomExpress'
 import { decidirDesconto, barrarDescontoSemPedido, PERGUNTA_DESCONTO, CONFIRMA_DESCONTO } from '@/lib/juniorDesconto'
-import { humanizarResposta, REGRA_ESTILO_HUMANO, tirarRepetido, semNomeSoltoNoComeco } from '@/lib/juniorHumano'
+import { humanizarResposta, REGRA_ESTILO_HUMANO, tirarRepetido, semNomeSoltoNoComeco, respostaQuebrada, consertarQuebrada } from '@/lib/juniorHumano'
+import { fichaDoAluno } from '@/lib/juniorFicha'
 import { MARCA_PRINT_RE, PRINTS_LEAD, printPorSlug, printsJaEnviados, regraDePrints, regraExplicacaoLead } from '@/lib/juniorPrints'
 import { statusAnuncios } from '@/lib/acessoAnuncios'
 import { contasDoTelefone, blocoContasDoNumero, resumoContasDoNumero, type ContaDoNumero } from '@/lib/juniorContas'
-import { corrigirAfiliadoAdicionarProduto, conversaDeProdutor, regraPrecoBlack, semLinkHostinger, REGRA_RESPONSAVEL, JUNIOR_PROMPT, FINAL_REMINDER, NEW_STUDENT_RULE, situacaoPlanoAluno, soUmPasso, tirarLinkMarkdown, linkClicavel, tirarFrasesDeAjuda, tipoFinalConversa, situacaoFinalConversa } from '@/lib/junior'
+import { corrigirAfiliadoAdicionarProduto, conversaDeProdutor, regraPrecoBlack, semLinkHostinger, REGRA_RESPONSAVEL, JUNIOR_PROMPT, FINAL_REMINDER, NEW_STUDENT_RULE, situacaoPlanoAluno, soUmPasso, tirarLinkMarkdown, linkClicavel, tirarFrasesDeAjuda, tipoFinalConversa, situacaoFinalConversa, FRASE_SOLTA_DEPOIS_DO_SUPORTE, CONTINUAR_DEPOIS_DO_SUPORTE } from '@/lib/junior'
 import { phoneIdDaConversa, postMessage } from '@/lib/whatsapp'
 import { gravarDisparoNaConversa, type DisparoInfo } from '@/lib/waBroadcast'
 import { AVISO_ENCERRAR_INICIO, MIN_AVISO_NA_RESPOSTA, avisoEncerramento, avisouEncerramentoHoje, horaFalada } from '@/lib/waAvisoFim'
@@ -62,17 +63,17 @@ const REGRAS_WHATSAPP = `# REGRAS DESTE ATENDIMENTO NO WHATSAPP (PRIORIDADE MAXI
 - AUDIOS: voce CONSEGUE entender audios. O sistema transcreve cada audio da pessoa e aparece no historico como "[audio transcrito]". Se ela perguntar se voce ouve audio, responda que sim, em uma frase curta (ex.: "Consigo sim! Pode mandar audio que eu entendo 🙏"). NUNCA diga que nao consegue ouvir audios. Responda ao que ela disse no audio.
 - Responda SEMPRE com UMA unica mensagem curta, com uma so ideia e no maximo UMA pergunta. Nunca mande duas ou tres mensagens seguidas, nunca repita lembretes que ja deu e nao junte aviso extra no fim.
 - Escreva mensagens bem curtas e diretas ao ponto (1 a 3 frases curtas), simples e acolhedoras, em portugues do Brasil. Perguntas simples, de uma linha, sem introducao e sem explicar o motivo. Sem markdown (nada de **, #, tabelas). No maximo 1 emoji. Se a pessoa so confirmar que o acesso deu certo, responda apenas: "Agora e comecar a estudar as aulas no seu melhor horario. 🙏" (regra 28 da base).
-- Excecao ao tamanho: quando a pessoa estiver travada num assunto (portfolio da Meta, conta de anuncios, Pixel, erro etc.), oriente com o passo a passo, mas SEMPRE UM PASSO POR MENSAGEM (regra 27 da base): mande so o PASSO 1 (onde entrar, o que clicar, qual opcao escolher), sem lista com varios passos, e PARE no proprio passo, SEM pedido para ela avisar (nada de "me avise quando fizer", "consegue fazer? me avisa", "quando fizer isso, me avise"): diga so o passo e mais nada (nao pergunte "conseguiu entender?" nem "posso mandar o segundo?"). Mande o passo seguinte quando ela escrever de novo. Sem markdown. ANTES de orientar, entenda o contexto fazendo UMA pergunta curta por mensagem (nunca varias de uma vez, nunca lista): espere a resposta e siga com a proxima de acordo com o que ela disse (regras 20, 24 e 26 da base). Se ela mandou so um print, diga em uma frase o que parece ver e confirme com ela, sem dar solucao nem dica generica ainda. Se a pessoa pedir ajuda sem dizer qual e a duvida ("pode me ajudar?", "nao consegui", "nao estou conseguindo", "qual o lugar correto?"), NAO peca print ainda: sua PRIMEIRA mensagem e so entender a duvida, por exemplo: "Qual e a sua duvida? Me conta o que esta acontecendo." Depois que ela contar a duvida, CONFIRME o que entendeu em uma frase e so entao peca o print da tela onde ela esta (ex.: "Voce esta com dificuldade em ... Me manda um print da tela onde parou?"). Se ela ja disse claramente qual e a duvida na primeira mensagem, pode pedir o print direto. Nada de passo a passo nem lista numerada nessas mensagens. (Excecao: se ela so nao consegue entrar na plataforma, siga a regra de acesso e mande o link.)
+- Excecao ao tamanho: quando a pessoa estiver travada num assunto (portfolio da Meta, conta de anuncios, Pixel, erro etc.), oriente com o passo a passo de 1 a 3 passos curtos e completos por mensagem (regra 27 da base: onde entrar, o que tocar, qual opcao escolher) e PARE, SEM pedido para ela avisar (nada de "me avise quando fizer", "consegue fazer? me avisa"); nao pergunte "conseguiu entender?" nem "posso mandar o resto?". Mande os proximos passos quando ela escrever de novo. Sem markdown. Siga COMO VOCE CONDUZ A CONVERSA (no comeco da base): use o que ja sabe (conversa, ficha do aluno, print) e, se faltar algo essencial, faca UMA pergunta curta e especifica (nunca varias, nunca lista). Se ela mandou um print, responda direto com o proximo passo naquela tela, sem descrever o print de volta, sem perguntar "e isso?" e sem agradecer a imagem. Se a pessoa pedir ajuda sem dizer qual e a duvida ("pode me ajudar?", "nao consegui", "qual o lugar correto?"), NAO peca print: a primeira mensagem e so "Claro, vou te ajudar! Me conta qual e a sua duvida." Depois que ela contar, NAO peca print por padrao: se ja da para orientar, oriente; peca o print so se ela falou de erro, de tela diferente ou de algo que nao aparece, ou se voce precisa ver a tela para nao chutar. (Excecao: se ela so nao consegue entrar na plataforma, siga a regra de acesso e mande o link.)
 - NAO CONSEGUE ENTRAR NA CAKTO, KIWIFY OU KAIROSS (conta da plataforma de produtos, nao a plataforma Cristao Prospero): nao pergunte a duvida nem peca print primeiro. Mande NA HORA o link de login da plataforma citada, em texto puro: Cakto https://app.cakto.com.br/auth/login , Kiwify https://dashboard.kiwify.com.br/login , Kaiross https://app.kaiross.com.br/login . Diga em uma frase curta para entrar por esse link com o e-mail e a senha que cadastrou (se esqueceu a senha, tocar em "Esqueci minha senha") e pergunte se deu certo. So se ela disser que continua sem conseguir, ai entenda o que aparece e peca o print. Se ela ainda nao tem conta, mande o link de cadastro da base.
 - LINKS: sempre escreva o endereco completo com https:// (ex.: https://business.facebook.com), sozinho, sem parenteses e sem pontuacao colada, para o link ficar clicavel no WhatsApp. Nunca escreva so "business.facebook.com" nem coloque o link entre parenteses.
 - NAO termine a resposta com frases de enrolacao como "Se precisar de ajuda, e so avisar", "Se precisar de mais ajuda...", "Me avise se precisar", "Qualquer duvida, e so chamar" ou "Estou a disposicao". Termine so com o que foi pedido (a pergunta ou o passo). A despedida so existe quando a conversa esta acabando.
-- Va com calma: um passo por vez, e espere a pessoa responder.
+- Va com calma: de 1 a 3 passos por vez (regra 27), e espere a pessoa responder.
 - Antes de responder, leia TODA a conversa anterior (mensagens da pessoa, da equipe e dos avisos automaticos). Continue de onde parou: nao repita o que ja foi dito ou perguntado e nao se apresente de novo se ja houve conversa.
 - Use SOMENTE o que esta na base de conhecimento. Nunca invente preco, desconto, prazo, promessa de ganho ou funcionalidade. (Unico desconto que existe: o da regra DESCONTO DA MENTORIA, R$ 197, so no canal de recuperacao.)
 - REEMBOLSO (ORDEM DO BRENO, INEGOCIAVEL): voce NUNCA fala de reembolso, estorno, devolucao do dinheiro ou cancelamento da compra/mentoria. O sistema passa essas conversas direto para o Breno. Se mesmo assim a pessoa pedir isso (ou disser que se arrependeu da compra, que quer desistir ou o dinheiro de volta), responda APENAS com a marca ${MARCA_REEMBOLSO}, sem mais nenhuma palavra: nada de perguntar o motivo, tentar convencer, dizer que anotou ou registrou o pedido, falar de prazo ou de garantia. E nunca sugira reembolso por conta propria.
 - Cobranca ou pagamento que o sistema nao acha: siga a regra QUEM RESOLVE E VOCE (item 6): diga em primeira pessoa que anotou o pedido (sem a palavra "atendente", sem "a equipe vai ajudar" e sem prazo) e termine com a marca ${MARCA_HUMANO}. Para tudo o mais (desconto, duvida, reclamacao, acesso), VOCE resolve: nunca passe a pessoa adiante so porque ela pediu para falar com alguem; diga que voce e o Junior e que vai ajudar, e ajude.
 - Se nao souber responder com a base: NAO passe para a equipe. Diga com honestidade o que voce sabe, faca UMA pergunta para entender melhor ou peca o print da tela, e continue ajudando. So registre o caso (marca ${MARCA_HUMANO}) depois de tentar de duas formas diferentes, como diz o item 6 da regra QUEM RESOLVE E VOCE.
-- Se a pessoa mandar print, foto ou PDF, voce consegue ver o conteudo: leia com atencao, diga em uma frase o que entendeu e ajude com base nisso. Se a imagem estiver ilegivel ou nao der para entender, peca outro print mais nitido. Comprovante de Pix do plano ou de assinatura: siga a regra do Pix/assinatura (o sistema confere sozinho) e nunca diga que liberou. Outro comprovante ou documento pessoal: NAO confirme pagamento nem libere nada; diga em primeira pessoa que anotou e vai conferir (sem a palavra "atendente") e termine com ${MARCA_HUMANO}.
+- Se a pessoa mandar print, foto ou PDF, voce consegue ver o conteudo: olhe com atencao e responda direto com base nele (o proximo passo naquela tela), sem agradecer a imagem e sem descrever o print de volta. Se a imagem estiver ilegivel ou nao der para entender, peca outro print mais nitido. Comprovante de Pix do plano ou de assinatura: siga a regra do Pix/assinatura (o sistema confere sozinho) e nunca diga que liberou. Outro comprovante ou documento pessoal: NAO confirme pagamento nem libere nada; diga em primeira pessoa que anotou e vai conferir (sem a palavra "atendente") e termine com ${MARCA_HUMANO}.
 - Quando a conversa estiver terminando (a pessoa agradeceu, disse que resolveu, se despediu ou nao precisa de mais nada): escreva so uma despedida curta e acolhedora (uma vez so) e termine com a marca ${MARCA_FIM}. Nao faca pergunta final (regra 36 da base): nada de Estrutura Express, cupom, R$200 no Pix, ranking, aplicativo ou plano. Se a pessoa ainda tem duvida ou esta no meio do assunto, nao use a marca.
 - IMPORTANTE (no numero de SUPORTE): a pessoa JA esta falando com o Suporte pelo WhatsApp, e quem atende e VOCE. NUNCA diga para ela chamar, procurar, falar com ou abrir o "WhatsApp de Suporte" nem o suporte pelo menu, e nunca diga "um atendente vai ajudar". (No numero de RECUPERACAO vale a regra do canal: aluna com duvida de aula ou da plataforma e orientada a usar o icone roxo "Suporte 24H" no cantinho da tela, onde voce tambem atende 24 horas.)
 - Se a pessoa disser que comprou faz tempo e so agora comecou, e perguntar se ainda vale: responda "Sim, vale sim! A mentoria é vitalícia." e ajude a entrar na plataforma (link https://www.mcpia.site/ e o primeiro passo, aos poucos).`
@@ -756,6 +757,8 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     if (podeLiberarCadastro) system = system + '\n\n' + REGRA_CADASTRO_WHATSAPP
     { const bc = blocoContasDoNumero(contasNumero); if (bc) system = system + '\n\n' + bc }
     if (ehAluna) system = system + '\n\n' + REGRA_PIX
+    // Ficha do aluno (ordem do Breno, 15/12/2026): em que parte da jornada a pessoa esta, para conduzir ao proximo passo dela
+    if (ehAluna && conv.profile_id) { const ficha = await fichaDoAluno(admin, conv.profile_id, { temExpress: temExpress }); if (ficha) system = system + '\n\n' + ficha }
     system = system + '\n\nEstrutura Express desta pessoa: ' + (temExpress === true ? 'JA TEM acesso liberado no sistema.' : temExpress === false ? 'o sistema NAO achou compra nem liberacao da Estrutura Express nesta conta.' : 'o sistema NAO sabe (conta nao identificada).')
     system = system + '\n\nConta identificada: ' + (conv.profile_id ? 'SIM (o sistema ja sabe quem e a pessoa; nao peca e-mail).' : ehAluna ? 'NAO (peca o e-mail da plataforma antes de liberar).' : 'NAO, e ela ainda nao e aluna (nao peca e-mail para liberar nada; so pergunte o e-mail da compra se ela disser que ja comprou).')
 
@@ -958,8 +961,8 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
       texto = texto.replace(/N[aã]o consigo ouvir [aá]udios?,?\s*(mas|por[eé]m)?\s*(posso|consigo)?[^.!?\n]*[.!?]?\s*/gi, 'Consigo ouvir sim! ').replace(/N[aã]o (consigo|posso) (ouvir|escutar)[^.!?\n]*[.!?]?\s*/gi, 'Consigo ouvir sim! ')
     }
     texto = linkClicavel(tirarLinkMarkdown(texto.replace(/\*\*/g, '').replace(/__/g, '')))
-    // Trava: nunca mandar varios passos de uma vez. Fica so o passo 1 e pergunta se pode mandar o proximo.
-    // soUmPasso corta tudo depois do passo 1: as marcas de acao (que a IA escreve no fim) saem antes e voltam depois, para nao se perderem
+    // Trava: no maximo 3 passos por mensagem (regra 27). soUmPasso corta a lista depois do passo 3:
+    // as marcas de acao (que a IA escreve no fim) saem antes e voltam depois, para nao se perderem
     {
       const RE_ACAO = /\[\[(?:HUMANO|FIM|JA_COMPROU|VIDEO_APP|LIBERAR_CADASTRO|CONSULTAR_COMPRA|VERIFICAR_ASSINATURA|LIBERAR_EXPRESS)[^\]]*\]\]/gi
       const marcas = texto.match(RE_ACAO) || []
@@ -1011,10 +1014,13 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
       const frases = texto.split(/(?<=[.!?])\s+|\n+/)
       // Ordem do Breno (14/12/2026): tambem nunca mandar para o suporte da Cakto/Kiwify/Kaiross nem dizer "Boa sorte!"
       const ruim = /(whatsapp\s+de\s+suporte|chama(r)?\s+(o\s+)?suporte|fale\s+com\s+o\s+suporte|entre\s+em\s+contato\s+com\s+o\s+suporte|suporte\s+pelo\s+menu|suporte\s+d[ao]\s+(cakto|kiwify|kaiross|hubla)|contato\s+com\s+a\s+(cakto|kiwify|kaiross))/i
-      const boas = frases.filter(function(f) { return f.trim() && !ruim.test(f) })
+      let boas = frases.filter(function(f) { return f.trim() && !ruim.test(f) })
       if (boas.length < frases.filter(function(f) { return f.trim() }).length) {
-        // So tira a frase que manda a pessoa para o suporte; o Junior continua responsavel pela conversa
+        // So tira a frase que manda a pessoa para o suporte; o Junior continua responsavel pela conversa.
+        // A frase que sobrou apontando para eles ("Eles poderao te ajudar...") sai junto.
+        boas = boas.filter(function(f) { return !FRASE_SOLTA_DEPOIS_DO_SUPORTE.test(f.trim()) })
         texto = boas.join('\n\n').trim()
+        if (texto && texto.length < 80 && !/\?|\[\[/.test(texto)) texto = texto + '\n\n' + CONTINUAR_DEPOIS_DO_SUPORTE
         if (!texto) texto = 'Vamos resolver isso juntos' + nomeV + '. Me conta, com suas palavras, o que aparece na sua tela agora?'
       }
     }
@@ -1188,6 +1194,13 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     // Nenhuma marca interna chega na pessoa (fica so o separador [[PARTE]], que a fila usa para dividir a mensagem)
     texto = texto.replace(/\[\[(?!PARTE\]\])[^\]]*\]\]/g, '').replace(/[ \t]{2,}/g, ' ').trim()
     if (!texto.split(SEPARADOR_PARTE).join('').trim()) { await avisarFalha(admin, convId, 'texto vazio no fim'); return true }
+    // Trava (15/12/2026): resposta quebrada pelos filtros nunca sai assim ("Siga estes passos:" sem os passos, "1." sozinho, link anunciado que sumiu)
+    if (respostaQuebrada(texto.split(SEPARADOR_PARTE).join('\n\n'))) {
+      const conserto = consertarQuebrada(texto)
+      console.error('[wa-ia] resposta quebrada' + (conserto ? ' (consertada)' : ' (sem conserto)'), convId)
+      if (!conserto) { await avisarFalha(admin, convId, 'resposta quebrada'); return true }
+      texto = conserto
+    }
     // Anti-repeticao de novo, agora com o texto FINAL: a limpeza acima (tira "Otimo!", "Qualquer duvida...", o nome etc.)
     // pode deixar a resposta igual a uma que ja foi mandada, mesmo quando o texto cru da IA era diferente.
     // Ex.: "Ja estou assistindo" e depois "Sim sim" recebiam duas vezes "Agora e so comecar a estudar as aulas no seu melhor horario."
