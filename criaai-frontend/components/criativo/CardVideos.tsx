@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import { input, botaoClaro } from './ui'
+import { baixarVideoVecteezy } from '@/lib/criativoBaixar'
 
 export type Clipe = {
   id: string; nome: string
@@ -110,9 +111,14 @@ export default function CardVideos({ clipes, setClipes, onSeguir }: { clipes: Cl
         let href = c.url
         let revogar = false
         if (c.fonte) {
-          const r = await fetch(c.origem === 'vecteezy' ? '/api/criativo/videos/arquivo?id=' + encodeURIComponent(c.fonte) : c.fonte)
-          if (!r.ok) throw new Error('falhou')
-          href = URL.createObjectURL(await r.blob()); revogar = true
+          let b: Blob
+          if (c.origem === 'vecteezy') b = await baixarVideoVecteezy(c.fonte)
+          else {
+            const r = await fetch(c.fonte)
+            if (!r.ok) throw new Error('falhou')
+            b = await r.blob()
+          }
+          href = URL.createObjectURL(b); revogar = true
         }
         const a = document.createElement('a')
         a.href = href; a.download = 'video-' + (i + 1) + '.mp4'

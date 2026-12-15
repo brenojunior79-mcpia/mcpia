@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { input, label, dica, botao, botaoClaro, erro } from './ui'
 import type { Narracao } from './CardNarracao'
 import type { Clipe } from './CardVideos'
+import { baixarVideoVecteezy } from '@/lib/criativoBaixar'
 import { carregarEditor, montarCriativo, duracaoDoAudio, compactarAudio, EstiloLegenda, videosQueCabem, SEGUNDOS_MIN_POR_VIDEO } from '@/lib/criativoRender'
 
 type Faixa = { nome: string; arquivo: string }
@@ -176,9 +177,16 @@ export default function CardEdicao({ clipes, narracao, onIrVideos, onIrNarracao,
         let b: Blob | undefined = c.blob || blobsBaixados.current[c.id]
         if (!b) {
           setEtapa('Baixando os vídeos (' + (i + 1) + ' de ' + clipes.length + ')...'); setFracao(0.02 + 0.03 * (i / clipes.length))
-          const r = await fetch(c.origem === 'vecteezy' ? '/api/criativo/videos/arquivo?id=' + encodeURIComponent(c.fonte || '') : (c.fonte || c.url), { signal: AbortSignal.timeout(300000) }).catch(function() { throw new Error('A internet demorou para baixar o vídeo "' + c.nome + '". Tente de novo.') })
-          if (!r.ok) throw new Error('Não consegui baixar o vídeo "' + c.nome + '". Tire-o da lista e tente de novo.')
-          b = await r.blob()
+          if (c.origem === 'vecteezy') {
+            b = await baixarVideoVecteezy(c.fonte || '', 300000).catch(function(e: any) {
+              if (e && (e.name === 'TimeoutError' || e.name === 'AbortError')) throw new Error('A internet demorou para baixar o vídeo "' + c.nome + '". Tente de novo.')
+              throw new Error('Não consegui baixar o vídeo "' + c.nome + '". Tire-o da lista e tente de novo.')
+            })
+          } else {
+            const r = await fetch(c.fonte || c.url, { signal: AbortSignal.timeout(300000) }).catch(function() { throw new Error('A internet demorou para baixar o vídeo "' + c.nome + '". Tente de novo.') })
+            if (!r.ok) throw new Error('Não consegui baixar o vídeo "' + c.nome + '". Tire-o da lista e tente de novo.')
+            b = await r.blob()
+          }
           blobsBaixados.current[c.id] = b
         }
         blobsClipes.push(b)
