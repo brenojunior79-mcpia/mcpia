@@ -40,6 +40,8 @@ com um assistente de IA chamado **Júnior**.
 - A tela conecta o Facebook do aluno, mostra métricas de **Hoje** (padrão), ontem, 7/14/30 dias e este mês, deixa pausar/ativar campanha e mudar orçamento (aumento máximo de 20% por vez). **Não cria** campanha, Pixel nem conta de anúncios: isso é no Gerenciador do Facebook.
 - `ANUNCIOS_MENU_PARA_ALUNOS` liga e desliga o menu para os alunos.
 
+**Comece aqui (aula inicial):** menu logo abaixo do Painel do Aluno (`app/dashboard/comece-aqui`), com uma aula só de como usar a plataforma. Por enquanto só o admin vê (`lib/acessoComeceAqui.ts`, `COMECE_AQUI_PARA_ALUNOS = false`, vídeo do Vimeo em `COMECE_AQUI_VIDEO`), até o Breno gravar a aula.
+
 **Produtos Sazonais:** menu escondido para todos, inclusive admin (`lib/acessoSazonais.ts`, `SAZONAIS_ADMIN_VE = false`).
 
 **Menus abertos para aluno sem plano (7 dias ou mais):** lista `MENUS_ABERTOS_SEM_PLANO` em `lib/acessoSemPlano.ts` (inclui Biblioteca de Criativos, Gerador de Ebook e Aulas ao Vivo). No Gerador de Ebook a Biblioteca de produtos é para todos; sem plano, no lugar do formulário aparece "Faça o plano para gerar o seu produto" (nos 7 primeiros dias, um aviso que não fala de plano). Mudou a lista? Atualize também a regra 17 do prompt do Júnior.
