@@ -1,4 +1,4 @@
-// "Cerebro" do Junior: gera a resposta com a OpenAI (GPT-6 Luna desde 15/12/2026; o gpt-4o-mini fica de reserva), que e a principal.
+// "Cerebro" do Junior: gera a resposta com a OpenAI (gpt-4o-mini), que e a principal.
 // Se a OpenAI falhar (sem credito, fora do ar), o Claude Haiku (Anthropic) responde de reserva.
 // Se as DUAS falharem, o Breno recebe um aviso no celular (no maximo um a cada 2 horas) para conferir os creditos.
 import Anthropic from '@anthropic-ai/sdk'
@@ -56,15 +56,15 @@ function arrumar(msgs: MsgJunior[]): Anthropic.MessageParam[] {
   return out
 }
 
-// Modelo da OpenAI (ordem do Breno, 15/12/2026): GPT-6 Luna, mais novo, mais esperto e mais barato que o gpt-4o-mini
-// (que a OpenAI desliga em 14/01/2027). Se o Luna recusar o pedido (nome ou parametro nao aceito), o gpt-4o-mini responde.
-export const MODELO_OPENAI = 'gpt-6-luna'
+// Modelo da OpenAI. Em 15/12/2026 o Breno testou o GPT-6 Luna ('gpt-6-luna'), nao gostou e mandou voltar para o gpt-4o-mini.
+// Atencao: a OpenAI desliga o gpt-4o-mini em 14/01/2027; antes disso, escolher outro modelo com o Breno.
+export const MODELO_OPENAI: string = 'gpt-4o-mini'
 const MODELO_OPENAI_RESERVA = 'gpt-4o-mini'
 
 async function viaOpenAI(system: string, msgs: MsgJunior[], maxTokens: number, temperatura: number, timeoutMs: number): Promise<RespostaJunior> {
   const inicio = Date.now()
   const novo = await chamarOpenAI(MODELO_OPENAI, system, msgs, maxTokens, temperatura, timeoutMs)
-  if (novo.ok) return novo
+  if (novo.ok || MODELO_OPENAI === MODELO_OPENAI_RESERVA) return novo
   // Sem credito ou fora do ar: o modelo antigo tambem falharia (vai para o Claude de reserva)
   if (novo.status === 401 || novo.status === 429 || novo.status === 0 || novo.status >= 500) return novo
   console.error('[junior-ia] ' + MODELO_OPENAI + ' falhou (' + novo.status + ' ' + novo.motivo.slice(0, 160) + '); usando ' + MODELO_OPENAI_RESERVA)
