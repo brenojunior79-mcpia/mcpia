@@ -9,7 +9,7 @@ import { responderJunior } from '@/lib/iaJunior'
 import { tirarRepetido, semNomeSoltoNoComeco } from '@/lib/juniorHumano'
 import { reembolsoNaResposta, tirarFrasesDeReembolso } from '@/lib/juniorReembolso'
 import { passarChatParaBrenoPorReembolso, avisarBrenoCasoDoChat } from '@/lib/chatReembolso'
-import { regraPrecoBlack, JUNIOR_PROMPT, FINAL_REMINDER, NEW_STUDENT_RULE, situacaoPlanoAluno, REGRAS_ESTILO_CHAT, limparRespostaChat, tipoFinalConversa, situacaoFinalConversa } from '@/lib/junior'
+import { corrigirAfiliadoAdicionarProduto, regraPrecoBlack, JUNIOR_PROMPT, FINAL_REMINDER, NEW_STUDENT_RULE, situacaoPlanoAluno, REGRAS_ESTILO_CHAT, limparRespostaChat, tipoFinalConversa, situacaoFinalConversa } from '@/lib/junior'
 
 // Gera a resposta do Junior no chat do site. Usada pela tela do aluno (app/api/chat) e pelo robo do servidor (app/api/chat/auto/run),
 // que responde sozinho quando o aluno fechou o app antes da resposta chegar.
@@ -144,6 +144,8 @@ export async function responderChatDoAluno(p: { db: any; userId: string; email: 
       t = t.replace(/(^|\n|[.!?]\s+)\s*(?:Tudo bem\??\s*)?(?:Me conta\s+)?como\s+(?:eu\s+)?posso\s+(?:te\s+)?ajudar[^.!?\n]*[.!?]?/gi, '$1').trim()
       reply = t || 'Estou aqui sim! Me conta onde você parou que eu continuo te ajudando.'
     }
+    // Trava (caso Leuziane, 15/12/2026): afiliado nunca e mandado "Adicionar Produto" (isso e virar produtor)
+    if (reply && !jaTemExpress) reply = corrigirAfiliadoAdicionarProduto(reply)
     if (!rj.ok || !reply) {
       const motivo = rj.via + ' ' + rj.status + ' ' + rj.motivo
       console.error('[chat] IA sem resposta:', motivo)

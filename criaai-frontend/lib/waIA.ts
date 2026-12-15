@@ -11,7 +11,7 @@ import { humanizarResposta, REGRA_ESTILO_HUMANO, tirarRepetido, semNomeSoltoNoCo
 import { MARCA_PRINT_RE, PRINTS_LEAD, printPorSlug, printsJaEnviados, regraDePrints, regraExplicacaoLead } from '@/lib/juniorPrints'
 import { statusAnuncios } from '@/lib/acessoAnuncios'
 import { contasDoTelefone, blocoContasDoNumero, resumoContasDoNumero, type ContaDoNumero } from '@/lib/juniorContas'
-import { regraPrecoBlack, semLinkHostinger, REGRA_RESPONSAVEL, JUNIOR_PROMPT, FINAL_REMINDER, NEW_STUDENT_RULE, situacaoPlanoAluno, soUmPasso, tirarLinkMarkdown, linkClicavel, tirarFrasesDeAjuda, tipoFinalConversa, situacaoFinalConversa } from '@/lib/junior'
+import { corrigirAfiliadoAdicionarProduto, regraPrecoBlack, semLinkHostinger, REGRA_RESPONSAVEL, JUNIOR_PROMPT, FINAL_REMINDER, NEW_STUDENT_RULE, situacaoPlanoAluno, soUmPasso, tirarLinkMarkdown, linkClicavel, tirarFrasesDeAjuda, tipoFinalConversa, situacaoFinalConversa } from '@/lib/junior'
 import { phoneIdDaConversa, postMessage } from '@/lib/whatsapp'
 import { gravarDisparoNaConversa, type DisparoInfo } from '@/lib/waBroadcast'
 import { AVISO_ENCERRAR_INICIO, MIN_AVISO_NA_RESPOSTA, avisoEncerramento, avisouEncerramentoHoje, horaFalada } from '@/lib/waAvisoFim'
@@ -1018,6 +1018,8 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
         if (!texto) texto = 'Vamos resolver isso juntos' + nomeV + '. Me conta, com suas palavras, o que aparece na sua tela agora?'
       }
     }
+    // Trava (caso Leuziane, 15/12/2026): afiliado nunca e mandado "Adicionar Produto" (isso e virar produtor)
+    if (temExpress !== true && !conversaDaExpress(linhas)) texto = corrigirAfiliadoAdicionarProduto(texto)
     // Trava: o Junior e o responsavel, entao nao pode dizer que "um atendente / a equipe vai ajudar". Tira so a frase (a marca interna continua avisando o Breno em silencio).
     {
       const promete = /confirma[cç][aã]o\s+do\s+cancelamento|(registrar|registrei|anotar|anotei|processar)\s+(o\s+)?(seu\s+)?pedido\s+de\s+(cancelamento|reembolso)|seja\s+processad|vou\s+(cancelar|processar|garantir)|cancelamento\s+(foi|est[aá]|ser[aá])\s+(feito|realizado|processado|confirmado)|(chegar[aá]|vai\s+chegar|chega)\s+em\s+at[eé]\s+\d+\s*h|em\s+at[eé]\s+(24|48|72)\s*horas|(um|o|nosso)\s+atendente|(a\s+)?equipe\s+(da\s+equipe\s+)?(vai|ira|irá|vem|entra|continua|continuar[aá]|te\s+ajud|verific|confer|libera|assum)|vou\s+(pedir|passar|encaminhar|chamar)\b.{0,40}(atendente|equipe)|vou\s+(verificar|conferir)\s+(a\s+sua|o\s+seu|sua|seu)\s+(conta|cadastro|acesso)|um\s+momento,?\s+por\s+favor|aguard[ae]\s+(s[oó]\s+)?(um\s+)?(momento|instante|pouco|pouquinho)|j[aá]\s+(te\s+)?(retorno|volto|respondo)|assim\s+que\s+(eu\s+)?(tiver|souber)\s+(uma\s+)?(resposta|novidade|retorno)|(vou|preciso|posso)\s+(registrar|anotar)\s+(o\s+|a\s+)?(seu\s+|sua\s+)?(pedido|caso|solicita)|vou\s+verificar\s+(a\s+possibilidade|isso|com\s+a\s+equipe|o\s+status|internamente)/i

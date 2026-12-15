@@ -1411,10 +1411,23 @@ export function tirarFrasesDeAjuda(texto: string): string {
 }
 
 // O Junior e o responsavel: tira frases que passam a pessoa adiante ("um atendente vai ajudar", "chame o suporte", "vou verificar a sua conta")
+// Trava (caso Leuziane, 15/12/2026): o Junior mandou a aluna AFILIADA clicar em "Adicionar Produto" na Cakto "para se afiliar".
+// Adicionar produto e virar PRODUTOR. Se a resposta mandar adicionar/criar/cadastrar produto, o sistema troca pela orientacao certa.
+// Quem chama so usa para quem NAO e da Estrutura Express (o aluno da Express e produtor e cadastra o produto na Kiwify).
+const ADICIONAR_PRODUTO_RE = /(menu|aba|procur\w*|pesquis\w*|abr\w+|v[aá]\s+(em|no|para\s+o))[^.!?\n]{0,25}marketplace|adicionar\s+(um\s+|o\s+|seu\s+|novo\s+)?produto|criar\s+(um\s+|o\s+|seu\s+)?(novo\s+)?produto|cadastrar\s+(um\s+|o\s+|seu\s+)?(novo\s+)?produto|novo\s+produto/i
+export const RESPOSTA_AFILIADO_SEM_PRODUTO = 'Você não precisa adicionar produto na Cakto nem na Kiwify. 🙏 Isso é só para quem cria o próprio produto. Você vai vender como afiliada(o), então se afilia a um produto que já existe:\n\n1. Aqui na plataforma Cristão Próspero, abra o menu "Produtos em Alta".\n2. Escolha o produto e clique em "Quero me afiliar".\n3. Na Cakto (ou Kiwify) que vai abrir, confirme a afiliação. Depois de aprovada, o produto aparece na parte de afiliados de lá, com o seu link.\n\nMe avisa quando chegar no passo 3!'
+export function corrigirAfiliadoAdicionarProduto(texto: string): string {
+  const frases = String(texto || '').split(/(?<=[.!?])\s+|\n+/)
+  const manda = frases.some(function(f) { return ADICIONAR_PRODUTO_RE.test(f) && !/\b(n[aã]o|nunca|nem)\b/i.test(f) })
+  return manda ? RESPOSTA_AFILIADO_SEM_PRODUTO : texto
+}
+
 export function tirarPromessaDeEquipe(texto: string): string {
   const promete = /confirma[cç][aã]o\s+do\s+cancelamento|(chegar[aá]|vai\s+chegar|chega)\s+em\s+at[eé]\s+\d+\s*h|em\s+at[eé]\s+(24|48|72)\s*horas|(um|o|nosso)\s+atendente|equipe\s+(vai|ira|irá|vem|entra|continua|te\s+ajud|verific|confer|libera|assum)|vou\s+(pedir|passar|encaminhar|chamar)\b.{0,40}(atendente|equipe)|vou\s+(verificar|conferir)\s+(a\s+sua|o\s+seu|sua|seu)\s+(conta|cadastro|acesso)|whatsapp\s+de\s+suporte|chama(r)?\s+(o\s+)?suporte|fale\s+com\s+o\s+suporte|entre\s+em\s+contato\s+com\s+o\s+suporte|um\s+momento,?\s+por\s+favor|aguard[ae]\s+(s[oó]\s+)?(um\s+)?(momento|instante|pouco|pouquinho)|j[aá]\s+(te\s+)?(retorno|volto|respondo)|assim\s+que\s+(eu\s+)?(tiver|souber)\s+(uma\s+)?(resposta|novidade|retorno)|(vou|preciso|posso)\s+(registrar|anotar)\s+(o\s+|a\s+)?(seu\s+|sua\s+)?(pedido|caso|solicita)|vou\s+verificar\s+(a\s+possibilidade|isso|com\s+a\s+equipe|o\s+status|internamente)/i
+  // Ordem do Breno (14/12/2026): nunca mandar para o suporte da Cakto, Kiwify, Kaiross ou Hubla (vale para o chat do site tambem)
+  const suporteExterno = /suporte\s+d[ao]\s+(cakto|kiwify|kaiross|hubla)|contato\s+com\s+a\s+(cakto|kiwify|kaiross|hubla)/i
   const fr = String(texto || '').split(/(?<=[.!?])\s+|\n+/).filter(function(f) { return f.trim() })
-  const ok = fr.filter(function(f) { return !promete.test(f) })
+  const ok = fr.filter(function(f) { return !promete.test(f) && !suporteExterno.test(f) })
   if (ok.length === fr.length) return String(texto || '')
   return ok.join('\n\n').trim() || 'Vamos resolver isso juntos. Me conta, com suas palavras, o que aparece na sua tela agora?'
 }

@@ -66,6 +66,9 @@ COMO CONDUZIR (o motivo mais comum: nao tem o valor todo, ou esta esperando o ca
 export function prepararRespostaPix(texto: string, pode: boolean): string {
   const t0 = String(texto || '')
   const reChave = /\(?\s*37\s*\)?[\s.\-]*9[\s.\-]*9952[\s.\-]*1440/g
+  // Trava (15/12/2026): o modelo escreveu "Chave Pix: [insira a chave aqui]" e isso foi para a pessoa. Lacuna de chave vale como a marca.
+  const reLacuna = /(chave(\s+pix)?\s*:\s*)?(?<!\[)\[(?!\[)[^\[\]\n]{0,40}chave[^\[\]\n]{0,30}\](?!\])/gi
+  if (reLacuna.test(t0)) { reLacuna.lastIndex = 0; texto = t0.replace(reLacuna, MARCA_PIX); return prepararRespostaPix(texto, pode) }
   const temMarca = t0.indexOf(MARCA_PIX) >= 0
   const temChave = reChave.test(t0)
   if (!temMarca && !temChave) return t0

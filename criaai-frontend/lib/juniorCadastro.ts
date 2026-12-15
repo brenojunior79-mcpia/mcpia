@@ -124,7 +124,7 @@ export function conversaDeProblemaDeAcesso(linhas: any[]): boolean {
 // O Junior PROMETEU liberar o cadastro ("Vou liberar o seu cadastro agora. Um momento!") em vez de usar a marca
 export function prometeuLiberarCadastro(texto: string): boolean {
   const t = String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-  return /\b(vou|irei|ja\s+vou|deixa\s+eu|vamos)\s+(te\s+)?liberar|\b(estou|to|ja\s+estou)\s+liberando|pedido\s+de\s+liberac|\blibero\s+(o\s+seu|seu|agora|ja)|liberar\s+(o\s+)?seu\s+(cadastro|acesso)\s+(agora|ja)|um\s+momento.{0,40}liber|liber\w*.{0,40}um\s+momento/.test(t)
+  return /\b(vou|irei|ja\s+vou|deixa\s+eu|vamos)\s+(te\s+)?liberar|\b(estou|to|ja\s+estou)\s+liberando|pedido\s+de\s+liberac|\blibero\s+(o\s+seu|seu|agora|ja)|liberar\s+(o\s+)?seu\s+(cadastro|acesso)\s+(agora|ja)|um\s+momento.{0,40}liber|liber\w*.{0,120}um\s+momento|liber\w*.{0,80}vou\s+fazer\s+isso/.test(t)
 }
 
 // O texto ja pede o e-mail para a pessoa ("Me escreve aqui o e-mail que voce usou na compra...")
