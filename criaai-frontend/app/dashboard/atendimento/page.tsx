@@ -76,6 +76,28 @@ function diaMsg(iso: string): string {
   return d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long' })
 }
 function nomeDe(c: Conv): string { return c.name || fmtPhone(c.wa_id) }
+
+// Fluxos em blocos da conversa (topo do chat, so admin): em qual fluxo a pessoa esta e quais podem ser disparados
+type FluxoTela = { id: string; nome: string; comeca: 'modelo' | 'mensagem' | 'nada' }
+type FluxoAtivoTela = { id: string; seq_id: string; nome: string; enviados: number; total: number; aguardando: boolean; proximo: string | null; proxima: 'mensagem' | 'ia' | 'resposta' | 'fim' }
+type FluxosConv = { conv: string; fluxos: FluxoTela[]; ativos: FluxoAtivoTela[]; janela: boolean }
+function quandoFluxo(iso: string | null): string {
+  const ms = iso ? new Date(iso).getTime() - Date.now() : 0
+  if (!(ms > 60000)) return 'agora'
+  const min = Math.round(ms / 60000)
+  if (min < 60) return 'em ' + min + ' min'
+  const h = Math.round(min / 60)
+  if (h < 48) return 'em ' + h + (h === 1 ? ' hora' : ' horas')
+  return 'em ' + Math.round(h / 24) + ' dias'
+}
+function situacaoFluxo(r: FluxoAtivoTela): string {
+  const env = r.total > 0 ? r.enviados + ' de ' + r.total + (r.total === 1 ? ' mensagem enviada · ' : ' mensagens enviadas · ') : ''
+  if (r.aguardando) return env + 'esperando a pessoa responder'
+  if (r.proxima === 'ia') return env + 'passa para o assistente ' + quandoFluxo(r.proximo)
+  if (r.proxima === 'resposta') return env + 'depois espera a pessoa responder'
+  if (r.proxima === 'fim') return env + 'terminando'
+  return env + 'próxima mensagem ' + quandoFluxo(r.proximo)
+}
 const CORES_AVATAR = ['linear-gradient(135deg,#16a34a,#4ade80)', 'linear-gradient(135deg,#2563eb,#60a5fa)', 'linear-gradient(135deg,#7c3aed,#a78bfa)', 'linear-gradient(135deg,#db2777,#f472b6)', 'linear-gradient(135deg,#ea580c,#fb923c)', 'linear-gradient(135deg,#0d9488,#2dd4bf)', 'linear-gradient(135deg,#ca8a04,#facc15)', 'linear-gradient(135deg,#475569,#94a3b8)']
 function corAvatar(c: Conv): string { let h = 0; const t = String(c.wa_id || c.id); for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return CORES_AVATAR[h % CORES_AVATAR.length] }
 // Emojis para as mensagens (escolhe e entra no texto, na posicao do cursor)
@@ -590,6 +612,73 @@ export default function AtendimentoPage() {
     supabase.rpc('wa_compra', { p_wa: waAtual, p_profile: perfilAtual || null, p_name: nomeAtual || null }).then(function(r) { if (vivo && !r.error && r.data) setCompra(r.data as any) })
     return function() { vivo = false }
   }, [perfilAtual, waAtual, nomeAtual])
+  // Fluxo desta conversa (so admin, conversas do numero de Recuperacao): ver em qual fluxo a pessoa esta, cancelar ou disparar
+  const [fluxoConv, setFluxoConv] = useState<FluxosConv | null>(null)
+  const [fluxoMenu, setFluxoMenu] = useState(false)
+  const [fluxoOcupado, setFluxoOcupado] = useState('')
+  const [fluxoErro, setFluxoErro] = useState('')
+  const fluxoConvAtual = useRef('')
+  const fluxoMenuRef = useRef<HTMLDivElement | null>(null)
+  const fluxoBotaoRef = useRef<HTMLButtonElement | null>(null)
+  const convFluxoId = isAdmin && atual && atual.connection_id ? atual.id : ''
+  const guardarFluxos = useCallback(function(convId: string, j: any) {
+    if (fluxoConvAtual.current !== convId || !j || !Array.isArray(j.fluxos)) return
+    setFluxoConv({ conv: convId, fluxos: j.fluxos, ativos: Array.isArray(j.ativos) ? j.ativos : [], janela: !!j.janela })
+  }, [])
+  const carregarFluxoConv = useCallback(async function(convId: string) {
+    try {
+      const r = await fetch('/api/whatsapp/seq/conversa?conv=' + encodeURIComponent(convId), { cache: 'no-store' })
+      const j = await r.json().catch(function() { return null })
+      if (r.ok) guardarFluxos(convId, j)
+    } catch (e) {}
+  }, [guardarFluxos])
+  useEffect(function() {
+    fluxoConvAtual.current = convFluxoId
+    setFluxoConv(null); setFluxoMenu(false); setFluxoErro(''); setFluxoOcupado('')
+    if (convFluxoId) carregarFluxoConv(convFluxoId)
+  }, [convFluxoId, carregarFluxoConv])
+  // Chegou ou saiu mensagem nesta conversa: o fluxo pode ter andado, terminado ou parado (atendente escreveu)
+  const marcaMsgs = msgs.length ? msgs.length + ':' + msgs[0].id + ':' + msgs[msgs.length - 1].id : ''
+  useEffect(function() {
+    if (!convFluxoId || !marcaMsgs) return
+    const t = setTimeout(function() { carregarFluxoConv(convFluxoId) }, 2500)
+    return function() { clearTimeout(t) }
+  }, [marcaMsgs, convFluxoId, carregarFluxoConv])
+  // Fecha o menu de fluxos ao clicar fora dele ou apertar Esc
+  useEffect(function() {
+    if (!fluxoMenu) return
+    const fora = function(e: MouseEvent) {
+      const t = e.target as Node | null
+      if (t && ((fluxoMenuRef.current && fluxoMenuRef.current.contains(t)) || (fluxoBotaoRef.current && fluxoBotaoRef.current.contains(t)))) return
+      setFluxoMenu(false)
+    }
+    const esc = function(e: KeyboardEvent) { if (e.key === 'Escape') setFluxoMenu(false) }
+    document.addEventListener('mousedown', fora)
+    window.addEventListener('keydown', esc)
+    return function() { document.removeEventListener('mousedown', fora); window.removeEventListener('keydown', esc) }
+  }, [fluxoMenu])
+  async function acaoFluxo(corpo: { acao: 'cancelar'; run: string } | { acao: 'disparar'; seq: string }) {
+    const convId = convFluxoId
+    if (!convId) return
+    setFluxoErro(''); setFluxoOcupado(corpo.acao === 'cancelar' ? corpo.run : corpo.seq)
+    try {
+      const r = await fetch('/api/whatsapp/seq/conversa', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ conv: convId, ...corpo }) })
+      const j = await r.json().catch(function() { return null })
+      guardarFluxos(convId, j)
+      if (!r.ok) setFluxoErro((j && j.error) || 'Não deu certo. Tente de novo.')
+    } catch (e) { setFluxoErro('Sem conexão. Tente de novo.') }
+    setFluxoOcupado('')
+  }
+  function cancelarFluxoConv(r: FluxoAtivoTela) {
+    if (!window.confirm('Cancelar o fluxo "' + r.nome + '" desta pessoa?\n\nA pessoa não recebe mais as mensagens desse fluxo.')) return
+    acaoFluxo({ acao: 'cancelar', run: r.id })
+  }
+  function dispararFluxoConv(f: FluxoTela) {
+    if (!atual) return
+    const outro = fluxoConv ? fluxoConv.ativos.find(function(x) { return x.seq_id !== f.id }) : undefined
+    if (!window.confirm('Disparar o fluxo "' + f.nome + '" para ' + nomeDe(atual) + ' agora?\n\nA espera do começo do fluxo é pulada: a primeira mensagem sai em menos de 1 minuto.' + (outro ? '\n\nEssa pessoa continua também no fluxo "' + outro.nome + '".' : ''))) return
+    acaoFluxo({ acao: 'disparar', seq: f.id })
+  }
   const fmtDia = function(iso: string | null) { if (!iso) return ''; try { return new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) } catch (e) { return '' } }
   useEffect(function() {
     if (!atualConexao) return
@@ -1213,7 +1302,8 @@ export default function AtendimentoPage() {
         .at-back { display: none; }
         .at-head { padding: 10px 14px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
         .at-head-info { flex: 1 1 180px; min-width: 0; }
-        .at-head-acoes { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .at-head-acoes { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; margin-left: auto; max-width: 100%; overflow-x: auto; scrollbar-width: thin; }
+        .at-head-acoes > * { flex: 0 0 auto; }
         .at-head-sub { font-size: 12px; color: var(--muted2); line-height: 1.45; }
         @media (max-width: 760px) { .at-head-acoes { flex: 1 1 100%; padding-left: 0; } .at-head-acoes > * { flex: 0 0 auto; } }
         .at-item:hover { background: var(--surface2); }
@@ -1313,6 +1403,26 @@ export default function AtendimentoPage() {
         .at-head-acoes .at-b { font-size: 11.5px; padding: 4px 8px; border-radius: 8px; gap: 4px; }
         .at-head-acoes .at-b .ti { font-size: 13px; }
         .at-head-acoes select { font-size: 12px !important; padding: 3px 6px !important; border-radius: 8px !important; max-width: 120px !important; }
+        /* Botao de fluxo no topo da conversa (laranja quando a pessoa esta em um fluxo) e o menu dele */
+        .at-b-fluxo { border-color: #b45309; background: #b45309; color: #fff; }
+        .at-b-fluxo:hover { background: #92400e; border-color: #92400e; }
+        .at-txt-fluxo { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+        .at-b-perigo { border-color: var(--red); color: var(--red); background: transparent; }
+        .at-b-perigo:hover { background: var(--red-light); }
+        .at-fluxo-menu { position: absolute; top: calc(100% + 6px); right: 10px; width: min(380px, calc(100vw - 20px)); max-height: min(70vh, 520px); overflow-y: auto; box-sizing: border-box; background: var(--surface); border: 1px solid var(--border2); border-radius: 14px; box-shadow: var(--shadow-lg); padding: 12px; z-index: 30; display: flex; flex-direction: column; gap: 8px; }
+        .at-fluxo-tit { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; color: var(--text); }
+        .at-fluxo-tit b { display: inline-flex; align-items: center; gap: 6px; }
+        .at-fluxo-x { border: 0; background: transparent; color: var(--muted2); cursor: pointer; font-size: 17px; width: 30px; height: 30px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; }
+        .at-fluxo-x:hover { background: var(--surface2); color: var(--text); }
+        .at-fluxo-card { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        .at-fluxo-card .at-b { flex: 0 0 auto; }
+        .at-fluxo-ativo { border-color: var(--amber); background: var(--amber-light); }
+        .at-fluxo-nome { font-weight: 800; font-size: 13px; color: var(--text); overflow-wrap: anywhere; }
+        .at-fluxo-sub { font-size: 12px; color: var(--muted2); line-height: 1.4; margin-top: 2px; }
+        .at-fluxo-sep { font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--muted2); margin-top: 6px; }
+        .at-fluxo-nota { font-size: 11.5px; color: var(--muted2); line-height: 1.4; border-top: 1px solid var(--border); padding-top: 8px; }
+        .at-fluxo-erro { font-size: 12.5px; color: var(--red); font-weight: 700; }
+        @media (max-width: 760px) { .at-txt-fluxo { max-width: 110px; } .at-txt-fluxo-pre { display: none; } }
         @media (max-width: 760px) {
           .at-list { width: 100%; border-right: 0; ${sel ? 'display: none;' : ''} }
           .at-chat { ${sel ? '' : 'display: none;'} }
@@ -1596,11 +1706,47 @@ export default function AtendimentoPage() {
                     {pessoas.filter(function(x) { return x.id === atual.assigned_to || atendeCanal(x, !!atual.connection_id) }).map(function(p) { return <option key={p.id} value={p.id}>{p.id === meuId ? 'Eu (' + (p.nome.split(' ')[0] || 'admin') + ')' : (p.nome.split(' ')[0] || p.email)}</option> })}
                   </select>
                 )}
+                {fluxoConv && fluxoConv.conv === atual.id && (fluxoConv.fluxos.length > 0 || fluxoConv.ativos.length > 0) && (
+                  <button ref={fluxoBotaoRef} onClick={function() { const abrir = !fluxoMenu; setFluxoMenu(abrir); setFluxoErro(''); if (abrir) carregarFluxoConv(atual.id) }} aria-expanded={fluxoMenu} aria-haspopup="dialog"
+                    title={fluxoConv.ativos.length ? 'Esta pessoa está no fluxo "' + fluxoConv.ativos[0].nome + '". Clique para ver ou cancelar.' : 'Disparar um fluxo para esta pessoa'}
+                    className={'at-b' + (fluxoConv.ativos.length ? ' at-b-fluxo' : '')}>
+                    <i className="ti ti-bolt" /><span className="at-txt-fluxo">{fluxoConv.ativos.length ? <><span className="at-txt-fluxo-pre">Fluxo: </span>{fluxoConv.ativos[0].nome + (fluxoConv.ativos.length > 1 ? ' +' + (fluxoConv.ativos.length - 1) : '')}</> : 'Fluxos'}</span><i className="ti ti-chevron-down" />
+                  </button>
+                )}
                 <button onClick={function() { marcarNaoLida(atual.id) }} title="Marcar como não lida (volta para a lista em destaque)" className="at-b" aria-label="Marcar como não lida"><i className="ti ti-mail" /><span className="at-txt-nl">Não lida</span></button>
                 {atual.status === 'resolvida'
                   ? <button onClick={function() { mudarStatus('aberta') }} className="at-b"><i className="ti ti-arrow-back-up" />Reabrir</button>
                   : <button onClick={function() { mudarStatus('resolvida') }} className="at-b at-b-ok"><i className="ti ti-check" />Finalizar</button>}
                 </div>
+                {fluxoMenu && fluxoConv && fluxoConv.conv === atual.id && (
+                  <div ref={fluxoMenuRef} className="at-fluxo-menu" role="dialog" aria-label="Fluxos desta conversa">
+                    <div className="at-fluxo-tit"><b><i className="ti ti-bolt" />Fluxos desta conversa</b><button className="at-fluxo-x" onClick={function() { setFluxoMenu(false) }} aria-label="Fechar"><i className="ti ti-x" /></button></div>
+                    {fluxoConv.ativos.length === 0
+                      ? <div className="at-fluxo-sub">Esta pessoa não está em nenhum fluxo agora.</div>
+                      : fluxoConv.ativos.map(function(r) {
+                        return (
+                          <div key={r.id} className="at-fluxo-card at-fluxo-ativo">
+                            <div style={{ minWidth: 0 }}><div className="at-fluxo-nome">Está no fluxo “{r.nome}”</div><div className="at-fluxo-sub">{situacaoFluxo(r)}</div></div>
+                            <button className="at-b at-b-perigo" disabled={!!fluxoOcupado} onClick={function() { cancelarFluxoConv(r) }}><i className="ti ti-circle-x" />{fluxoOcupado === r.id ? 'Cancelando...' : 'Cancelar fluxo'}</button>
+                          </div>
+                        )
+                      })}
+                    <div className="at-fluxo-sep">Disparar um fluxo</div>
+                    {fluxoConv.fluxos.length === 0 && <div className="at-fluxo-sub">Nenhum fluxo ligado neste número. Ligue um na aba Fluxos.</div>}
+                    {fluxoConv.fluxos.map(function(f) {
+                      const ja = fluxoConv.ativos.some(function(x) { return x.seq_id === f.id })
+                      const semJanela = !fluxoConv.janela && f.comeca === 'mensagem'
+                      return (
+                        <div key={f.id} className="at-fluxo-card">
+                          <div style={{ minWidth: 0 }}><div className="at-fluxo-nome">{f.nome}</div><div className="at-fluxo-sub">{ja ? 'Já está rodando para esta pessoa' : semJanela ? 'Começa com mensagem comum, e a pessoa não escreve há mais de 24 horas' : f.comeca === 'modelo' ? 'Começa com um modelo aprovado' : f.comeca === 'nada' ? 'Não tem mensagem para mandar' : 'Começa com mensagem comum'}</div></div>
+                          <button className="at-b at-b-ok" disabled={!!fluxoOcupado || ja || semJanela || f.comeca === 'nada'} onClick={function() { dispararFluxoConv(f) }}><i className="ti ti-send" />{fluxoOcupado === f.id ? 'Disparando...' : 'Disparar'}</button>
+                        </div>
+                      )
+                    })}
+                    <div className="at-fluxo-nota">Se alguém da equipe escrever nesta conversa, o fluxo para sozinho.</div>
+                    {fluxoErro && <div className="at-fluxo-erro">{fluxoErro}</div>}
+                  </div>
+                )}
               </div>
 
               <div className="at-msgs" style={{ flex: 1, overflowY: 'auto', padding: '14px 4% 8px 4%', display: 'flex', flexDirection: 'column', gap: 2 }}>
