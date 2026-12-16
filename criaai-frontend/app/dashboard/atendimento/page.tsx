@@ -1302,8 +1302,10 @@ export default function AtendimentoPage() {
         .at-back { display: none; }
         .at-head { padding: 10px 14px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
         .at-head-info { flex: 1 1 180px; min-width: 0; }
-        .at-head-acoes { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; margin-left: auto; max-width: 100%; overflow-x: auto; scrollbar-width: thin; }
+        .at-head-acoes { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; margin-left: auto; }
         .at-head-acoes > * { flex: 0 0 auto; }
+        /* Computador: botoes sempre inteiros e lado a lado, sem barra de arrastar (pedido do Breno, 16/12/2026).
+           Se nao couberem ao lado do nome, descem juntos para a linha de baixo. */
         .at-head-sub { font-size: 12px; color: var(--muted2); line-height: 1.45; }
         @media (max-width: 760px) { .at-head-acoes { flex: 1 1 100%; padding-left: 0; } .at-head-acoes > * { flex: 0 0 auto; } }
         .at-item:hover { background: var(--surface2); }
