@@ -4,7 +4,7 @@
 
 import { createHash } from 'crypto'
 import { LINK_PLATAFORMA } from '@/lib/juniorAssinatura'
-import { avisarVendaAdmin } from '@/lib/pushAdmin'
+import { avisarAdminUmaVez, montarAviso } from '@/lib/pushAdmin'
 
 export const CHAVE_PIX = '37999521440'
 export const MARCA_PIX = '[[CHAVE_PIX]]'
@@ -168,28 +168,39 @@ function hashDasPartes(partes: any[]): string {
   return h.digest('hex')
 }
 
-// Notificacao no celular do Breno (admin) quando chega um comprovante de Pix de verdade: venda liberada, comprovante ok esperando o e-mail, ou comprovante para conferir.
-// Nunca derruba o fluxo do Pix: qualquer erro so e logado (avisarVendaAdmin ja trata). Cada comprovante avisa uma vez por tipo.
-async function avisarPix(db: any, p: { convId: string; hash: string | null; tipo: 'venda' | 'conta' | 'conferir'; produto: string; valor: number | null; leitura: Leitura | null }): Promise<void> {
+// Notificacao no celular do Breno (admin) quando o Junior VENDE no Pix (plano ou Black liberado) ou quando um comprovante precisa ser conferido por ele.
+// Ordem do Breno (16/12/2026): a venda no Pix avisa SEMPRE, mesmo com o "Aviso de venda" (Hubla e Cakto) desligado no painel.
+// Um aviso so por pagamento, na hora que a venda fecha: o "Pix recebido" do meio do caminho (quando ainda falta o e-mail) nao avisa mais.
+// Nunca derruba o fluxo do Pix: qualquer erro so e logado.
+async function avisarPix(db: any, p: { convId: string; hash: string | null; tipo: 'venda' | 'conferir'; produto: string; valor: number | null; leitura: Leitura | null }): Promise<void> {
   try {
     let nome = ''
     const cv = await db.from('wa_conversations').select('name, wa_id').eq('id', p.convId).maybeSingle()
     nome = String((cv.data as any)?.name || '').trim()
     if (!nome) nome = String(p.leitura?.pagador_nome || '').trim()
     if (!nome) nome = String((cv.data as any)?.wa_id || '').trim()
-    const titulo = p.tipo === 'venda' ? '💰 Venda no Pix!' : p.tipo === 'conta' ? '💰 Pix recebido!' : '⚠️ Pix para conferir'
-    // Um aviso so por pagamento: "Pix recebido" (falta o e-mail) e depois "Venda no Pix" eram o MESMO pagamento e chegavam 2 vezes.
-    // A chave agora e a do pagamento (numero da transacao do Pix, ou o arquivo) e nao depende da etapa.
+    const titulo = p.tipo === 'venda' ? '💰 Venda no Pix!' : '⚠️ Pix para conferir'
+    // A chave e a do pagamento (numero da transacao do Pix, ou o arquivo): o mesmo pagamento nunca avisa duas vezes
     const pg = String(p.leitura?.id_transacao || '').trim()
     const base = pg || p.hash || (p.convId + ':' + Date.now())
-    const chave = (p.tipo === 'conferir' ? 'pix:conferir:' : 'pix:pg:') + base
-    // Avisos feitos antes desta correcao usavam outra chave: se o "Pix recebido" desse arquivo ja foi avisado, nao avisa a venda de novo
-    if (p.tipo === 'venda' && p.hash) {
-      const antigo = await db.from('push_vendas_avisadas').select('chave').eq('chave', 'pix:conta:' + p.hash).maybeSingle()
-      if (antigo.data) return
-    }
-    await avisarVendaAdmin(db, { chave, renovacao: false, produto: p.produto, valor: p.valor, nome: nome || null, email: null, origem: 'Pix', titulo })
-  } catch (e) { console.error('[pix] aviso ao admin:', e) }
+    const chave = (p.tipo === 'conferir' ? 'pix:conferir:' : 'pix:venda:') + base
+    await avisarAdminUmaVez(db, chave, montarAviso({ renovacao: false, produto: p.produto, valor: p.valor, nome: nome || null, email: null, origem: 'Pix', titulo }))
+  } catch (e) { console.error('[pix] aviso ao admin:', e instanceof Error ? e.message : 'desconhecido') }
+}
+
+// Faturamento (ordem do Breno, 16/12/2026): o plano pago no Pix entra no card "Assinaturas" do Painel Admin, como os pagamentos da Hubla e da Cakto
+// (Ja recebi, Ver quem pagou hoje e Proximas cobrancas), com a origem "pix". O card "Comissoes de hoje" do Painel ja soma o Pix pelos comprovantes
+// e ignora estas linhas (para nao contar duas vezes). O Pix nao renova sozinho: a proxima cobranca (fim dos 31 dias) fica como estimada (*).
+async function lancarNoFaturamento(db: any, p: { perfilId: string; valor: number; validoAte: Date; pagoEm: string | null }): Promise<void> {
+  try {
+    const agora = Date.now()
+    const t = p.pagoEm ? new Date(p.pagoEm).getTime() : NaN
+    const pago = new Date(isFinite(t) && t <= agora + 3600000 && agora - t <= 3 * 86400000 ? t : agora).toISOString()
+    const r1 = await db.from('billing_payments').insert({ user_id: p.perfilId, provider: 'pix', amount: p.valor, paid_at: pago, confirmed: true })
+    if (r1.error) console.error('[pix] faturamento (pagamento):', r1.error.message)
+    const r2 = await db.from('billing_info').upsert({ user_id: p.perfilId, provider: 'pix', amount: p.valor, cycle: 'monthly', last_paid_at: pago, next_charge_at: p.validoAte.toISOString(), confirmed: false, updated_at: new Date(agora).toISOString() }, { onConflict: 'user_id' })
+    if (r2.error) console.error('[pix] faturamento (proxima cobranca):', r2.error.message)
+  } catch (e) { console.error('[pix] faturamento:', e instanceof Error ? e.message : 'desconhecido') }
 }
 
 type Saida = { texto: string; humano: boolean } | null
@@ -204,8 +215,15 @@ async function registrar(db: any, linha: any): Promise<{ ok: boolean; duplicado:
   return { ok: true, duplicado: false }
 }
 
+// Mensagem final do plano liberado. Se a pessoa ja ouviu "Recebi o seu comprovante" (quando faltava o e-mail), so diz que liberou:
+// nao repete que recebeu o Pix (ordem do Breno, 16/12/2026, caso Elilde).
+export function textoPlanoLiberado(plano: string, valor: number, ate: string, jaConfirmou: boolean): string {
+  const abertura = jaConfirmou ? 'Pronto! Liberei o seu plano ' + plano + ' ✅' : 'Pronto! Recebi o seu Pix de ' + brl(valor) + ' e liberei o seu plano ' + plano + ' ✅'
+  return abertura + '\n\nEntre na plataforma (' + LINK_PLATAFORMA + ') e atualize a página (ou saia e entre de novo). O plano vale até ' + ate + '. Para renovar, é só pagar o Pix de novo e me mandar o comprovante aqui. 🙏'
+}
+
 // Libera o plano (depois de tudo conferido). Insere o registro ANTES de liberar: os indices unicos impedem usar o mesmo comprovante duas vezes, mesmo em duas mensagens ao mesmo tempo.
-async function liberar(db: any, p: { perfilId: string; email: string; convId: string; waId: string; plano: string; valor: number; leitura: Leitura; hash: string; quando: string | null }): Promise<Saida> {
+async function liberar(db: any, p: { perfilId: string; email: string; convId: string; waId: string; plano: string; valor: number; leitura: Leitura; hash: string; quando: string | null; jaConfirmou?: boolean }): Promise<Saida> {
   const pl = await db.from('plans').select('id').eq('name', p.plano).maybeSingle()
   const planoId = (pl.data as any)?.id
   if (!planoId) return { humano: true, texto: 'Recebi o seu comprovante, mas não consegui liberar agora. Deixei tudo registrado aqui para conferir o seu pagamento.' }
@@ -242,12 +260,10 @@ async function liberar(db: any, p: { perfilId: string; email: string; convId: st
   try {
     await db.from('hubla_events').insert({ provider: 'junior', event_type: 'junior.pix_liberado', email: p.email, user_id: p.perfilId, action: 'liberado', note: ('Junior liberou o plano ' + p.plano + ' por Pix manual (' + brl(p.valor) + ', valido ate ' + validoAte.toISOString().slice(0, 10) + ')').slice(0, 300) })
   } catch (e) { /* historico e so conforto */ }
+  await lancarNoFaturamento(db, { perfilId: p.perfilId, valor: p.valor, validoAte, pagoEm: p.quando })
   await avisarPix(db, { convId: p.convId, hash: p.hash, tipo: 'venda', produto: 'Plano ' + p.plano, valor: p.valor, leitura: p.leitura })
   const ate = validoAte.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })
-  return {
-    humano: false,
-    texto: 'Pronto! Recebi o seu Pix de ' + brl(p.valor) + ' e liberei o seu plano ' + p.plano + ' ✅\n\nEntre na plataforma (' + LINK_PLATAFORMA + ') e atualize a página (ou saia e entre de novo). O plano vale até ' + ate + '. Para renovar, é só pagar o Pix de novo e me mandar o comprovante aqui. 🙏',
-  }
+  return { humano: false, texto: textoPlanoLiberado(p.plano, p.valor, ate, p.jaConfirmou === true) }
 }
 
 // Libera a Black paga no Pix: Estrutura Express + cadastro na plataforma pelo e-mail. Registra antes (o comprovante nao pode ser usado duas vezes).
@@ -327,7 +343,7 @@ export async function processarPixDaConversa(db: any, p: {
     const perfil: any = pr.data
     if (!perfil) return { humano: false, texto: 'Não achei esse e-mail na plataforma. Confere se ele está certinho e me manda de novo?' }
     await db.from('pix_comprovantes').update({ resultado: 'concluido_conta' }).eq('id', linha.id)
-    return await liberar(db, { perfilId: perfil.id, email, convId: p.convId, waId: p.waId, plano: linha.plano, valor: Number(linha.valor), leitura: linha.dados as Leitura, hash: linha.hash_arquivo, quando: linha.data_pagamento })
+    return await liberar(db, { perfilId: perfil.id, email, convId: p.convId, waId: p.waId, plano: linha.plano, valor: Number(linha.valor), leitura: linha.dados as Leitura, hash: linha.hash_arquivo, quando: linha.data_pagamento, jaConfirmou: true })
   }
 
   // O comprovante (foto/PDF) pode vir antes de uma mensagem de texto curta (ex.: "R$ 79,90"): vale o arquivo que chegou desde a ultima resposta, nao so a ultima mensagem
@@ -372,7 +388,6 @@ export async function processarPixDaConversa(db: any, p: {
       }
     }
     await registrar(db, { conversation_id: p.convId, wa_id: p.waId, profile_id: p.perfilId, resultado: 'aguardando_conta', motivo: 'black: comprovante ok, falta o e-mail', valor: leitura.valor, plano: BLACK_PRODUTO, id_transacao: null, hash_arquivo: hash, data_pagamento: quando, dados: leitura as any })
-    await avisarPix(db, { convId: p.convId, hash, tipo: 'conta', produto: BLACK_PRODUTO + ' (falta o e-mail)', valor: leitura.valor, leitura })
     return { humano: false, texto: 'Recebi o seu comprovante de ' + brl(leitura.valor as number) + ' ✅ Agora me escreve aqui o seu e-mail, que eu já libero tudo para você.' }
   }
 
@@ -386,9 +401,19 @@ export async function processarPixDaConversa(db: any, p: {
   }
   if (!alvo) alvo = p.contasTodas.length === 1 ? p.contasTodas[0] : null
   if (!alvo) {
+    const pedirEmail = { humano: false, texto: 'Recebi o seu comprovante de ' + brl(plano.valor) + ' ✅ Só preciso saber: qual e-mail você usa na plataforma?' }
+    // O mesmo pagamento ja esta esperando o e-mail (caso Elilde, 16/12/2026: o print foi lido de novo porque ela mandou um texto antes da resposta sair).
+    // Nao registra de novo. Se a pessoa ja ouviu "Recebi o seu comprovante", so lembra do e-mail, sem repetir que recebeu.
+    const pend = await db.from('pix_comprovantes').select('created_at, hash_arquivo, dados').eq('conversation_id', p.convId).eq('resultado', 'aguardando_conta').gte('created_at', new Date(Date.now() - 24 * 3600000).toISOString()).order('created_at', { ascending: false }).limit(5)
+    const idT = String(leitura.id_transacao || '').trim().toLowerCase()
+    const igual = ((pend.data || []) as any[]).find(function(x) { return x.hash_arquivo === hash || (!!idT && String((x.dados && x.dados.id_transacao) || '').trim().toLowerCase() === idT) })
+    if (igual) {
+      const desde = new Date(igual.created_at).getTime()
+      const jaDisse = (p.linhas || []).some(function(m: any) { return m.direction === 'out' && new Date(m.created_at).getTime() >= desde && /recebi o seu comprovante/i.test(String(m.body || '')) })
+      return jaDisse ? { humano: false, texto: 'Esse comprovante eu já recebi ✅ Só falta você me escrever aqui o e-mail que você usa na plataforma.' } : pedirEmail
+    }
     await registrar(db, { conversation_id: p.convId, wa_id: p.waId, profile_id: null, resultado: 'aguardando_conta', motivo: 'comprovante ok, falta o e-mail da conta', valor: leitura.valor, plano: plano.nome, id_transacao: null, hash_arquivo: hash, data_pagamento: quando, dados: leitura as any })
-    await avisarPix(db, { convId: p.convId, hash, tipo: 'conta', produto: 'Plano ' + plano.nome + ' (falta o e-mail da conta)', valor: plano.valor, leitura })
-    return { humano: false, texto: 'Recebi o seu comprovante de ' + brl(plano.valor) + ' ✅ Só preciso saber: qual e-mail você usa na plataforma?' }
+    return pedirEmail
   }
 
   // Conta ja tem plano pago por outro meio (cartao): nao mexe, o Breno confere

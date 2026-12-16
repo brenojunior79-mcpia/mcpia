@@ -49,7 +49,7 @@ export async function GET() {
         // Vendas por Pix confirmadas pelo Junior no WhatsApp (comprovante lido): contam junto com as da Hubla
         admin.from('pix_comprovantes').select('valor, hash_arquivo, data_pagamento, created_at, dados, wa_id, plano').in('resultado', ['liberado', 'aguardando_conta', 'concluido_conta']).gte('created_at', inicio7).limit(2000),
         // Pagamentos das assinaturas dos planos (mesma fonte do card Assinaturas do admin), sem contar o proprio admin
-        admin.from('billing_payments').select('amount, paid_at, user_id').gte('paid_at', inicio7).limit(5000),
+        admin.from('billing_payments').select('amount, paid_at, user_id, provider').gte('paid_at', inicio7).limit(5000),
         admin.from('profiles').select('id').eq('is_admin', true),
       ])
       const soma = function(l: any[], k: string) { return (l || []).reduce(function(a: number, r: any) { return a + (Number(r[k]) || 0) }, 0) }
@@ -71,6 +71,8 @@ export async function GET() {
       let asHoje = 0, asOntem = 0, asSemana = 0
       for (const r of (assin.data || []) as any[]) {
         if (idsAdmin.indexOf(r.user_id) >= 0) continue
+        // Plano pago no Pix pelo Junior: ja entrou acima pelos comprovantes (pix_comprovantes), nao conta de novo
+        if (r.provider === 'pix') continue
         const v = Number(r.amount) || 0
         const quando = new Date(r.paid_at).toISOString()
         asSemana += v

@@ -40,7 +40,7 @@ function diaLabel(iso: string): string {
 }
 
 function nomeOrigem(o: string): string {
-  return o === 'cakto' ? 'Cakto' : o === 'hubla' ? 'Hubla' : o === 'stripe' ? 'Stripe' : o
+  return o === 'cakto' ? 'Cakto' : o === 'hubla' ? 'Hubla' : o === 'stripe' ? 'Stripe' : o === 'pix' ? 'Pix' : o
 }
 
 export default function BillingCard(props: { data: any }) {
