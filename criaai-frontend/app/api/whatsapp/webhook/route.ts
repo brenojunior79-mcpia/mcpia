@@ -89,7 +89,9 @@ async function respostaAutomatica(admin: any, convId: string, waId: string): Pro
     const aberto = ag.agendaAtiva ? ag.dentro : abertoAgora(h)
     if (aberto) return false
     const since = new Date(Date.now() - h.cooldown_hours * 3600000).toISOString()
-    const prev = await admin.from('wa_messages').select('id').eq('conversation_id', convId).eq('direction', 'out').eq('type', 'text').is('sent_by', null).is('flow_id', null).gte('created_at', since).limit(1)
+    // So o proprio aviso conta (ordem do Breno, 15/12/2026): quem conversou com o Junior durante o dia e escreve depois do fim do horario
+    // tambem recebe o aviso de que a mensagem ficou guardada (o Junior responde quando abrir)
+    const prev = await admin.from('wa_messages').select('id').eq('conversation_id', convId).eq('direction', 'out').eq('type', 'text').is('sent_by', null).is('flow_id', null).eq('body', h.away_message).gte('created_at', since).limit(1)
     if (prev.data && prev.data.length > 0) return false
     // Trava no banco: se duas mensagens chegam juntas (ex.: foto + texto), so a primeira envia o aviso
     const claim = await admin.from('wa_conversations').update({ last_away_at: new Date().toISOString() }).eq('id', convId).or('last_away_at.is.null,last_away_at.lt.' + since).select('id')

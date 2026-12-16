@@ -1,8 +1,9 @@
 // Aviso de que o suporte vai encerrar (ordem do Breno): sai nos ultimos minutos do horario de atendimento, so no SUPORTE (alunos).
 // O recuperacao atende 24h e nunca recebe esse aviso. Os textos comecam sempre igual para o sistema reconhecer que o aviso ja foi dado hoje.
 export const AVISO_ENCERRAR_INICIO = 'Em breve vamos encerrar o nosso suporte'
-export const MIN_AVISO_PROATIVO = 5    // ordem do Breno (26/11/2026): comeca a encerrar as 17h55 (5 min antes do fim); o sistema manda o aviso sozinho nos ultimos 5 minutos para quem esta em conversa
-export const MIN_AVISO_NA_RESPOSTA = 5  // e o Junior junta o aviso as respostas dos ultimos 5 minutos
+// Ordem do Breno (15/12/2026): o suporte vai das 9h as 18h e o aviso sai as 17h50 (10 min antes do fim). Antes eram 5 min (17h55).
+export const MIN_AVISO_PROATIVO = 10    // o sistema manda o aviso sozinho nos ultimos 10 minutos para quem esta em conversa
+export const MIN_AVISO_NA_RESPOSTA = 10  // e o Junior junta o aviso as respostas dos ultimos 10 minutos (e conduz para concluir a conversa)
 
 // "18:00" -> "18h"; "13:30" -> "13h30"
 export function horaFalada(hm: string): string {
@@ -11,8 +12,10 @@ export function horaFalada(hm: string): string {
   return String(Number(m[1])) + 'h' + (m[2] === '00' ? '' : m[2])
 }
 
-export function avisoEncerramento(fim: string, junto: boolean): string {
-  return AVISO_ENCERRAR_INICIO + ' de hoje (às ' + horaFalada(fim) + '). ' + (junto ? 'Consegui te ajudar? 🙏' : 'Você já conseguiu resolver tudo? 🙏')
+// volta: quando o suporte abre de novo (ex.: "amanhã às 9h"). O que a pessoa mandar depois do fim fica guardado e o Junior responde nessa hora.
+export function avisoEncerramento(fim: string, junto: boolean, volta: string = ''): string {
+  const depois = volta ? ' Se ficar alguma dúvida, pode deixar aqui que ' + volta + ' eu te respondo 🙏' : ''
+  return AVISO_ENCERRAR_INICIO + ' de hoje (às ' + horaFalada(fim) + ').' + (junto ? (depois || ' Consegui te ajudar? 🙏') : ' Você já conseguiu resolver tudo?' + (depois || ' 🙏'))
 }
 
 export function inicioDoDiaSP(d: Date = new Date()): number {

@@ -286,6 +286,8 @@ export default function AtendimentoPage() {
   const [staff, setStaff] = useState<boolean | null>(null)
   const [isAdmin, setIsAdmin] = useState(false)
   const [iaGeral, setIaGeral] = useState(false)
+  // Junior na Recuperacao (24 horas): chave propria, separada do horario do suporte
+  const [iaRecup, setIaRecup] = useState(true)
   const [iaAgenda, setIaAgenda] = useState<{ agenda: boolean; inicio: string; fim: string; resumo?: string }>({ agenda: false, inicio: '09:00', fim: '18:00', resumo: '' })
   const [tab, setTab] = useState<'conversas' | 'atendentes' | 'modelos' | 'disparo' | 'contatos' | 'fluxos' | 'produtos' | 'conhecimento' | 'eventos' | 'assistente' | 'webhooks' | 'conexoes'>('conversas')
   const [tpls, setTpls] = useState<Tpl[] | null>(null)
@@ -900,19 +902,20 @@ export default function AtendimentoPage() {
   }
   // O assistente responde nesta conversa se foi ligado nela, ou se esta ligado para todas e ela nao foi desligada
   // Mesma regra do servidor: ligado nesta conversa, ou ligado para todas e ela nao foi desligada de proposito
-  function iaOn(c: Conv | null | undefined): boolean { return !!c && (c.ia_ativa === true || (iaGeral && c.ia_humano !== true)) }
+  // Recuperacao: o Junior atende 24 horas quando a chave dela esta ligada
+  function iaOn(c: Conv | null | undefined): boolean { return !!c && (c.ia_ativa === true || (c.ia_humano !== true && (iaGeral || (!!c.connection_id && iaRecup)))) }
   // Em qual chat a conversa aparece: se o assistente esta atendendo ela vai para o chat do Assistente; quando ele passa para a equipe, volta para o chat de origem
   function canalDaConv(c: Conv): Canal { return iaOn(c) ? 'assistente' : (c.connection_id ? 'recuperacao' : 'suporte') }
   useEffect(function() {
-    fetch('/api/whatsapp/ia', { cache: 'no-store' }).then(function(r) { return r.ok ? r.json() : null }).then(function(j) { if (j && typeof j.geral === 'boolean') { setIaGeral(j.geral); if (typeof j.agenda === 'boolean') setIaAgenda({ agenda: j.agenda, inicio: String(j.inicio || '09:00'), fim: String(j.fim || '18:00'), resumo: String(j.resumo || '') }) } }).catch(function() {})
+    fetch('/api/whatsapp/ia', { cache: 'no-store' }).then(function(r) { return r.ok ? r.json() : null }).then(function(j) { if (j && typeof j.geral === 'boolean') { setIaGeral(j.geral); if (typeof j.recuperacao === 'boolean') setIaRecup(j.recuperacao); if (typeof j.agenda === 'boolean') setIaAgenda({ agenda: j.agenda, inicio: String(j.inicio || '09:00'), fim: String(j.fim || '18:00'), resumo: String(j.resumo || '') }) } }).catch(function() {})
   }, [])
   // Agenda diaria do assistente (ex.: liga sozinho das 8h as 20h, todos os dias); fora disso vale o aviso de horario de atendimento
   async function alternarAgenda() {
     if (!isAdmin) return
     const novo = !iaAgenda.agenda
     const aviso = novo
-      ? 'Ligar o assistente automaticamente no horário de atendimento (' + (iaAgenda.resumo || (iaAgenda.inicio.slice(0, 2) + 'h às ' + iaAgenda.fim.slice(0, 2) + 'h')) + ', horário de Brasília)? Fora desse horário ele para e vale o aviso de horário de atendimento.'
-      : 'Desligar a agenda automática do assistente?'
+      ? 'Ligar o Júnior no SUPORTE automaticamente no horário de atendimento (' + (iaAgenda.resumo || (iaAgenda.inicio.slice(0, 2) + 'h às ' + iaAgenda.fim.slice(0, 2) + 'h')) + ', horário de Brasília)? 10 minutos antes de fechar ele avisa que o suporte vai encerrar. Depois do horário ele não responde: o que chegar, ele responde quando o suporte abrir. A Recuperação não muda (24 horas).'
+      : 'Desligar o Júnior do suporte no horário de atendimento? A Recuperação não muda.'
     if (!window.confirm(aviso)) return
     setErro('')
     try {
@@ -921,6 +924,22 @@ export default function AtendimentoPage() {
       if (!r.ok) { setErro(j.error || 'Não foi possível mudar a agenda do assistente.'); return }
       setIaAgenda({ agenda: novo, inicio: iaAgenda.inicio, fim: iaAgenda.fim, resumo: iaAgenda.resumo })
       fetch('/api/whatsapp/ia', { cache: 'no-store' }).then(function(x) { return x.ok ? x.json() : null }).then(function(y) { if (y && typeof y.geral === 'boolean') setIaGeral(y.geral) }).catch(function() {})
+    } catch (e) { setErro('Sem conexão. Tente de novo.') }
+  }
+  // Junior na Recuperacao (24 horas, todos os dias)
+  async function alternarRecup() {
+    if (!isAdmin) return
+    const novo = !iaRecup
+    const aviso = novo
+      ? 'Ligar o Júnior no WhatsApp de Recuperação? Ele responde sozinho 24 horas, todos os dias, e já responde quem ficou sem resposta nas últimas 24 horas.'
+      : 'Desligar o Júnior no WhatsApp de Recuperação? As conversas em que você ligou o assistente uma a uma continuam com ele.'
+    if (!window.confirm(aviso)) return
+    setErro('')
+    try {
+      const r = await fetch('/api/whatsapp/ia', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ recuperacao: novo }) })
+      const j = await r.json().catch(function() { return {} })
+      if (!r.ok) setErro(j.error || 'Não foi possível mudar o Júnior da Recuperação.')
+      else setIaRecup(novo)
     } catch (e) { setErro('Sem conexão. Tente de novo.') }
   }
   async function alternarIAGeral() {
@@ -1059,7 +1078,7 @@ export default function AtendimentoPage() {
       if (!q) return true
       return nomeDe(c).toLowerCase().indexOf(q) >= 0 || c.wa_id.indexOf(q.replace(/\D/g, '') || '§') >= 0 || (c.profile_label || '').toLowerCase().indexOf(q) >= 0
     })
-  }, [buscaAtiva, achadas, convs, canal, aba, filtro, busca, iaGeral])
+  }, [buscaAtiva, achadas, convs, canal, aba, filtro, busca, iaGeral, iaRecup])
   const naoLidasCanal = function(k: Canal) { return convs.reduce(function(n, c) { return n + (canalDaConv(c) === k && c.status !== 'resolvida' ? c.unread : 0) }, 0) }
   const abertasCanal = function(k: Canal) { return convs.filter(function(c) { return canalDaConv(c) === k && c.status !== 'resolvida' }).length }
   const totalNaoLidas = convs.reduce(function(n, c) { return n + (c.status !== 'resolvida' ? c.unread : 0) }, 0)
@@ -1099,7 +1118,7 @@ export default function AtendimentoPage() {
                 </div>
               )
             })
-  }, [lista, sel, modoSel, marcadas, buscaAtiva, trechos, isAdmin, nomes, pessoas, iaGeral, canal])
+  }, [lista, sel, modoSel, marcadas, buscaAtiva, trechos, isAdmin, nomes, pessoas, iaGeral, iaRecup, canal])
   const msgsJSX = useMemo(function() {
     if (!atual) return null
     return msgs.map(function(m, i) {
@@ -1366,8 +1385,13 @@ export default function AtendimentoPage() {
             </div>
             <div className="at-ia-linha">
               <i className="ti ti-clock" />
-              <div style={{ flex: 1, minWidth: 0 }}>Ligar sozinho no horário<small>{iaAgenda.resumo || (iaAgenda.inicio.slice(0, 2) + 'h às ' + iaAgenda.fim.slice(0, 2) + 'h')}</small></div>
-              <button className={'at-sw' + (iaAgenda.agenda ? ' on' : '')} role="switch" aria-checked={iaAgenda.agenda} aria-label="Ligar o assistente sozinho no horário" title="O assistente liga sozinho no horário de atendimento da semana. Fora dele vale o aviso de horário de atendimento." onClick={alternarAgenda} />
+              <div style={{ flex: 1, minWidth: 0 }}>Suporte: liga sozinho no horário<small>{iaAgenda.resumo || (iaAgenda.inicio.slice(0, 2) + 'h às ' + iaAgenda.fim.slice(0, 2) + 'h')}</small></div>
+              <button className={'at-sw' + (iaAgenda.agenda ? ' on' : '')} role="switch" aria-checked={iaAgenda.agenda} aria-label="Suporte: ligar o Júnior sozinho no horário" title="O Júnior atende o suporte no horário de atendimento da semana. 10 minutos antes de fechar ele avisa que vai encerrar; o que chegar fora do horário ele responde quando abrir." onClick={alternarAgenda} />
+            </div>
+            <div className="at-ia-linha">
+              <i className="ti ti-shopping-cart" />
+              <div style={{ flex: 1, minWidth: 0 }}>Recuperação: Júnior 24 horas<small>{iaRecup ? 'Respondendo sozinho, todos os dias' : 'Desligado'}</small></div>
+              <button className={'at-sw' + (iaRecup ? ' on' : '')} role="switch" aria-checked={iaRecup} aria-label="Recuperação: Júnior 24 horas" title="Liga ou desliga o Júnior no WhatsApp de Recuperação. Ele responde 24 horas, todos os dias." onClick={alternarRecup} />
             </div>
           </div>
         </div>

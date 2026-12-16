@@ -2,6 +2,7 @@ import { estadoAgendaIA } from '@/lib/waIA'
 import { postMessage } from '@/lib/whatsapp'
 import { AVISO_ENCERRAR_INICIO, MIN_AVISO_PROATIVO, avisoEncerramento, avisouEncerramentoHoje, inicioDoDiaSP } from '@/lib/waAvisoFim'
 import { ehDespedida } from '@/lib/waDespedida'
+import { proximaAbertura } from '@/lib/waHours'
 
 // Nos ultimos minutos do horario de atendimento do SUPORTE, avisa quem esta em conversa que o suporte vai encerrar.
 // Chamado a cada minuto pelo agendador (/api/whatsapp/auto/run). Regras:
@@ -44,7 +45,7 @@ export async function avisarEncerramentoSuporte(admin: any): Promise<number> {
       // reserva antes de enviar (duas execucoes seguidas nao mandam em dobro)
       ids.push(id)
       await admin.from('wa_settings').update({ value: { dia: hoje, ids }, updated_at: new Date().toISOString() }).eq('key', CHAVE)
-      const texto = avisoEncerramento(a.fim, false)
+      const texto = avisoEncerramento(a.fim, false, proximaAbertura(a.horario))
       const r = await postMessage({ messaging_product: 'whatsapp', to: String(c.wa_id), type: 'text', text: { body: texto } })
       if (!r.ok) {
         console.error('[aviso-encerramento] envio:', JSON.stringify(r.data?.error || r.data))

@@ -11,7 +11,7 @@ export async function GET() {
   if (!uid) return NextResponse.json({ error: 'Nao autorizado' }, { status: 401 })
   const a = await estadoAgendaIA(adminClient())
   // geral = o assistente esta atendendo todas as conversas AGORA (ligado a mao ou dentro da agenda)
-  return NextResponse.json({ geral: assistenteAtendendoAgora(a), manual: a.geral, agenda: a.agendaAtiva, inicio: a.inicio || a.horario.days.mon.start, fim: a.fim || a.horario.days.mon.end, dentro: a.dentro, resumo: resumoSemana(a.horario) })
+  return NextResponse.json({ geral: assistenteAtendendoAgora(a), manual: a.geral, agenda: a.agendaAtiva, recuperacao: a.recuperacao, inicio: a.inicio || a.horario.days.mon.start, fim: a.fim || a.horario.days.mon.end, dentro: a.dentro, resumo: resumoSemana(a.horario) })
 }
 
 // Liga ou desliga o assistente de IA numa conversa (ids + ativo) ou em todas (geral). SOMENTE o admin (atendentes nao conseguem).
@@ -30,6 +30,16 @@ export async function POST(req: NextRequest) {
     const r = await adminClient().from('wa_ia_config').upsert(upd)
     if (r.error) return NextResponse.json({ error: r.error.message }, { status: 500 })
     return NextResponse.json({ ok: true })
+  }
+
+  // Junior na Recuperacao (24 horas, todos os dias): chave propria, separada do horario do suporte (ordem do Breno, 15/12/2026)
+  if (typeof body?.recuperacao === 'boolean') {
+    const db = adminClient()
+    const r = await db.from('wa_settings').upsert({ key: 'ia_recuperacao', value: { ativo: body.recuperacao }, updated_at: new Date().toISOString() }, { onConflict: 'key' })
+    if (r.error) return NextResponse.json({ error: r.error.message }, { status: 500 })
+    // Ligou: responde quem ficou sem resposta na Recuperacao (ultimas 24 horas)
+    const respondendo = body.recuperacao ? await responderPendentesGeral(db, 'recuperacao') : 0
+    return NextResponse.json({ ok: true, recuperacao: body.recuperacao, respondendo })
   }
 
   // Todas as conversas (inclusive as novas que chegarem)

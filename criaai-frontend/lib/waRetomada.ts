@@ -1,4 +1,5 @@
 import { tratarIA } from '@/lib/waIA'
+import { normalizar, abertoAgora } from '@/lib/waHours'
 
 // Retomada automatica: quando o assistente falha por motivo passageiro (ex.: acabou o credito da OpenAI), a conversa ficou com o aviso
 // "O assistente nao conseguiu responder" e a pessoa sem resposta. Aqui o sistema tenta de novo sozinho, a cada minuto, ate 3 vezes por mensagem.
@@ -72,6 +73,8 @@ export async function retomarFalhas(admin: any): Promise<number> {
 
 // Quem escreveu FORA do horario de atendimento recebe so o aviso de horario. Quando o horario abre, o Junior responde todas essas pessoas
 // (ordem do Breno). Roda a cada minuto dentro do horario ate acabar; cada mensagem e tentada uma vez (a falha passageira cai na retomada acima).
+// 15/12/2026 (ordem do Breno: "o que chegar a partir das 18h ele deixa registrado e as 9h responde todos"): entra tambem quem escreveu no
+// SUPORTE com ele fechado e nao recebeu o aviso de horario (ex.: estava conversando com o Junior pouco antes de fechar).
 const CHAVE_FORA = 'fora_horario'
 export async function responderForaDoHorario(admin: any): Promise<number> {
   try {
@@ -79,6 +82,17 @@ export async function responderForaDoHorario(admin: any): Promise<number> {
     const av = await admin.from('wa_messages').select('conversation_id, created_at').eq('direction', 'out').ilike('body', AVISO_HORARIO + '%').gte('created_at', desde).order('created_at', { ascending: false }).limit(300)
     const convIds: string[] = []
     for (const r of (av.data || []) as any[]) { const c = String(r.conversation_id); if (convIds.indexOf(c) < 0) convIds.push(c) }
+    try {
+      const st = await admin.from('wa_settings').select('value').eq('key', 'hours').maybeSingle()
+      const h = normalizar((st.data as any)?.value)
+      const cs = await admin.from('wa_conversations').select('id, last_inbound_at').is('connection_id', null).gte('last_inbound_at', desde).order('last_inbound_at', { ascending: false }).limit(200)
+      for (const c of (cs.data || []) as any[]) {
+        const id = String(c.id)
+        if (!c.last_inbound_at || convIds.indexOf(id) >= 0) continue
+        if (abertoAgora(h, new Date(String(c.last_inbound_at)))) continue // chegou com o suporte aberto: o caminho normal ja cuidou
+        convIds.push(id)
+      }
+    } catch (e) { console.error('[wa-fora-horario] fora do horario:', e) }
     if (convIds.length === 0) return 0
     await admin.from('wa_settings').upsert({ key: CHAVE_FORA, value: {}, updated_at: new Date().toISOString() }, { onConflict: 'key', ignoreDuplicates: true })
     const st = await admin.from('wa_settings').select('value').eq('key', CHAVE_FORA).maybeSingle()

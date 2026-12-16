@@ -17,7 +17,7 @@ import { corrigirAfiliadoAdicionarProduto, conversaDeProdutor, regraPrecoBlack, 
 import { phoneIdDaConversa, postMessage } from '@/lib/whatsapp'
 import { gravarDisparoNaConversa, type DisparoInfo } from '@/lib/waBroadcast'
 import { AVISO_ENCERRAR_INICIO, MIN_AVISO_NA_RESPOSTA, avisoEncerramento, avisouEncerramentoHoje, horaFalada } from '@/lib/waAvisoFim'
-import { agoraNoFuso, abertoAgora as abertoAgoraEm, normalizar as normalizarHorario, DIAS as DIAS_SEMANA, linhaHorarioAtendimento, type Horario } from '@/lib/waHours'
+import { agoraNoFuso, abertoAgora as abertoAgoraEm, normalizar as normalizarHorario, DIAS as DIAS_SEMANA, linhaHorarioAtendimento, proximaAbertura, type Horario } from '@/lib/waHours'
 import { REGRA_EXPRESS_WHATSAPP, pediuLiberarExpress, removerMarcaExpress, liberarExpressPeloJunior, emailDaMarca, conversaDaExpress, emailsDaPessoa } from '@/lib/juniorExpress'
 import { eventosDaPessoa } from '@/lib/juniorEventos'
 import { enviarReembolsoAutomatico } from '@/lib/waReembolsoAuto'
@@ -264,6 +264,7 @@ async function passarReembolsoParaBreno(admin: any, convId: string, linhas: any[
 //    de proposito (ia_humano). Ligado = responde sempre, mesmo que a equipe tenha respondido antes
 export type AgendaIA = {
   geral: boolean; agendaAtiva: boolean
+  recuperacao: boolean                 // Junior na Recuperacao (24 horas): chave propria (wa_settings "ia_recuperacao"); sem a linha = ligado
   inicio: string; fim: string          // horario de HOJE ('' quando hoje nao tem atendimento, ex.: domingo)
   dentro: boolean
   minutosParaFechar: number | null     // so quando esta dentro do horario
@@ -274,11 +275,13 @@ export type AgendaIA = {
 export async function estadoAgendaIA(admin: any, d: Date = new Date()): Promise<AgendaIA> {
   // O horario vem da SEMANA configurada (wa_settings "hours": cada dia com seu inicio e fim; dia desligado = sem atendimento, ex.: domingo).
   // A chave ligada/desligada continua sendo wa_ia_config.agenda_ativa.
-  const [c, st] = await Promise.all([
+  const [c, st, rc] = await Promise.all([
     admin.from('wa_ia_config').select('geral, agenda_ativa').eq('id', 1).maybeSingle(),
     admin.from('wa_settings').select('value').eq('key', 'hours').maybeSingle(),
+    admin.from('wa_settings').select('value').eq('key', 'ia_recuperacao').maybeSingle(),
   ])
   const x: any = c.data || {}
+  const rv: any = (rc && rc.data) ? (rc.data as any).value : null
   const h = normalizarHorario((st.data as any)?.value)
   const n = agoraNoFuso(h.tz, d)
   const dia = h.days[n.dia]
@@ -287,7 +290,7 @@ export async function estadoAgendaIA(admin: any, d: Date = new Date()): Promise<
   const fim = aberto ? dia.end : ''
   const dentro = aberto && n.hm >= inicio && n.hm < fim
   const emMin = function(hm: string): number { return Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5)) }
-  return { geral: x.geral === true, agendaAtiva: x.agenda_ativa === true, inicio, fim, dentro, minutosParaFechar: dentro ? emMin(fim) - emMin(n.hm) : null, horario: h }
+  return { geral: x.geral === true, agendaAtiva: x.agenda_ativa === true, recuperacao: !(rv && rv.ativo === false), inicio, fim, dentro, minutosParaFechar: dentro ? emMin(fim) - emMin(n.hm) : null, horario: h }
 }
 
 // Resumo da semana para mostrar na tela: "Seg a Sex 9h–18h · Sáb 9h–13h · Dom fechado"
@@ -312,11 +315,13 @@ export async function modoIA(admin: any, conv: any, quando?: Date): Promise<'man
   if (conv.ia_ativa === true) return 'manual'
   if (conv.ia_humano === true) return null
   const a = await estadoAgendaIA(admin, quando)
+  // Chat de RECUPERACAO (conversa ligada a uma conexao): o Junior vendedor atende 24 horas, todos os dias (ordem do Breno, 15/12/2026).
+  // Tem chave propria no painel ("Júnior na Recuperação"), separada do horario do suporte. "Assistente em todas as conversas" tambem liga.
+  if (conv.connection_id) return (a.recuperacao || a.geral) ? 'geral' : null
+  // SUPORTE: so dentro do horario (ex.: 9h as 18h). Depois do fim o Junior NAO continua a conversa (ordem do Breno, 15/12/2026):
+  // o que chegar fica guardado e ele responde quando o suporte abrir (responderForaDoHorario em lib/waRetomada.ts).
+  // (A resposta que ja estava saindo no fim do horario ainda vai: quem chama confere tambem 3 minutos antes.)
   if (assistenteAtendendoAgora(a)) return 'geral'
-  // Chat de RECUPERACAO (conversa ligada a uma conexao) atende todos os dias, 24h: o horario da agenda vale so para o suporte (alunos)
-  if (conv.connection_id && (a.agendaAtiva || a.geral)) return 'geral'
-  // Fora do horario, mas a pessoa ainda esta conversando com o assistente: ele continua ate terminar a conversa
-  if (a.agendaAtiva && !a.dentro && await conversaEmAndamento(admin, String(conv.id || ''))) return 'geral'
   return null
 }
 
@@ -767,7 +772,16 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     const tipoFinal = tipoFinalConversa(temExpress, convId)
     system = system + '\n\n' + situacaoFinalConversa(tipoFinal, temExpress)
     // Horario de atendimento do WhatsApp (o mesmo do aviso automatico, configurado no painel): o Junior informa certo se perguntarem
-    { const lh = await linhaHorarioAtendimento(admin); if (lh) system = system + '\n\n' + lh }
+    { const lh = await linhaHorarioAtendimento(admin, canal === 'recuperacao' ? 'recuperacao' : 'suporte'); if (lh) system = system + '\n\n' + lh }
+    // Ultimos 10 minutos do SUPORTE (ordem do Breno, 15/12/2026): o Junior conduz para concluir e se despede. O aviso com a hora de volta o sistema junta.
+    if (canal === 'suporte') {
+      try {
+        const agF = await estadoAgendaIA(admin)
+        if (agF.agendaAtiva && agF.dentro && agF.minutosParaFechar !== null && agF.minutosParaFechar <= MIN_AVISO_NA_RESPOSTA) {
+          system = system + '\n\n# O SUPORTE DE HOJE ESTA ENCERRANDO (fecha as ' + horaFalada(agF.fim) + ', faltam ' + agF.minutosParaFechar + ' minutos)\nConduza para concluir a conversa: resolva o que der agora, numa resposta curta e completa, e se despeca com carinho. Nao comece assunto novo nem passo a passo longo. Nao fale do horario nem do encerramento: o aviso com a hora em que o suporte volta o sistema junta sozinho no fim da sua mensagem.'
+        }
+      } catch (e) { /* so conforto */ }
+    }
     if (!ehAluna && !recuperacaoBlack) system = REGRA_NAO_ALUNA + '\n\n' + system + '\n\n' + REGRA_NAO_ALUNA
     if (vendedor) system = system + '\n\n' + linhaDesconto(descontoLiberado)
     // Liberar cadastro e SO para aluno (quem ja pagou). Quem gerou Pix e nao pagou e lead: nunca recebe acesso nem liberacao.
@@ -1120,13 +1134,13 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     // Frases de enrolacao no fim ("Se precisar de ajuda, e so avisar") saem, a nao ser que seja a despedida final da conversa
     if (!acabou) texto = tirarFrasesDeAjuda(texto)
     if (!texto) { await avisarFalha(admin, convId, 'texto vazio'); return true }
-    // Fim do horario do SUPORTE chegando (ordem do Breno): nos ultimos 30 minutos a resposta leva o aviso "em breve vamos encerrar o suporte. Consegui te ajudar?"
+    // Fim do horario do SUPORTE chegando (ordem do Breno, 15/12/2026): nos ultimos 10 minutos (17h50) a resposta leva o aviso "em breve vamos encerrar o suporte" com a hora em que volta
     // Uma vez por conversa por dia; nunca no chat de recuperacao (24h) e nunca quando a conversa ja acabou ou foi para a equipe.
     if (canal !== 'recuperacao' && !recuperacaoBlack && !passaParaHumano && !acabou && texto.indexOf(AVISO_ENCERRAR_INICIO) < 0) {
       try {
         const agFim = await estadoAgendaIA(admin)
         if (agFim.agendaAtiva && agFim.dentro && agFim.minutosParaFechar !== null && agFim.minutosParaFechar <= MIN_AVISO_NA_RESPOSTA && !avisouEncerramentoHoje(linhas)) {
-          texto = texto.trim() + '\n\n' + avisoEncerramento(agFim.fim, true)
+          texto = texto.trim() + '\n\n' + avisoEncerramento(agFim.fim, true, proximaAbertura(agFim.horario))
         }
       } catch (e) { /* so conforto: sem o aviso a resposta segue normal */ }
     }
@@ -1308,10 +1322,14 @@ export async function responderUltimaPendente(admin: any, convId: string): Promi
 
 // Quando o admin LIGA o assistente para TODAS as conversas: responde, em cada conversa que nao foi desligada (ia_humano) e
 // cuja ultima mensagem e da pessoa (ainda sem resposta, dentro de 24h), a mensagem pendente. Devolve quantas conversas foram atendidas.
-export async function responderPendentesGeral(admin: any): Promise<number> {
+// filtro: 'recuperacao' (ligou o Junior da Recuperacao) ou 'suporte'; sem filtro, todas.
+export async function responderPendentesGeral(admin: any, filtro?: 'suporte' | 'recuperacao'): Promise<number> {
   try {
     const desde = new Date(Date.now() - 23.5 * 3600 * 1000).toISOString()
-    const r = await admin.from('wa_conversations').select('id').gte('last_message_at', desde).or('ia_humano.is.null,ia_humano.eq.false').order('last_message_at', { ascending: false }).limit(60)
+    let q = admin.from('wa_conversations').select('id').gte('last_message_at', desde).or('ia_humano.is.null,ia_humano.eq.false')
+    if (filtro === 'recuperacao') q = q.not('connection_id', 'is', null)
+    if (filtro === 'suporte') q = q.is('connection_id', null)
+    const r = await q.order('last_message_at', { ascending: false }).limit(60)
     const ids: string[] = (r.data || []).map(function(x: any) { return String(x.id) })
     let atendidas = 0
     const inicio = Date.now()

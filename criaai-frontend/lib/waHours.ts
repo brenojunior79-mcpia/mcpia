@@ -77,14 +77,35 @@ export function horarioPorExtenso(h: Horario): string {
   return grupos.map(function(g) { return (g.dias.length > 2 ? g.dias[0] + ' a ' + g.dias[g.dias.length - 1] : g.dias.join(' e ')) + ', ' + g.txt }).join('; ')
 }
 
+// Quando o atendimento abre de novo, por extenso: "hoje às 9h", "amanhã às 9h", "na segunda-feira às 9h", "no sábado às 9h"
+export function proximaAbertura(h: Horario, d: Date = new Date()): string {
+  const n = agoraNoFuso(h.tz, d)
+  const i = Math.max(0, DIAS.findIndex(function(x) { return x.k === n.dia }))
+  for (let k = 0; k <= 7; k++) {
+    const dd = DIAS[(i + k) % 7]
+    const x = h.days[dd.k]
+    if (!x || !x.on) continue
+    if (k === 0 && n.hm >= x.start) continue // hoje ja abriu
+    const hora = horaCurta(x.start)
+    if (k === 0) return 'hoje às ' + hora
+    if (k === 1) return 'amanhã às ' + hora
+    const nome = dd.nome.toLowerCase()
+    return (dd.k === 'sat' || dd.k === 'sun' ? 'no ' + nome : 'na ' + nome + '-feira') + ' às ' + hora
+  }
+  return 'no próximo horário de atendimento'
+}
+
 // Linha do prompt do Junior (WhatsApp e chat do site) com o horario do WhatsApp configurado no painel,
 // o mesmo do aviso automatico de fora do horario. Assim o que o Junior fala sempre bate com o painel.
-export async function linhaHorarioAtendimento(admin: any): Promise<string> {
+// canal 'recuperacao': o numero de vendas responde 24 horas (ordem do Breno, 15/12/2026)
+export async function linhaHorarioAtendimento(admin: any, canal: 'suporte' | 'recuperacao' = 'suporte'): Promise<string> {
   try {
     const st = await admin.from('wa_settings').select('value').eq('key', 'hours').maybeSingle()
     if (st.error) return ''
     const h = normalizar((st.data as any)?.value)
-    return '# HORARIO DE ATENDIMENTO DO WHATSAPP (configurado no painel; vale mais que qualquer outro horario escrito na base)\n' +
+    const titulo = '# HORARIO DE ATENDIMENTO DO WHATSAPP (configurado no painel; vale mais que qualquer outro horario escrito na base)\n'
+    if (canal === 'recuperacao') return titulo + 'Este WhatsApp (vendas) responde 24 horas, todos os dias. Suporte dos alunos no WhatsApp: ' + horarioPorExtenso(h) + ' (horario de Brasilia). Chat da plataforma (icone "Suporte 24H" no cantinho da tela): 24 horas, todos os dias. Use isso so para informar o horario, se perguntarem.'
+    return titulo +
       'WhatsApp: ' + horarioPorExtenso(h) + ' (horario de Brasilia). Chat da plataforma (icone "Suporte 24H" no cantinho da tela): 24 horas, todos os dias. Use isso so para informar o horario, se perguntarem.'
   } catch (e) {
     return ''
