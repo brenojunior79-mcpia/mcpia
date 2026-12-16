@@ -615,6 +615,7 @@ export default function AtendimentoPage() {
   // Fluxo desta conversa (so admin, conversas do numero de Recuperacao): ver em qual fluxo a pessoa esta, cancelar ou disparar
   const [fluxoConv, setFluxoConv] = useState<FluxosConv | null>(null)
   const [fluxoMenu, setFluxoMenu] = useState(false)
+  const [fluxoMenuEsq, setFluxoMenuEsq] = useState<number | null>(null)
   const [fluxoOcupado, setFluxoOcupado] = useState('')
   const [fluxoErro, setFluxoErro] = useState('')
   const fluxoConvAtual = useRef('')
@@ -1302,10 +1303,11 @@ export default function AtendimentoPage() {
         .at-back { display: none; }
         .at-head { padding: 10px 14px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
         .at-head-info { flex: 1 1 180px; min-width: 0; }
-        .at-head-acoes { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; margin-left: auto; }
+        .at-head-acoes { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
         .at-head-acoes > * { flex: 0 0 auto; }
         /* Computador: botoes sempre inteiros e lado a lado, sem barra de arrastar (pedido do Breno, 16/12/2026).
-           Se nao couberem ao lado do nome, descem juntos para a linha de baixo. */
+           Ficam logo depois do nome (nao colados na borda direita, que cortava o Finalizar). Se nao couberem, descem juntos para a linha de baixo. */
+        @media (min-width: 761px) { .at-head-info { flex: 0 1 auto; max-width: 420px; } }
         .at-head-sub { font-size: 12px; color: var(--muted2); line-height: 1.45; }
         @media (max-width: 760px) { .at-head-acoes { flex: 1 1 100%; padding-left: 0; } .at-head-acoes > * { flex: 0 0 auto; } }
         .at-item:hover { background: var(--surface2); }
@@ -1709,7 +1711,13 @@ export default function AtendimentoPage() {
                   </select>
                 )}
                 {fluxoConv && fluxoConv.conv === atual.id && (fluxoConv.fluxos.length > 0 || fluxoConv.ativos.length > 0) && (
-                  <button ref={fluxoBotaoRef} onClick={function() { const abrir = !fluxoMenu; setFluxoMenu(abrir); setFluxoErro(''); if (abrir) carregarFluxoConv(atual.id) }} aria-expanded={fluxoMenu} aria-haspopup="dialog"
+                  <button ref={fluxoBotaoRef} onClick={function(e) {
+                    const abrir = !fluxoMenu
+                    // O menu abre logo embaixo do botao (sem passar da borda da conversa)
+                    const b = e.currentTarget, pai = b.offsetParent as HTMLElement | null
+                    if (abrir && pai) { const larg = Math.min(380, window.innerWidth - 20); setFluxoMenuEsq(Math.max(10, Math.min(b.offsetLeft, pai.clientWidth - larg - 10))) } else setFluxoMenuEsq(null)
+                    setFluxoMenu(abrir); setFluxoErro(''); if (abrir) carregarFluxoConv(atual.id)
+                  }} aria-expanded={fluxoMenu} aria-haspopup="dialog"
                     title={fluxoConv.ativos.length ? 'Esta pessoa está no fluxo "' + fluxoConv.ativos[0].nome + '". Clique para ver ou cancelar.' : 'Disparar um fluxo para esta pessoa'}
                     className={'at-b' + (fluxoConv.ativos.length ? ' at-b-fluxo' : '')}>
                     <i className="ti ti-bolt" /><span className="at-txt-fluxo">{fluxoConv.ativos.length ? <><span className="at-txt-fluxo-pre">Fluxo: </span>{fluxoConv.ativos[0].nome + (fluxoConv.ativos.length > 1 ? ' +' + (fluxoConv.ativos.length - 1) : '')}</> : 'Fluxos'}</span><i className="ti ti-chevron-down" />
@@ -1721,7 +1729,7 @@ export default function AtendimentoPage() {
                   : <button onClick={function() { mudarStatus('resolvida') }} className="at-b at-b-ok"><i className="ti ti-check" />Finalizar</button>}
                 </div>
                 {fluxoMenu && fluxoConv && fluxoConv.conv === atual.id && (
-                  <div ref={fluxoMenuRef} className="at-fluxo-menu" role="dialog" aria-label="Fluxos desta conversa">
+                  <div ref={fluxoMenuRef} className="at-fluxo-menu" role="dialog" aria-label="Fluxos desta conversa" style={fluxoMenuEsq !== null ? { left: fluxoMenuEsq, right: 'auto' } : undefined}>
                     <div className="at-fluxo-tit"><b><i className="ti ti-bolt" />Fluxos desta conversa</b><button className="at-fluxo-x" onClick={function() { setFluxoMenu(false) }} aria-label="Fechar"><i className="ti ti-x" /></button></div>
                     {fluxoConv.ativos.length === 0
                       ? <div className="at-fluxo-sub">Esta pessoa não está em nenhum fluxo agora.</div>

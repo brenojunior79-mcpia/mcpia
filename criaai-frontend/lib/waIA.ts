@@ -23,7 +23,7 @@ import { eventosDaPessoa } from '@/lib/juniorEventos'
 import { enviarReembolsoAutomatico, passarPedidoParaBreno } from '@/lib/waReembolsoAuto'
 import { pedidoNaConversa, motivoNaResposta, reembolsoNaResposta, tirarFrasesDeReembolso, type FalaConversa, type MotivoPedido } from '@/lib/juniorReembolso'
 import { REGRA_COMPRA_WHATSAPP, MENSAGEM_PRIMEIRO_ACESSO, pediuConsultarCompra, removerMarcaCompra, dadosDaMarcaCompra, consultarCompraPeloJunior } from '@/lib/juniorCompra'
-import { REGRA_CADASTRO_WHATSAPP, pediuLiberarCadastro, removerMarcaCadastro, emailDaMarcaCadastro, liberarCadastroPeloJunior, conversaDeProblemaDeAcesso, conversaDePlataformaExterna, respostaContaExterna, respostaJaTemConta, ultimoEmailDaPessoa, prometeuLiberarCadastro, pedeEmailDaCompra, emailNovoDaPessoa } from '@/lib/juniorCadastro'
+import { REGRA_CADASTRO_WHATSAPP, pediuLiberarCadastro, removerMarcaCadastro, emailDaMarcaCadastro, liberarCadastroPeloJunior, conversaDeProblemaDeAcesso, conversaDePlataformaExterna, respostaContaExterna, respostaContaJaExiste, ultimoEmailDaPessoa, prometeuLiberarCadastro, pedeEmailDaCompra, emailNovoDaPessoa } from '@/lib/juniorCadastro'
 import { ehDespedida } from '@/lib/waDespedida'
 import { REGRA_PIX, prepararRespostaPix, processarPixDaConversa, SEPARADOR_PARTE, REGRA_BLACK_RECUPERACAO, MARCA_ESPERA } from '@/lib/juniorPix'
 import { REGRA_ASSINATURA_WHATSAPP, pediuVerificarAssinatura, removerMarcaAssinatura, emailsDaMarcaAssinatura, verificarAssinaturaPeloJunior } from '@/lib/juniorAssinatura'
@@ -1172,7 +1172,9 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
       texto = respostaContaExterna(linhas)
     } else if (pediuLiberarCadastro(texto) && conv.profile_id) {
       const pc = await admin.from('profiles').select('email').eq('id', conv.profile_id).maybeSingle()
-      texto = respostaJaTemConta(String((pc.data as any)?.email || ''))
+      const rc = respostaContaJaExiste(String((pc.data as any)?.email || ''), linhas)
+      texto = rc.texto
+      if (rc.humano) passaParaHumano = true
     }
     if (pediuLiberarCadastro(texto)) {
       // Print do erro de cadastro ("Nao encontramos uma compra com esse e-mail"): o sistema libera o e-mail e pede para criar a conta de novo
