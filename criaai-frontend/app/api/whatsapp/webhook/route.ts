@@ -5,13 +5,20 @@ import { aplicaNome, casaPalavra } from '@/lib/waFlows'
 import { primeiroNome } from '@/lib/waBroadcast'
 import { tratarIA, estadoAgendaIA, registrarDisparoNaConversa } from '@/lib/waIA'
 import { tratarMensagemSequencias } from '@/lib/waSeq'
-import { falouEmReembolso } from '@/lib/juniorReembolso'
-import { enviarReembolsoAutomatico } from '@/lib/waReembolsoAuto'
+import { motivoDoPedido } from '@/lib/juniorReembolso'
+import { enviarReembolsoAutomatico, passarPedidoParaBreno } from '@/lib/waReembolsoAuto'
 
-// Ordem do Breno (14/12/2026): falou de reembolso = manda sozinho a resposta rapida "REEMBOLSO" (depois de responder a Meta)
+// Ordem do Breno (14/12 e 16/12/2026): pediu reembolso, comprou 2 vezes ou quer cancelar o plano mensal = manda sozinho a resposta
+// rapida "REEMBOLSO" e a conversa fica com o Breno (tudo depois de responder a Meta, com ou sem o assistente ligado).
+// A conversa passa para ele antes do envio: a resposta rapida pode ter pausas, e nesse meio tempo o Junior nao pode responder.
 function reembolsoAutomatico(admin: any, d: any, convId: string, waId: string, connectionId: string | null, nome: string | null) {
-  if (d.type !== 'text' || !falouEmReembolso(String(d.body || ''))) return
-  after(function() { return enviarReembolsoAutomatico(admin, { convId, waId, connectionId, nome }).then(function() {}) })
+  if (d.type !== 'text') return
+  const motivo = motivoDoPedido(String(d.body || ''))
+  if (!motivo) return
+  after(async function() {
+    await passarPedidoParaBreno(admin, convId, motivo)
+    await enviarReembolsoAutomatico(admin, { convId, waId, connectionId, nome })
+  })
 }
 
 export const maxDuration = 120 // o Junior responde aqui dentro: IA principal + reserva + audio podem passar de 30 s (antes a funcao era cortada sem resposta e sem aviso)

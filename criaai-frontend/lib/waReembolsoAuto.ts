@@ -1,9 +1,12 @@
 // Ordem do Breno (14/12/2026): toda vez que a pessoa falar de reembolso no WhatsApp, o sistema manda sozinho
 // a resposta rapida "REEMBOLSO" (prints de depoimento e mensagem para motivar a continuar). So isso: nenhum outro texto.
 // Vale nos dois numeros, com ou sem o assistente ligado. Manda no maximo uma vez a cada 7 dias por conversa.
+// Ordem do Breno (16/12/2026): vale tambem para quem comprou 2 vezes e para quem quer cancelar o plano mensal de IA, e depois de
+// mandar a conversa vai para o Breno (passarPedidoParaBreno).
 import { GRAPH, postMessage, phoneIdDaConversa, waConfig } from '@/lib/whatsapp'
 import { classificar } from '@/lib/waMedia'
 import { itensDaLinha, type ItemRapida } from '@/lib/waRapidas'
+import { avisoDoPedido, ehAvisoDePedido, type MotivoPedido } from '@/lib/juniorReembolso'
 
 export const MARCA_REEMBOLSO_AUTO = 'Mensagens de reembolso enviadas automaticamente (resposta rápida "REEMBOLSO").'
 const INTERVALO_MS = 7 * 24 * 3600 * 1000
@@ -66,6 +69,31 @@ async function enviarArquivo(admin: any, convId: string, waId: string, phoneId: 
   if (!env.ok) { console.error('[wa-reembolso-auto] envio:', JSON.stringify(env.data?.error?.message || 'erro')); return false }
   await registrar(admin, convId, env.data?.messages?.[0]?.id || null, cl.kind, null, { media_path: destino, mime: cl.mime })
   return true
+}
+
+// A conversa vai para o Breno (ordem do Breno, 16/12/2026): assistente desligado nela, conversa com a equipe e atribuida a ele
+// (se ninguem pegou), respostas do Junior que ainda nao sairam canceladas e uma nota dizendo o caso (reembolso, comprou 2 vezes
+// ou cancelar o plano), uma vez so depois da ultima resposta da equipe. Vale tambem com o assistente desligado na conversa.
+// Sem aviso no celular (ordem do Breno, 10/12/2026): ele confere quando entrar no Atendimento.
+export async function passarPedidoParaBreno(admin: any, convId: string, motivo: MotivoPedido): Promise<void> {
+  const agoraIso = new Date().toISOString()
+  try { await admin.from('wa_ia_fila').update({ estado: 'cancelado', erro: 'reembolso', finalizado_em: agoraIso }).eq('conversation_id', convId).eq('estado', 'pendente') } catch (e) { /* segue */ }
+  try {
+    const ult = await admin.from('wa_messages').select('type, body, direction, sent_by').eq('conversation_id', convId).order('created_at', { ascending: false }).limit(80)
+    let jaTem = false
+    for (const m of ((ult.data || []) as any[])) {
+      if (m.type === 'system') { if (ehAvisoDePedido(String(m.body || ''))) { jaTem = true; break } continue }
+      if (m.direction === 'out' && m.sent_by) break
+    }
+    if (!jaTem) await admin.from('wa_messages').insert({ conversation_id: convId, direction: 'out', type: 'system', body: avisoDoPedido(motivo), status: 'sent', sent_by: null, created_at: agoraIso })
+    const upd: any = { ia_ativa: false, ia_humano: true }
+    const atual = await admin.from('wa_conversations').select('assigned_to').eq('id', convId).maybeSingle()
+    if (atual.data && !(atual.data as any).assigned_to) {
+      const dono = await admin.from('profiles').select('id').eq('is_admin', true).order('created_at', { ascending: true }).limit(1).maybeSingle()
+      if (dono.data?.id) upd.assigned_to = (dono.data as any).id
+    }
+    await admin.from('wa_conversations').update(upd).eq('id', convId)
+  } catch (e) { console.error('[wa-reembolso] nao deu para passar a conversa') }
 }
 
 // Envia os blocos do botao "REEMBOLSO" na ordem. Devolve true se mandou alguma coisa.

@@ -20,8 +20,8 @@ import { AVISO_ENCERRAR_INICIO, MIN_AVISO_NA_RESPOSTA, avisoEncerramento, avisou
 import { agoraNoFuso, abertoAgora as abertoAgoraEm, normalizar as normalizarHorario, DIAS as DIAS_SEMANA, linhaHorarioAtendimento, proximaAbertura, type Horario } from '@/lib/waHours'
 import { REGRA_EXPRESS_WHATSAPP, pediuLiberarExpress, removerMarcaExpress, liberarExpressPeloJunior, emailDaMarca, conversaDaExpress, emailsDaPessoa } from '@/lib/juniorExpress'
 import { eventosDaPessoa } from '@/lib/juniorEventos'
-import { enviarReembolsoAutomatico } from '@/lib/waReembolsoAuto'
-import { AVISO_REEMBOLSO, conversaDeReembolso, reembolsoNaResposta, tirarFrasesDeReembolso, type FalaConversa } from '@/lib/juniorReembolso'
+import { enviarReembolsoAutomatico, passarPedidoParaBreno } from '@/lib/waReembolsoAuto'
+import { pedidoNaConversa, motivoNaResposta, reembolsoNaResposta, tirarFrasesDeReembolso, type FalaConversa, type MotivoPedido } from '@/lib/juniorReembolso'
 import { REGRA_COMPRA_WHATSAPP, MENSAGEM_PRIMEIRO_ACESSO, pediuConsultarCompra, removerMarcaCompra, dadosDaMarcaCompra, consultarCompraPeloJunior } from '@/lib/juniorCompra'
 import { REGRA_CADASTRO_WHATSAPP, pediuLiberarCadastro, removerMarcaCadastro, emailDaMarcaCadastro, liberarCadastroPeloJunior, conversaDeProblemaDeAcesso, conversaDePlataformaExterna, respostaContaExterna, respostaJaTemConta, ultimoEmailDaPessoa, prometeuLiberarCadastro, pedeEmailDaCompra, emailNovoDaPessoa } from '@/lib/juniorCadastro'
 import { ehDespedida } from '@/lib/waDespedida'
@@ -225,33 +225,13 @@ async function avisarFalha(admin: any, convId: string, motivo: string): Promise<
   } catch (e) { /* aviso e so conforto */ }
 }
 
-// O aviso de reembolso ja esta na conversa (depois da ultima resposta da equipe)?
-function jaAvisouReembolso(linhas: any[]): boolean {
-  for (let i = linhas.length - 1; i >= 0; i--) {
-    const m = linhas[i]
-    if (m.type === 'system') { if (String(m.body || '') === AVISO_REEMBOLSO) return true; continue }
-    if (m.direction === 'out' && m.sent_by) return false
-  }
-  return false
-}
-
-// REEMBOLSO (ordem do Breno): o Junior nao responde NADA sobre reembolso. A conversa vai para o Breno: aviso na conversa (uma vez),
-// assistente desligado nela (igual ao [[HUMANO]]), conversa atribuida ao dono e respostas que ainda nao sairam sao canceladas.
+// REEMBOLSO, COMPRA EM DOBRO E CANCELAMENTO DO PLANO (ordem do Breno, 16/12/2026): o Junior nao responde NADA sobre isso.
+// A conversa vai para o Breno (nota com o caso, assistente desligado nela, conversa atribuida a ele, respostas que ainda nao sairam
+// canceladas: lib/waReembolsoAuto.ts) e o sistema manda a resposta rapida "REEMBOLSO".
 // Sem aviso no celular (ordem do Breno, 10/12/2026): ele confere quando entrar no Atendimento.
-async function passarReembolsoParaBreno(admin: any, convId: string, linhas: any[], nome: string): Promise<void> {
-  const agoraIso = new Date().toISOString()
-  try { await admin.from('wa_ia_fila').update({ estado: 'cancelado', erro: 'reembolso', finalizado_em: agoraIso }).eq('conversation_id', convId).eq('estado', 'pendente') } catch (e) { /* segue */ }
-  try {
-    if (!jaAvisouReembolso(linhas)) await admin.from('wa_messages').insert({ conversation_id: convId, direction: 'out', type: 'system', body: AVISO_REEMBOLSO, status: 'sent', sent_by: null, created_at: agoraIso })
-    const upd: any = { ia_ativa: false, ia_humano: true }
-    const atual = await admin.from('wa_conversations').select('assigned_to').eq('id', convId).maybeSingle()
-    if (atual.data && !(atual.data as any).assigned_to) {
-      const dono = await admin.from('profiles').select('id').eq('is_admin', true).order('created_at', { ascending: true }).limit(1).maybeSingle()
-      if (dono.data?.id) upd.assigned_to = (dono.data as any).id
-    }
-    await admin.from('wa_conversations').update(upd).eq('id', convId)
-  } catch (e) { console.error('[wa-ia] reembolso: nao deu para passar a conversa') }
-  // Pedido percebido pelo Junior (ex.: audio): manda a resposta rapida "REEMBOLSO" (no maximo uma vez a cada 7 dias)
+async function passarReembolsoParaBreno(admin: any, convId: string, nome: string, motivo: MotivoPedido): Promise<void> {
+  await passarPedidoParaBreno(admin, convId, motivo)
+  // Manda a resposta rapida "REEMBOLSO" (no maximo uma vez a cada 7 dias; se o webhook ja mandou, nao repete)
   try {
     const cv = await admin.from('wa_conversations').select('wa_id, connection_id').eq('id', convId).maybeSingle()
     if (cv.data) await enviarReembolsoAutomatico(admin, { convId, waId: String((cv.data as any).wa_id), connectionId: (cv.data as any).connection_id || null, nome })
@@ -612,8 +592,9 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
         falas.push({ quem: m.sent_by ? 'equipe' : 'junior', texto: corpo, em: m.created_at })
       }
       const desde = conv.ia_ativada_em ? new Date(conv.ia_ativada_em).getTime() : null
-      if (conversaDeReembolso(falas, { desde, aceitaGarantia: true })) {
-        await passarReembolsoParaBreno(admin, convId, linhas, String(nomeContato || conv.name || ''))
+      const motivo = pedidoNaConversa(falas, { desde, aceitaGarantia: true })
+      if (motivo) {
+        await passarReembolsoParaBreno(admin, convId, String(nomeContato || conv.name || ''), motivo)
         return true
       }
     }
@@ -804,7 +785,9 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
         contasTodas: contasNumero.map(function(c) { return { id: c.id, email: c.email } }),
         linhas, partes, ultimaEntrada: ultimaIn, black: recuperacaoBlack,
       })
-      if (rp) {
+      // Imagem que nao e comprovante, ou Pix ja conferido: quem responde e o Junior, com o aviso do sistema
+      if (rp && 'dicaJunior' in rp) system = system + '\n\n' + rp.dicaJunior
+      else if (rp) {
         const [cvP, ultP] = await Promise.all([
           admin.from('wa_conversations').select('id, ia_ativa, ia_humano, connection_id').eq('id', convId).maybeSingle(),
           admin.from('wa_messages').select('id').eq('conversation_id', convId).eq('direction', 'in').order('created_at', { ascending: false }).limit(1).maybeSingle(),
@@ -974,7 +957,7 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     //  - falou de reembolso/garantia por conta propria (para aluna; lead pode ouvir da garantia): so essas frases saem.
     {
       const rr = reembolsoNaResposta(texto, !ehAluna)
-      if (rr === 'pedido') { await passarReembolsoParaBreno(admin, convId, linhas, nome); return true }
+      if (rr === 'pedido') { await passarReembolsoParaBreno(admin, convId, nome, motivoNaResposta(texto)); return true }
       if (rr === 'citou') {
         console.error('[wa-ia] resposta falava de reembolso: frases tiradas', convId)
         texto = tirarFrasesDeReembolso(texto)

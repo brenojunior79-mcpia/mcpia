@@ -85,6 +85,15 @@ function chaveEnviadaRecentemente(linhas: any[]): boolean {
   })
 }
 
+// Quando a chave foi enviada pela ultima vez nesta conversa (0 = nunca)
+function ultimaChaveEm(linhas: any[]): number {
+  let t = 0
+  for (const m of linhas || []) {
+    if (m.direction === 'out' && String(m.body || '').replace(/\D/g, '') === CHAVE_PIX) t = Math.max(t, new Date(m.created_at).getTime() || 0)
+  }
+  return t
+}
+
 const EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i
 
 export function fluxoPixAtivo(linhas: any[]): boolean {
@@ -204,6 +213,16 @@ async function lancarNoFaturamento(db: any, p: { perfilId: string; valor: number
 }
 
 type Saida = { texto: string; humano: boolean } | null
+// O que o sistema decidiu sobre a mensagem: ele mesmo responde (texto), o Junior responde com um aviso do sistema (dicaJunior)
+// ou a conversa segue normal (null)
+export type ResultadoPix = { texto: string; humano: boolean } | { dicaJunior: string } | null
+
+// Avisos para o Junior quando o sistema deixa ele responder (ele ve a imagem e a conversa). Sem o aviso, ele podia ver um
+// comprovante borrado e dizer "Recebi seu comprovante" sem o sistema ter liberado nada.
+const DICA_NAO_COMPROVANTE = '# IMAGEM QUE NAO E COMPROVANTE DE PIX\nO sistema ja olhou a imagem que a pessoa acabou de mandar: ela NAO foi reconhecida como comprovante de Pix. Responda sobre o que aparece nela, como em qualquer conversa (ex.: tela da plataforma, do Facebook ou da Cakto: ajude com o que ela mostra). NUNCA diga que recebeu o Pix, que o pagamento foi confirmado ou que algo foi liberado por causa dessa imagem. So se ela for mesmo um comprovante de Pix que nao deu para ler, peca um print mais nitido (ou o PDF) mostrando o valor, a data e para quem foi o Pix.'
+function dicaVendaFechada(black: boolean): string {
+  return '# PIX DESTA CONVERSA JA CONFERIDO\nO Pix desta conversa ja foi conferido e ' + (black ? 'a Estrutura Express ja esta liberada' : 'o plano ja esta liberado') + ' (a mensagem de liberado ja foi enviada aqui). Nao peca comprovante nem e-mail por causa desse Pix e nao fale de pagamento de novo: siga ajudando a pessoa com o que ela trouxer agora.'
+}
 
 async function registrar(db: any, linha: any): Promise<{ ok: boolean; duplicado: boolean }> {
   const r = await db.from('pix_comprovantes').insert(linha)
@@ -230,6 +249,8 @@ async function liberar(db: any, p: { perfilId: string; email: string; convId: st
   const base = { profile_id: p.perfilId, conversation_id: p.convId, wa_id: p.waId, valor: p.valor, plano: p.plano, id_transacao: p.leitura.id_transacao || null, hash_arquivo: p.hash, data_pagamento: p.quando, dados: p.leitura as any }
   const reg = await registrar(db, { ...base, resultado: 'liberado', motivo: null })
   if (reg.duplicado) {
+    const aqui = await jaLiberadoAqui(db, { convId: p.convId, perfilId: p.perfilId, hash: p.hash, idTransacao: p.leitura.id_transacao })
+    if (aqui) return { humano: false, texto: aqui }
     await registrar(db, { ...base, id_transacao: null, hash_arquivo: null, resultado: 'recusado', motivo: 'comprovante ja usado' })
     return { humano: true, texto: 'Esse comprovante já foi usado para liberar um plano antes. Se for outro pagamento, me manda o comprovante do Pix novo.' }
   }
@@ -273,7 +294,11 @@ async function liberarBlack(db: any, p: { email: string; convId: string; waId: s
   const perfilId = (pr.data as any)?.id || null
   const base = { profile_id: perfilId, conversation_id: p.convId, wa_id: p.waId, valor: p.valor, plano: BLACK_PRODUTO, id_transacao: (p.leitura && p.leitura.id_transacao) || null, hash_arquivo: p.hash, data_pagamento: p.quando, dados: p.leitura as any }
   const reg = await registrar(db, { ...base, resultado: 'liberado', motivo: null })
-  if (reg.duplicado) return { humano: true, texto: 'Esse comprovante já foi usado antes. Se for outro pagamento, me manda o comprovante do Pix novo.' }
+  if (reg.duplicado) {
+    const aqui = await jaLiberadoAqui(db, { convId: p.convId, perfilId: perfilId, hash: p.hash, idTransacao: (p.leitura && p.leitura.id_transacao) || '' })
+    if (aqui) return { humano: false, texto: aqui }
+    return { humano: true, texto: 'Esse comprovante já foi usado antes. Se for outro pagamento, me manda o comprovante do Pix novo.' }
+  }
   if (!reg.ok) return falhou
   const quando = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })
   const nota = 'Black no Pix pelo Junior (' + brl(p.valor) + ', ' + quando + ')'
@@ -319,21 +344,80 @@ function conferir(l: Leitura, hashJaVisto: boolean, black: boolean = false): { m
   return null
 }
 
+// O plano (ou a Black) deste Pix ja foi liberado nesta conversa depois da ultima vez que a chave foi enviada? Ai a venda fechou.
+async function vendaFechadaDesde(db: any, convId: string, desde: number): Promise<boolean> {
+  if (!desde) return false
+  const r = await db.from('pix_comprovantes').select('id', { head: true, count: 'exact' }).eq('conversation_id', convId).eq('resultado', 'liberado').gte('created_at', new Date(desde).toISOString())
+  return (r.count || 0) > 0
+}
+
+// Esse pagamento (mesmo arquivo ou mesmo ID do Pix) ja liberou um plano?
+async function pagamentoJaLiberado(db: any, hash: string | null, idTransacao: string): Promise<boolean> {
+  if (hash) {
+    const r = await db.from('pix_comprovantes').select('id', { head: true, count: 'exact' }).eq('resultado', 'liberado').eq('hash_arquivo', hash)
+    if ((r.count || 0) > 0) return true
+  }
+  const idT = String(idTransacao || '').trim()
+  if (idT) {
+    const r = await db.from('pix_comprovantes').select('id', { head: true, count: 'exact' }).eq('resultado', 'liberado').ilike('id_transacao', idT)
+    if ((r.count || 0) > 0) return true
+  }
+  return false
+}
+
+// O mesmo comprovante ja liberou o plano (ou a Black) NESTA conversa ou para esta conta? Devolve a resposta curta, sem acusar de
+// "comprovante usado" e sem repetir que recebeu (caso Elilde, 16/12/2026: ela mandou de novo o comprovante que tinha liberado o plano dela).
+async function jaLiberadoAqui(db: any, p: { convId: string; perfilId: string | null; hash: string | null; idTransacao: string }): Promise<string | null> {
+  const achados: any[] = []
+  if (p.hash) {
+    const r = await db.from('pix_comprovantes').select('conversation_id, profile_id, plano').eq('resultado', 'liberado').eq('hash_arquivo', p.hash).limit(5)
+    achados.push(...((r.data || []) as any[]))
+  }
+  const idT = String(p.idTransacao || '').trim()
+  if (idT) {
+    const r = await db.from('pix_comprovantes').select('conversation_id, profile_id, plano').eq('resultado', 'liberado').ilike('id_transacao', idT).limit(5)
+    achados.push(...((r.data || []) as any[]))
+  }
+  const meu = achados.find(function(x) { return x.conversation_id === p.convId || (!!p.perfilId && x.profile_id === p.perfilId) })
+  if (!meu) return null
+  if (meu.plano === BLACK_PRODUTO) return 'Esse comprovante é do Pix que você já me mandou ✅ A sua Estrutura Express já está liberada.'
+  const nomePlano = String(meu.plano || '').trim() ? 'plano ' + String(meu.plano).trim() : 'plano'
+  let ate: Date | null = null
+  if (meu.profile_id) {
+    const pf = await db.from('profiles').select('pix_valido_ate').eq('id', meu.profile_id).maybeSingle()
+    const v = (pf.data as any)?.pix_valido_ate
+    if (v && isFinite(new Date(v).getTime())) ate = new Date(v)
+  }
+  if (!ate) return 'Esse comprovante é do Pix que você já me mandou ✅ O seu ' + nomePlano + ' já está liberado.'
+  const dia = ate.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })
+  if (ate.getTime() > Date.now()) return 'Esse comprovante é do Pix que você já me mandou ✅ O seu ' + nomePlano + ' está liberado até ' + dia + '.'
+  return 'Esse comprovante é do Pix que você já me mandou, e esse ' + nomePlano + ' venceu em ' + dia + '. Para renovar, é só pagar o Pix de novo e me mandar o comprovante novo aqui.'
+}
+
 // Chamado quando chega foto/PDF numa conversa em que a chave Pix foi enviada, ou texto com e-mail depois de um comprovante sem conta identificada.
 // Devolve null quando nao e um caso de Pix (a conversa segue normal com o modelo).
 export async function processarPixDaConversa(db: any, p: {
   convId: string; waId: string; perfilId: string | null; contasAtivas: { id: string; email: string }[]; contasTodas: { id: string; email: string }[]
   linhas: any[]; partes: any[]; ultimaEntrada: any; black?: boolean
-}): Promise<Saida> {
+}): Promise<ResultadoPix> {
   if (!chaveEnviadaRecentemente(p.linhas)) return null
   const tipo = String(p.ultimaEntrada?.type || '')
   const corpo = String(p.ultimaEntrada?.body || '')
+  // A venda deste Pix ja fechou (o plano foi liberado aqui depois da ultima chave): dai em diante a conversa segue normal com o Junior.
+  // Caso Elilde (16/12/2026): depois de liberar, o print da tela do Gerador de Criativos foi tratado como comprovante.
+  const fechada = await vendaFechadaDesde(db, p.convId, ultimaChaveEm(p.linhas))
 
   // Caso 2: ja recebi um comprovante valido e estava esperando o e-mail da conta
   if (tipo === 'text' && EMAIL_RE.test(corpo)) {
+    if (fechada) return { dicaJunior: dicaVendaFechada(!!p.black) }
     const pend = await db.from('pix_comprovantes').select('*').eq('conversation_id', p.convId).eq('resultado', 'aguardando_conta').order('created_at', { ascending: false }).limit(1).maybeSingle()
     const linha: any = pend.data
     if (!linha || Date.now() - new Date(linha.created_at).getTime() > 24 * 3600000) return null
+    // Esse pagamento ja liberou o plano (o registro ficou esperando sem precisar): fecha o registro e nao libera de novo
+    if (await pagamentoJaLiberado(db, linha.hash_arquivo || null, String((linha.dados && linha.dados.id_transacao) || ''))) {
+      await db.from('pix_comprovantes').update({ resultado: 'concluido_conta' }).eq('id', linha.id)
+      return { dicaJunior: dicaVendaFechada(!!p.black) }
+    }
     const email = (corpo.match(EMAIL_RE) as RegExpMatchArray)[0].toLowerCase()
     if (linha.plano === BLACK_PRODUTO) {
       await db.from('pix_comprovantes').update({ resultado: 'concluido_conta' }).eq('id', linha.id)
@@ -350,11 +434,25 @@ export async function processarPixDaConversa(db: any, p: {
   if (p.partes.length === 0) return null
 
   const hash = hashDasPartes(p.partes)
+  // O mesmo arquivo que ja liberou o plano aqui: so lembra que ja esta liberado (nem precisa ler de novo)
+  const aqui0 = await jaLiberadoAqui(db, { convId: p.convId, perfilId: p.perfilId, hash, idTransacao: '' })
+  if (aqui0) return { humano: false, texto: aqui0 }
   const leitura = await lerComprovante(p.partes)
   if (!leitura) {
+    if (fechada) return { dicaJunior: dicaVendaFechada(!!p.black) }
     await registrar(db, { conversation_id: p.convId, wa_id: p.waId, profile_id: p.perfilId, resultado: 'erro', motivo: 'leitura falhou', hash_arquivo: null })
     return { humano: true, texto: 'Recebi o seu comprovante, mas não consegui ler agora. Deixei tudo registrado aqui para conferir o seu Pix.' }
   }
+  // Nao e comprovante (print de outra tela, foto, documento): quem responde e o Junior, olhando a imagem e a conversa, com o aviso
+  // de que o sistema nao reconheceu comprovante nenhum. Casos Gusttavo (13/12/2026, print do Gerenciador) e Elilde (16/12/2026,
+  // print do Gerador de Criativos): os dois ouviram "Não consegui ler isso como um comprovante de Pix" sem ter mandado comprovante.
+  if (!leitura.eh_comprovante) {
+    await registrar(db, { conversation_id: p.convId, wa_id: p.waId, profile_id: p.perfilId, resultado: 'recusado', motivo: 'nao parece comprovante', valor: leitura.valor, id_transacao: null, hash_arquivo: null, dados: leitura as any })
+    return { dicaJunior: fechada ? DICA_NAO_COMPROVANTE + '\n\n' + dicaVendaFechada(!!p.black) : DICA_NAO_COMPROVANTE }
+  }
+  // O mesmo pagamento (outro print do mesmo Pix) ja liberou o plano aqui
+  const aqui = await jaLiberadoAqui(db, { convId: p.convId, perfilId: p.perfilId, hash, idTransacao: leitura.id_transacao })
+  if (aqui) return { humano: false, texto: aqui }
 
   // Ja usado antes (mesmo arquivo ou mesmo ID de transacao)?
   let jaVisto = false
