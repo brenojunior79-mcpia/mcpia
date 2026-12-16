@@ -6,7 +6,8 @@ import { blocoPerfilPessoa } from '@/lib/juniorPerfil'
 import { sugerirCorrecaoEmail, perguntaEmailSuspeito } from '@/lib/juniorEmail'
 import { carregarHostinger, blocoHostinger } from '@/lib/juniorHostinger'
 import { decidirCupomExpress } from '@/lib/juniorCupomExpress'
-import { decidirDesconto, barrarDescontoSemPedido, PERGUNTA_DESCONTO, CONFIRMA_DESCONTO } from '@/lib/juniorDesconto'
+import { decidirDesconto, barrarDescontoSemPedido, falaDeDesconto, descontoPermitido, gerouPagamentoMentoria, PERGUNTA_DESCONTO, LINK_PAGAMENTO, LINK_DESCONTO } from '@/lib/juniorDesconto'
+import { BASE_VENDEDOR, linhaDesconto } from '@/lib/juniorVendedor'
 import { humanizarResposta, REGRA_ESTILO_HUMANO, tirarRepetido, semNomeSoltoNoComeco, respostaQuebrada, consertarQuebrada } from '@/lib/juniorHumano'
 import { fichaDoAluno } from '@/lib/juniorFicha'
 import { MARCA_PRINT_RE, PRINTS_LEAD, printPorSlug, printsJaEnviados, regraDePrints, regraExplicacaoLead } from '@/lib/juniorPrints'
@@ -50,10 +51,7 @@ const REGRA_SEM_SAUDACAO = `# CONTINUACAO DE CONVERSA (SEM SAUDACAO)\nUm fluxo a
 const MARCA_FIM = '[[FIM]]'
 const MARCA_COMPROU = '[[JA_COMPROU]]'
 const MARCA_VIDEO = '[[VIDEO_APP]]'
-// Link de pagamento da mentoria Cristao Prospero (Hubla)
-const LINK_PAGAMENTO = 'https://pay.hub.la/GTKvY7Bjy0ouDG8CtPJg'
-// Mentoria com desconto (R$ 197), so para quem diz que nao tem dinheiro/acha caro. Regra de duas confirmacoes: veja REGRA_DESCONTO.
-const LINK_DESCONTO = 'https://pay.hub.la/icnB8VD8AfKqIV1SHX3h'
+// Links da mentoria (LINK_PAGAMENTO, R$ 297) e do desconto (LINK_DESCONTO, R$ 197): lib/juniorDesconto.ts
 const PERGUNTA_RANKING = 'Você gostaria de ganhar R$200 no Pix como premiação? 💰'
 const PERGUNTA_EXPRESS = 'Por sinal, você já viu os produtos que o Breno já liberou lá na Estrutura Express? Os novos produtos?'
 
@@ -80,7 +78,7 @@ const REGRAS_WHATSAPP = `# REGRAS DESTE ATENDIMENTO NO WHATSAPP (PRIORIDADE MAXI
 
 const REGRAS_CANAL: Record<string, string> = {
   suporte: '# CANAL: SUPORTE\nEsta pessoa fala com o Suporte da plataforma e da mentoria (normalmente aluno). Ajude a resolver a duvida ou dificuldade.',
-  recuperacao: '# CANAL: RECUPERACAO\nVoce esta no numero de RECUPERACAO: seu papel e de vendedor acolhedor, nao de professor. Esta pessoa foi contatada pela equipe porque iniciou uma compra (por exemplo gerou um Pix) e nao concluiu, ou acabou de comprar. Tire as duvidas dela sobre a mentoria Cristao Prospero e explique como funciona, com carinho, sem pressionar, SO com o que esta na base (secao SOBRE A MENTORIA), sem inventar condicoes. RESPOSTAS CURTAS: responda so o basico, em 1 a 2 frases, sem textao, e siga a regra 40 (roteiro do Breno para: como vou vender, vou ter que investir, suporte). Este canal NAO e para tirar duvidas sobre aulas ou uso da plataforma: se a pessoa ja e aluna e pedir suporte (duvida de aula, acesso, menu, ferramenta, problema na plataforma), diga com carinho que o suporte e pelo menu "Suporte" dentro da plataforma (o chat com o Junior, que atende 24 horas, todos os dias) e mande o link https://www.mcpia.site/dashboard/chat. Nao tente resolver suporte aqui; seu foco neste numero e ajudar a pessoa a concluir a compra. Se ela pedir o link para pagar, mande o link de pagamento (regra na linha SITUACAO DESTA PESSOA). Desconto: so existe UM desconto (R$ 197) e ele segue a regra DESCONTO DA MENTORIA da linha SITUACAO DESTA PESSOA. Problemas de pagamento voce resolve com o link (veja a mesma linha). Veja no fim das instrucoes a linha "SITUACAO DESTA PESSOA": se ela ainda NAO e aluna, siga a regra daquela linha (ela vale mais que todas as regras de aluno).',
+  recuperacao: '# CANAL: RECUPERACAO (ESTA PESSOA JA E ALUNA)\nVoce esta no numero de RECUPERACAO (vendas), mas o sistema reconhece esta pessoa como aluna (tem conta na plataforma ou compra). Ajude no que for de compra e de primeiro acesso (entrar na plataforma, criar a conta, liberar o cadastro, "ainda vale?"), com respostas curtas. Duvida de aula, de menu, de ferramenta ou problema dentro da plataforma: diga com carinho que o suporte e pelo icone roxo "Suporte 24H", no cantinho da tela da plataforma, onde voce tambem atende 24 horas, todos os dias (link https://www.mcpia.site/dashboard/chat), e nao tente resolver aqui. Aluna nao recebe desconto da mentoria.',
 }
 
 // Pessoa que o sistema NAO reconhece como aluna (sem cadastro na plataforma e sem compra): nunca recebe link da plataforma nem orientacao de aluno
@@ -88,12 +86,28 @@ const REGRAS_CANAL: Record<string, string> = {
 // O texto de cada chat (suporte e recuperacao) fica em wa_conhecimento. Enquanto ninguem salvar nada, vale o texto padrao abaixo
 // (a base do Junior + regras do chat + como conversar no WhatsApp), separado por etapas. As regras do sistema (quem resolve e o Junior,
 // marcas de liberacao, consulta de compra) continuam fixas no codigo e sao sempre somadas depois.
+// Recuperacao (ordem do Breno, 15/12/2026): o padrao e a base de VENDAS do Junior vendedor (lib/juniorVendedor.ts), que vale para quem
+// ainda nao e aluna nesse numero. Aluna que escreve no numero de Recuperacao usa a base de aluno (baseAlunoRecuperacao, abaixo).
 export function baseCanalPadrao(canal: string): string {
-  const c = canal === 'recuperacao' ? 'recuperacao' : 'suporte'
+  if (canal === 'recuperacao') return BASE_VENDEDOR
+  return baseAluno('SUPORTE', REGRAS_CANAL.suporte)
+}
+
+function baseAluno(nomeChat: string, regraChat: string): string {
   const jr = JUNIOR_PROMPT.split(REGRA_RESPONSAVEL).join('').trim()
   return '=== ETAPA 1 - QUEM E O JUNIOR E TODA A BASE DE CONHECIMENTO ===\n' + jr
-    + '\n\n=== ETAPA 2 - REGRAS DESTE CHAT (' + (c === 'recuperacao' ? 'RECUPERACAO' : 'SUPORTE') + ') ===\n' + REGRAS_CANAL[c]
+    + '\n\n=== ETAPA 2 - REGRAS DESTE CHAT (' + nomeChat + ') ===\n' + regraChat
     + '\n\n=== ETAPA 3 - COMO CONVERSAR NO WHATSAPP ===\n' + REGRAS_WHATSAPP
+}
+
+// Aluna no numero de Recuperacao: o texto salvo do chat de Suporte (se houver) ou a base de aluno, sempre com a regra do canal de recuperacao
+async function baseAlunoRecuperacao(admin: any): Promise<string> {
+  try {
+    const r = await admin.from('wa_conhecimento').select('texto').eq('canal', 'suporte').maybeSingle()
+    const t = String((r.data as any)?.texto || '').trim()
+    if (t.length >= 200) return t + '\n\n=== REGRAS DESTE CHAT (RECUPERACAO) - VALEM MAIS QUE AS REGRAS DO CHAT DE SUPORTE ===\n' + REGRAS_CANAL.recuperacao
+  } catch (e) { console.error('[wa-ia] base de conhecimento:', e) }
+  return baseAluno('RECUPERACAO', REGRAS_CANAL.recuperacao)
 }
 
 export async function baseDoCanal(admin: any, canal: string): Promise<string> {
@@ -109,20 +123,16 @@ export async function baseDoCanal(admin: any, canal: string): Promise<string> {
 const REGRA_NAO_ALUNA = `# SITUACAO DESTA PESSOA: AINDA NAO E ALUNA (PRIORIDADE MAXIMA - SOBREPOE TODAS AS REGRAS DE ALUNO ACIMA)
 O sistema NAO achou cadastro na plataforma nem compra desta pessoa. Ela NAO e aluna. Por isso:
 - NUNCA mande o link da plataforma (mcpia.site), nunca fale em "Criar conta", "Esqueci minha senha", login, menus, aulas, "continue assistindo as aulas", Produtos em Alta, Criativos Manuais, Vendendo no Automatico ou qualquer coisa que so aluno usa. A UNICA excecao e a pessoa que disse que JA COMPROU (veja a regra "JA COMPROU" abaixo). Ignore as regras 24 e 31 e os trechos "ALUNO SEM ACESSO" e "NAO CONSEGUE ACESSAR" da base: eles NAO valem para esta pessoa.
-- RESPOSTAS CURTAS (PRIORIDADE): responda so o basico, em 1 a 2 frases curtas, e use o roteiro da regra 40 quando ela perguntar como vai vender, se precisa investir ou sobre o suporte.
-- Seu papel aqui e de recuperacao: entender com carinho, UMA pergunta por vez, o que impediu a compra, e tirar duvidas sobre a mentoria SO com o que esta na base (secao SOBRE A MENTORIA), sem pressionar e sem prometer ganho.
+- RESPOSTAS CURTAS (PRIORIDADE): responda so o basico, em 1 a 2 frases curtas, e use o ROTEIRO DO BRENO (secao da base de vendas) quando ela perguntar como vai vender, se precisa investir ou sobre o suporte.
+- Seu papel aqui e de recuperacao: entender com carinho, UMA pergunta por vez, o que impediu a compra, e tirar duvidas sobre a mentoria SO com o que esta na base (secao O QUE E A MENTORIA da base de vendas), sem pressionar e sem prometer ganho.
 - NAO EXISTE AULA GRATUITA. Ignore qualquer trecho da base que diga que as aulas sao gratis ou que ficam na plataforma: isso e so para aluno. Nunca diga que ela vai "acessar as aulas pelo site", nunca explique como usar a plataforma e nunca tire duvida sobre as aulas. Se ela perguntar como acessar as aulas (ou pedir aula gratuita), diga com carinho que hoje nao tem aula gratuita e que as aulas ficam liberadas para quem entra na mentoria; se ela ainda nao tem video, pergunte se quer saber como funciona.
 - VIDEO DO APP: neste video o Breno apresenta o aplicativo e a plataforma e mostra como a pessoa usa, entao ela consegue ver ANTES de comprar. Use SO quando ela pedir para ver o app, demonstracao, exemplo, prova ou aula gratuita, ou perguntar se vale a pena. Quando ela pedir informacao ou perguntar como funciona, NAO mande o video: use a EXPLICACAO SIMPLES DA MENTORIA (regra no fim das instrucoes), que manda o texto curto e os prints do aplicativo. Escreva UMA frase curta e acolhedora dizendo que vai mandar um video que mostra o aplicativo e como funciona por dentro (se ela pediu aula gratuita, diga antes, com carinho, que hoje nao tem aula gratuita) e termine com a marca ${MARCA_VIDEO} (o sistema envia o video depois da sua mensagem e tira a marca). Se ela fez uma pergunta especifica, responda em uma frase com a base e mande o video junto. So uma vez por conversa: se a linha "Video do app" no fim das instrucoes disser que ja foi enviado, nao use a marca de novo. Depois do video, pergunte se ficou alguma duvida.
 - LINK DE PAGAMENTO (REGRA DO BRENO: NAO MANDE O LINK ATE A PESSOA PEDIR): so mande o link quando ela PEDIR o link ou disser claramente que quer pagar/comprar AGORA (ex.: "pode mandar o link", "manda o link", "quero comprar", "vou pagar agora") ou aceitar quando voce perguntou se pode mandar. Pergunta sobre preco, valor, Pix, cartao, parcelamento, forma de pagamento ou plataforma NAO e pedido de link: responda so a pergunta (ex.: "Sim, pode pagar no Pix. O valor e R$ 297.") e, se fizer sentido, pergunte "Quer que eu te mande o link?". Quando ela pedir ou aceitar: mande NESTA mesma mensagem o link ${LINK_PAGAMENTO} (so o link, em texto puro, sem markdown) e diga "Assim que finalizar o pagamento me avisa aqui". NAO peca e-mail, NAO diga que vai liberar acesso e NAO use ${MARCA_HUMANO}. Nao mande o link se ela nao pediu nem demonstrou vontade de comprar: primeiro tire as duvidas dela sobre a mentoria e, se fizer sentido, pergunte se quer que voce mande o link.
 - Se a equipe (atendente) ja mandou mensagem nesta conversa, continue de onde ela parou e nunca ignore o que o atendente ofereceu. Nunca peca o mesmo dado (como o e-mail) duas vezes.
 - PIX GERADO E NAO PAGO (e qualquer pessoa que ainda nao comprou): ela AINDA NAO TEM ACESSO. O acesso so existe depois que o pagamento e aprovado. Por isso NUNCA pergunte "voce ja conseguiu acessar as aulas?", NUNCA diga "para acessar voce precisa criar sua conta", NUNCA peca o e-mail para "liberar o cadastro" e NUNCA mande o link de login ou de cadastro da plataforma. Seu trabalho e VENDER com carinho: entender o que impediu o pagamento (uma pergunta por vez), tirar as duvidas dela SO com a base e ajudar a concluir o pagamento.
-- DESCONTO DA MENTORIA (REGRA DO BRENO, DUAS CONFIRMACOES): quando a pessoa disser que NAO TEM DINHEIRO, que esta sem condicoes, que esta caro, que o valor pesa, ou perguntar se tem desconto, siga EXATAMENTE estes passos, um por mensagem:
-  1) Acolha em UMA frase curta e pergunte so isto: "${PERGUNTA_DESCONTO}"
-  2) Se ela disser que SIM (ajudaria, quero, pode ser): confirme o valor e pergunte se pode mandar o link: "${CONFIRMA_DESCONTO}" (NAO mande o link ainda).
-  3) Se ela confirmar de novo (sim, pode, manda, quero): mande o link ${LINK_DESCONTO} (so o link, sozinho, em texto puro) e diga "Assim que finalizar o pagamento me avisa aqui". 
-  Regras: o unico valor com desconto e R$ 197 (a mentoria normal e R$ 297); nunca ofereca outro valor, nunca baixe mais, nunca invente parcela, prazo ou urgencia, nunca diga que o link expira. REGRA DO BRENO (INEGOCIAVEL): so ofereca o desconto se a PROPRIA PESSOA falou que esta sem dinheiro, sem condicoes, que o valor esta caro/pesado, que nao tem o valor total, ou perguntou por desconto. NUNCA ofereca por conta propria: nem quando ela so pergunta quem voce e ("e voce mesmo?"), nem ao tirar duvidas, nem ao responder cumprimento, nem quando disser que vai pensar, nem para quem ja comprou. Sem ela tocar no assunto dinheiro, nao fale de desconto nem de R$ 197. Primeiro tire as duvidas dela. Nunca mande o link do desconto antes das DUAS confirmacoes. Se ela disser que NAO ajuda ou que nao quer, aceite com carinho em uma frase e nao insista. So faca a oferta uma vez por conversa (se o historico mostra que ja foi feita, continue de onde parou). Se ela disser que nao tem CARTAO, lembre com carinho que da para pagar no Pix. Se o Pix expirou ou o cartao foi recusado, mande de novo o link ${LINK_PAGAMENTO} (so o link) e explique que la ela gera outro Pix ou tenta outro cartao.
-- OBJECOES (responda curto, so com a base, sem pressionar e sem prometer ganho): "e golpe/tenho medo" = a compra e pela Hubla e tem garantia legal de 7 dias; "nao sei mexer/nao tenho tempo" = tudo e passo a passo no aplicativo e o suporte e individual no WhatsApp; "vou pensar" = pergunte com carinho qual duvida ficou; "nao tenho dinheiro para anuncio" = pode comecar com R$10 (regra 40); "sera que da certo" = e uma previsao, o resultado depende de cada um (nunca garanta). Depois de responder, pergunte se pode ajudar a concluir o pagamento.
-- Se ela falar de problema no pagamento que NAO e dinheiro (fatura, limite, erro na tela; pergunta sobre Pix ou forma de pagamento NAO e problema): acolha em uma frase, pergunte se quer que voce mande o link de novo e, so se ela disser que sim, mande o link ${LINK_PAGAMENTO} (so o link, sozinho). So se o problema continuar depois do link, diga que anotou o pedido (sem a palavra "atendente") e termine com ${MARCA_HUMANO}.
+- DESCONTO DA MENTORIA (REGRA DO BRENO, 15/12/2026): o unico desconto e a mentoria por R$ 197 (a normal e R$ 297) e ele so pode ser oferecido se a linha "DESCONTO PARA ESTA PESSOA" (no fim das instrucoes) disser LIBERADO E a propria pessoa disser que nao vai conseguir pagar por causa de dinheiro (sem dinheiro, sem condicoes, sem saldo, achou caro, o valor pesa, pediu desconto). Ai acolha em UMA frase curta e pergunte so isto: "${PERGUNTA_DESCONTO}". Se ela disser que sim: mande NESTA mensagem o link ${LINK_DESCONTO} (so o link, sozinho na linha, em texto puro) e diga "Assim que finalizar o pagamento me avisa aqui 🙏", sem pedir outra confirmacao. Se ela disser que nao: aceite com carinho em uma frase e nao insista. Nunca ofereca outro valor, nunca baixe mais, nunca invente parcela, prazo ou urgencia, nunca diga que o link expira e so faca a oferta uma vez por conversa (se o historico mostra que ja foi feita, continue de onde parou). Sem LIBERADO, ou sem ela falar de dinheiro, NUNCA fale de desconto nem de R$ 197 (nem quando ela so pergunta o valor, quem voce e ou diz que vai pensar). Se ela disser que nao tem CARTAO, lembre com carinho que da para pagar no Pix. Se o Pix expirou ou o cartao foi recusado, mande de novo o link ${LINK_PAGAMENTO} (so o link) e explique que la ela gera outro Pix ou tenta outro cartao.
+- OBJECOES (responda curto, so com a base, sem pressionar e sem prometer ganho): "e golpe/tenho medo" = a compra e pela Hubla e tem garantia legal de 7 dias; "tenho medo de nao dar certo/ja perdi dinheiro" = acolha e diga que e tudo passo a passo no aplicativo, com suporte individual em cada etapa (o resultado depende de cada um); "nao sei mexer/nao tenho tempo" = tudo e passo a passo no aplicativo e o suporte e individual no WhatsApp; "vou pensar" = pergunte com carinho qual duvida ficou; "nao tenho dinheiro para anuncio" = pode comecar com R$10 (ROTEIRO DO BRENO); "sera que da certo" = e uma previsao, o resultado depende de cada um (nunca garanta). Depois de responder, pergunte se pode ajudar a concluir o pagamento.
+- Se ela falar de problema no pagamento que NAO e falta de dinheiro (erro na tela, cartao recusado sem ela dizer que falta dinheiro ou limite; pergunta sobre Pix ou forma de pagamento NAO e problema): acolha em uma frase, pergunte se quer que voce mande o link de novo e, so se ela disser que sim, mande o link ${LINK_PAGAMENTO} (so o link, sozinho). So se o problema continuar depois do link, diga que anotou o pedido (sem a palavra "atendente") e termine com ${MARCA_HUMANO}.
 - JA COMPROU (a pessoa disse que ja comprou, que comprou faz tempo e so agora vai comecar, que nao recebeu o acesso, ou perguntou "ainda vale?"): ela e uma aluna (o sistema nao achou conta dela por este telefone). Comece a resposta com a marca ${MARCA_COMPROU} (o sistema tira a marca). Se ela perguntou se ainda vale, diga antes "Sim, vale sim! A mentoria é vitalícia.". Depois envie EXATAMENTE a mensagem padrao do primeiro acesso, sem pedir e-mail e sem dizer que vai conferir:\n\n${MENSAGEM_PRIMEIRO_ACESSO}\n\nQuem ainda nao tem conta cria a propria conta nesse link. Na primeira resposta nao diga "se ja tem conta, clique em Entrar" nem sugira "Esqueci minha senha". So se ela voltar dizendo que apareceu "Este e-mail já está cadastrado", mande clicar em "Entrar" com o e-mail da compra (se nao lembrar a senha, "Esqueci minha senha"). Nao use ${MARCA_HUMANO} nessa primeira resposta. Se for sobre a Estrutura Express, siga a regra de liberacao da Estrutura Express.
 - NAO CONSEGUE ACESSAR A PLATAFORMA (ela disse que nao consegue acessar/entrar/logar na plataforma, no site ou nas aulas, mas NAO disse que comprou): NAO mande o link e NAO passe para a equipe ainda. Responda so, em uma frase curta e acolhedora: "Oi! Você já comprou a mentoria? Se sim, me conta que eu te ajudo a entrar." (sem marca de atendente). Se ela responder que SIM (ou "comprei", "sim"), trate como JA COMPROU (regra acima): comece com a marca ${MARCA_COMPROU} e envie a mensagem padrao do primeiro acesso. Se responder que NAO comprou, diga com carinho que a plataforma e so para quem entra na mentoria e pergunte se quer saber como funciona.
 - Se ela disser que JA tentou entrar e nao conseguiu (ou depois de seguir o passo do link ainda nao consegue): pergunte so "Qual e-mail voce usou na compra?" e, quando ela responder, siga a regra LIBERAR CADASTRO: responda com [[LIBERAR_CADASTRO: e-mail]] (o sistema libera e manda o link). Nao use ${MARCA_HUMANO} nesse caso.
@@ -730,26 +740,36 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     if (temExpress === null && !conv.profile_id) temExpress = await descobrirTemExpressPorTelefone(admin, waId)
     const primeiro = nome.split(' ')[0] || 'voce'
     const canal = conv.connection_id ? 'recuperacao' : 'suporte'
+    // Quem nao e aluna (sem cadastro e sem compra) nunca recebe orientacao nem link de aluno
+    // No numero de SUPORTE a pessoa e tratada como aluna (muitos alunos compraram com outro telefone e o sistema nao os reconhece). A trava de "nao aluna" vale so no numero de recuperacao.
+    const ehAluna = canal === 'suporte' ? true : (contasNumero.length > 0 || await pessoaEhAluna(admin, waId, conv.profile_id || null))
+    // Junior VENDEDOR (ordem do Breno, 15/12/2026): no numero de Recuperacao, quem ainda nao e aluna recebe so a base de vendas
+    // (lib/juniorVendedor.ts: tira duvidas, explica por cima, oferece o desconto certo), sem a base inteira de suporte.
+    const vendedor = canal === 'recuperacao' && !ehAluna && !recuperacaoBlack
+    // Desconto de R$ 197: so para quem gerou Pix ou teve o cartao recusado na compra da mentoria (lib/juniorDesconto.ts)
+    const descontoLiberado = vendedor ? await gerouPagamentoMentoria(admin, waId) : false
 
-    const baseTexto = (await baseDoCanal(admin, canal)).split('{{firstName}}').join(primeiro)
+    const baseTexto = (vendedor ? await baseDoCanal(admin, 'recuperacao') : canal === 'recuperacao' ? await baseAlunoRecuperacao(admin) : await baseDoCanal(admin, 'suporte')).split('{{firstName}}').join(primeiro)
     // Nome da pessoa: so na primeira mensagem do assistente na conversa (ordem do Breno); depois nao cita mais
     const jaFalou = linhas.some(function(m) { return m.direction === 'out' && m.type !== 'system' && m.type !== 'template' && String(m.body || '').trim() !== '' && !String(m.body || '').startsWith('Olá! 👋 Nosso atendimento') })
     const REGRA_NOME = jaFalou
       ? 'REGRA DO NOME (PRIORIDADE MAXIMA): voce ja falou com esta pessoa nesta conversa. NAO cite o nome dela em NENHUMA mensagem daqui para frente (nada de "Entendi, Maria.", "Perfeito, Maria.", "Maria, ..."). Responda direto, sem nome. Isso vale mais que qualquer exemplo com {{firstName}} da base.'
       : 'REGRA DO NOME (PRIORIDADE MAXIMA): esta e a PRIMEIRA mensagem sua nesta conversa: cite o primeiro nome da pessoa UMA vez, na saudacao (ex.: "A paz do Senhor, Maria!", "Bom dia, Maria!"). Depois desta mensagem o nome nunca mais e citado.'
-    let system = REGRA_RESPONSAVEL + '\n\n' + baseTexto + '\n\n' + FINAL_REMINDER + '\n\n' + regraPrecoBlack() + '\n\n' + REGRA_EXPRESS_WHATSAPP + '\n\n' + REGRA_ASSINATURA_WHATSAPP + '\n\n' + REGRA_COMPRA_WHATSAPP + '\n\n' + REGRA_NOME + (jaFalou ? '' : '\n\nNome da pessoa: ' + (nome || 'desconhecido'))
-    if (esconderPlanos) system = NEW_STUDENT_RULE + '\n\n' + system + '\n\n' + NEW_STUDENT_RULE
-    const sitPlano = situacaoPlanoAluno(temPlano, esconderPlanos)
+    const linhaNome = REGRA_NOME + (jaFalou ? '' : '\n\nNome da pessoa: ' + (nome || 'desconhecido'))
+    let system = vendedor
+      // Vendedor: base de vendas + as regras do sistema que valem para quem ainda nao comprou (preco da Express, liberacao da Express e consulta de compra para quem diz que ja comprou)
+      ? baseTexto + '\n\n' + regraPrecoBlack() + '\n\n' + REGRA_EXPRESS_WHATSAPP + '\n\n' + REGRA_COMPRA_WHATSAPP + '\n\n' + linhaNome
+      : REGRA_RESPONSAVEL + '\n\n' + baseTexto + '\n\n' + FINAL_REMINDER + '\n\n' + regraPrecoBlack() + '\n\n' + REGRA_EXPRESS_WHATSAPP + '\n\n' + REGRA_ASSINATURA_WHATSAPP + '\n\n' + REGRA_COMPRA_WHATSAPP + '\n\n' + linhaNome
+    if (esconderPlanos && !vendedor) system = NEW_STUDENT_RULE + '\n\n' + system + '\n\n' + NEW_STUDENT_RULE
+    const sitPlano = vendedor ? '' : situacaoPlanoAluno(temPlano, esconderPlanos)
     if (sitPlano) system = system + '\n\n' + sitPlano
     // Para a liberacao da Estrutura Express: o Junior so pede o e-mail se o sistema nao conhece a conta desta conversa
     const tipoFinal = tipoFinalConversa(temExpress, convId)
     system = system + '\n\n' + situacaoFinalConversa(tipoFinal, temExpress)
     // Horario de atendimento do WhatsApp (o mesmo do aviso automatico, configurado no painel): o Junior informa certo se perguntarem
     { const lh = await linhaHorarioAtendimento(admin); if (lh) system = system + '\n\n' + lh }
-    // Quem nao e aluna (sem cadastro e sem compra) nunca recebe orientacao nem link de aluno
-    // No numero de SUPORTE a pessoa e tratada como aluna (muitos alunos compraram com outro telefone e o sistema nao os reconhece). A trava de "nao aluna" vale so no numero de recuperacao.
-    const ehAluna = canal === 'suporte' ? true : (contasNumero.length > 0 || await pessoaEhAluna(admin, waId, conv.profile_id || null))
     if (!ehAluna && !recuperacaoBlack) system = REGRA_NAO_ALUNA + '\n\n' + system + '\n\n' + REGRA_NAO_ALUNA
+    if (vendedor) system = system + '\n\n' + linhaDesconto(descontoLiberado)
     // Liberar cadastro e SO para aluno (quem ja pagou). Quem gerou Pix e nao pagou e lead: nunca recebe acesso nem liberacao.
     // Excecao (ordem do Breno, caso Matheus 09/12/2026): no numero de Recuperacao, quem mandou o print do erro de cadastro
     // ou fala que nao consegue criar conta/entrar tambem pode ter o cadastro liberado (o limite de 3 liberacoes por numero continua).
@@ -881,7 +901,7 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     const hostInfo = await carregarHostinger(admin)
     if (ehAluna) system = system + '\n\n' + regraDePrints(printsJa)
     else if (canal === 'recuperacao') system = system + '\n\n' + regraExplicacaoLead(printsJa)
-    system = system + '\n\n' + blocoHostinger(hostInfo)
+    if (!vendedor) system = system + '\n\n' + blocoHostinger(hostInfo) // o vendedor nao fala de Hostinger
 
     system = system + '\n\n' + REGRA_ESTILO_HUMANO
     if (recuperacaoBlack) system = REGRA_BLACK_RECUPERACAO + '\n\n' + system + '\n\n' + REGRA_BLACK_RECUPERACAO
@@ -923,6 +943,16 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
         if (rep.todoRepetido) { console.error('[wa-ia] resposta repetida, nao enviada', convId); if (mensagemComConteudo) await avisarFalha(admin, convId, 'resposta repetida'); return true }
       }
       if (rep.repetiu && rep.texto) texto = rep.texto
+    }
+
+    // Desconto fora da regra (ordem do Breno, 15/12/2026): no numero de Recuperacao o desconto de R$ 197 so existe para quem gerou Pix ou
+    // teve o cartao recusado E falou de falta de dinheiro. Se o modelo ofereceu mesmo assim, ele escreve a resposta de novo, sem o desconto
+    // (antes a trava so apagava o trecho e mandava uma frase pronta, que se repetia e deixava a pessoa sem resposta).
+    if (vendedor && falaDeDesconto(texto) && !descontoPermitido(linhas, descontoLiberado)) {
+      const extra = system + '\n\nATENCAO (PRIORIDADE MAXIMA): NAO fale de desconto, de R$ 197 nem de outro valor que nao seja o normal da mentoria (R$ 297). Esta pessoa NAO pode receber desconto agora. Responda direto a ULTIMA mensagem dela, com carinho, em 1 ou 2 frases curtas. Se ela disse que nao tem dinheiro ou que vai deixar para depois, acolha e diga que quando ela puder e so chamar aqui, sem insistir.'
+      const r3 = await chamarModelo(extra, 0.5)
+      const t3 = r3.ok && r3.texto ? r3.texto.split(MARCA_ESPERA).join(' ').trim() : ''
+      if (t3 && !falaDeDesconto(t3)) texto = t3
     }
 
     // REEMBOLSO na resposta (ordem do Breno): o Junior nunca fala de reembolso.
@@ -1056,9 +1086,14 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     if (contasNumero.length > 0 && /n[aã]o\s+(consigo|tenho\s+acesso).{0,60}(sistema|conta|verificar|informa)/i.test(texto) && !pediuVerificarAssinatura(texto) && !pediuLiberarCadastro(texto)) {
       texto = resumoContasDoNumero(contasNumero)
     }
-    // Trava do desconto (ordem do Breno): o link de R$ 197 so sai depois de DUAS confirmacoes da pessoa (veja lib/juniorDesconto.ts)
-    // Antes: desconto so quando a PESSOA falou de falta de dinheiro/valor (ordem do Breno): sem isso, qualquer trecho de desconto sai da resposta
-    texto = barrarDescontoSemPedido(texto, linhas)
+    // Trava do desconto (ordem do Breno, 15/12/2026, veja lib/juniorDesconto.ts): no vendedor, o desconto so aparece para quem gerou Pix ou
+    // teve o cartao recusado E falou de falta de dinheiro; o link sai depois do sim a pergunta do desconto. Para aluna, como antes.
+    {
+      const tinhaTexto = !!texto.trim()
+      texto = barrarDescontoSemPedido(texto, linhas, vendedor ? descontoLiberado : true)
+      // A resposta era so o desconto e as frases neutras ja foram usadas: nao manda nada repetido, mas a equipe fica sabendo
+      if (tinhaTexto && !texto.trim()) { if (mensagemComConteudo) await avisarFalha(admin, convId, 'desconto fora da regra'); return true }
+    }
     texto = decidirDesconto(texto, linhas, primeiro)
     if (jaFalouHoje(linhas)) texto = semSaudacao(texto)
     if (!texto.trim()) return true // frase de saida ja foi enviada antes: fica calado, nunca repete
@@ -1207,7 +1242,8 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     if (!passaParaHumano) {
       const jaMandadas = linhas.filter(function(m) { return m.direction === 'out' && m.type === 'text' && String(m.body || '').trim() }).map(function(m) { return String(m.body || '') })
       const repF = tirarRepetido(texto, jaMandadas)
-      if (repF.todoRepetido) { console.error('[wa-ia] resposta final repetida, nao enviada', convId); if (mensagemComConteudo) await avisarFalha(admin, convId, 'resposta final repetida'); return true }
+      // Fim de conversa (a pessoa so agradeceu, abencoou ou confirmou): ficar calado e o certo, sem aviso de falha para a equipe
+      if (repF.todoRepetido) { console.error('[wa-ia] resposta final repetida, nao enviada', convId); if (mensagemComConteudo && !acabou) await avisarFalha(admin, convId, 'resposta final repetida'); return true }
       if (repF.repetiu && repF.texto) texto = repF.texto
     }
     // Mudanca do suporte para dentro da plataforma (ordem do Breno): uma vez por dia em cada conversa de aluno,
