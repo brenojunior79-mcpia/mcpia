@@ -64,6 +64,12 @@ function VideoLesson({ videoId, title, color }: { videoId: string; title: string
 
 const aulas: { id: string; titulo: string; descricao: string; material?: { label: string; url: string } }[] = [
   {
+    id: '1256181454',
+    titulo: 'Aula 16/12/2026 - Configuração de anúncios na prática',
+    descricao: 'Aula ao vivo de 16 de dezembro: as estruturas ABO e CBO e como eu faço na prática para testar, cortar e escalar',
+    material: { label: 'A estrutura da campanha - ABO e CBO (PDF)', url: '/materiais/aula-estrutura-abo-cbo.pdf' },
+  },
+  {
     id: '1251858672',
     titulo: 'Aula 01/12/2026 - Breno Junio',
     descricao: 'Aula ao vivo de 1 de dezembro com a comunidade',
