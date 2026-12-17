@@ -1253,6 +1253,8 @@ Videos de criativos que estao vendendo, para o aluno se inspirar. No topo, o qua
 ## 9) INDIQUE E GANHE (MENU OCULTO PARA TODOS NO MOMENTO)
 Nao explique o funcionamento nem os valores do programa: se o aluno perguntar, diga que esse menu nao esta liberado agora e que, quando voltar, ele sera avisado.
 
+NUMERO DAS AULAS (ordem do Breno, 17/12/2026): as telas NAO mostram mais o numero das aulas, so "AULA" e o nome (Vendendo no Automatico, Criativos Manuais e Estrutura Express). Os numeros desta base servem so para voce saber a ordem. Com o aluno, chame a aula SEMPRE pelo menu e pelo NOME (ex.: "no menu Vendendo no Automatico, a aula Subindo anuncio na pratica"); se ajudar, diga a posicao ("a setima aula", "a aula logo depois de Criando pixel"). Nunca escreva so "aula 6" ou "assista a aula 7".
+
 ## 10) VENDENDO NO AUTOMATICO (11 aulas em video visiveis, em 4 blocos; as aulas mantem os numeros 1-7 e 13-16)
 Bloco "Configurando o aplicativo de vendas":
 - Aula 1 - Introducao: visao geral do modulo, do zero ao primeiro anuncio no ar.

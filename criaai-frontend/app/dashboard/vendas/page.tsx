@@ -222,7 +222,7 @@ function LessonCard({ lesson }: { lesson: any }) {
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}>
-            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent2)' }}>AULA {lesson.id}</span>
+            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent2)' }}>AULA</span>
             {!lesson.videoId && (
               <span style={{ fontSize: 10, background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.3)', color: '#f59e0b', borderRadius: 99, padding: '1px 8px', fontWeight: 600 }}>Em breve</span>
             )}

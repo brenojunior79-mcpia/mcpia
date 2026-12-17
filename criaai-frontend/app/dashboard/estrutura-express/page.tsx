@@ -359,7 +359,7 @@ export default function EstruturaExpressPage() {
             <div ref={playerRef} className="ee-up" style={{ animationDelay: '0.1s', minWidth: 0 }}>
               <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 20, overflow: 'hidden' }}>
                 {!aula.video_id ? (
-                  <div style={{ position: 'relative', width: '100%', paddingBottom: '56.25%', height: 0, background: 'linear-gradient(135deg,#050505,#3b1906 60%,#c2410c)' }}><div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, color: '#fff', textAlign: 'center', padding: 20 }}><div style={{ fontSize: 44 }}>🔒</div><div style={{ fontWeight: 900, fontSize: 'clamp(16px, 2.6vw, 22px)' }}>Aula {atual + 1} · {aula.titulo}</div><div style={{ fontWeight: 700, fontSize: 15, color: '#fdba74' }}>{aula.descricao || 'Em breve'}</div></div></div>
+                  <div style={{ position: 'relative', width: '100%', paddingBottom: '56.25%', height: 0, background: 'linear-gradient(135deg,#050505,#3b1906 60%,#c2410c)' }}><div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, color: '#fff', textAlign: 'center', padding: 20 }}><div style={{ fontSize: 44 }}>🔒</div><div style={{ fontWeight: 900, fontSize: 'clamp(16px, 2.6vw, 22px)' }}>Aula · {aula.titulo}</div><div style={{ fontWeight: 700, fontSize: 15, color: '#fdba74' }}>{aula.descricao || 'Em breve'}</div></div></div>
                 ) : tocando ? (
                   <PlayerVimeo videoId={aula.video_id} title={aula.titulo} radius={0} />
                 ) : (
@@ -367,13 +367,13 @@ export default function EstruturaExpressPage() {
                     <div onClick={function() { setTocando(aula.id) }} role="button" aria-label={'Assistir ' + aula.titulo} style={{ position: 'absolute', inset: 0, cursor: 'pointer', backgroundImage: th ? 'url(' + th.img + ')' : undefined, backgroundSize: 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                       <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(0,0,0,0.05), rgba(0,0,0,0.55))' }} />
                       <div className="ee-play ee-cta" style={{ position: 'relative', width: 78, height: 78, borderRadius: '50%', background: 'linear-gradient(135deg,#f59e0b,#f97316)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 32, paddingLeft: 6 }}>▶</div>
-                      <div style={{ position: 'absolute', left: 16, bottom: 12, right: 16, color: '#fff', fontWeight: 800, fontSize: 'clamp(14px, 2.4vw, 19px)', textShadow: '0 2px 8px rgba(0,0,0,0.6)' }}>Aula {atual + 1} · {aula.titulo}</div>
+                      <div style={{ position: 'absolute', left: 16, bottom: 12, right: 16, color: '#fff', fontWeight: 800, fontSize: 'clamp(14px, 2.4vw, 19px)', textShadow: '0 2px 8px rgba(0,0,0,0.6)' }}>Aula · {aula.titulo}</div>
                     </div>
                 </div>
                 )}
 
                 <div key={aula.id} className="ee-up" style={{ padding: '18px 20px 20px' }}>
-                  <div style={{ fontSize: 12, fontWeight: 800, color: '#f97316', letterSpacing: 0.5 }}>AULA {atual + 1} DE {total}</div>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: '#f97316', letterSpacing: 0.5 }}>AULA</div>
                   <h2 style={{ fontFamily: 'Syne, sans-serif', fontSize: 22, fontWeight: 800, margin: '4px 0 6px' }}>{aula.titulo}</h2>
                   {aula.descricao && <p style={{ margin: '0 0 14px', fontSize: 14.5, lineHeight: 1.55, color: 'var(--muted2)' }}>{aula.descricao}</p>}
 
@@ -413,9 +413,11 @@ export default function EstruturaExpressPage() {
                     return (
                       <div key={a.id} onClick={function() { irPara(i) }} className="ee-item ee-in" style={{ animationDelay: (0.1 + i * 0.07) + 's', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 12, padding: 10, borderRadius: 14, border: on ? '2px solid #f97316' : '2px solid transparent', background: on ? 'rgba(249,115,22,0.10)' : 'var(--surface2)' }}>
                         <div style={{ position: 'relative', width: 84, height: 48, borderRadius: 8, flexShrink: 0, overflow: 'hidden', background: 'linear-gradient(135deg,#1e1b4b,#7c2d12)', backgroundImage: t ? 'url(' + t.img + ')' : undefined, backgroundSize: 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' }}>
-                          <div style={{ position: 'absolute', left: 4, top: 4, width: 22, height: 22, borderRadius: '50%', background: feitas[a.id] ? '#16a34a' : 'rgba(0,0,0,0.62)', color: '#fff', fontSize: 12, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                            {feitas[a.id] ? <span className="ee-pop">✓</span> : i + 1}
-                          </div>
+                          {feitas[a.id] && (
+                            <div style={{ position: 'absolute', left: 4, top: 4, width: 22, height: 22, borderRadius: '50%', background: '#16a34a', color: '#fff', fontSize: 12, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                              <span className="ee-pop">✓</span>
+                            </div>
+                          )}
                           {t && t.dur > 0 && <div style={{ position: 'absolute', right: 3, bottom: 3, background: 'rgba(0,0,0,0.72)', color: '#fff', fontSize: 10.5, fontWeight: 700, borderRadius: 4, padding: '0 4px' }}>{fmtDur(t.dur)}</div>}
                         </div>
                         <div style={{ flex: 1, minWidth: 0 }}>

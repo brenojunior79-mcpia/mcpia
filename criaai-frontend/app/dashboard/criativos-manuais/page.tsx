@@ -129,7 +129,7 @@ function LessonCard({ lesson }: { lesson: any }) {
           {lesson.icon}
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--accent2)', marginBottom: 2 }}>AULA {lesson.id}</div>
+          <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--accent2)', marginBottom: 2 }}>AULA</div>
           <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{lesson.title}</div>
         </div>
       </div>
