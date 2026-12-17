@@ -159,6 +159,18 @@ export default function GerenciarRapidas({ canal, lista, onClose, onChanged }: {
     if (fileRef.current) fileRef.current.value = ''
   }
 
+  const [duplicando, setDuplicando] = useState('')
+  async function duplicar(r: Rapida) {
+    if (duplicando) return
+    setDuplicando(r.id); setErro('')
+    try {
+      const x = await fetch('/api/whatsapp/rapidas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao: 'duplicar', id: r.id }) })
+      const j = await x.json().catch(function() { return {} })
+      if (x.ok) onChanged(); else setErro(j.error || 'Não consegui duplicar.')
+    } catch (e) { setErro('Sem conexão. Tente de novo.') }
+    setDuplicando('')
+  }
+
   async function apagar(r: Rapida) {
     if (!window.confirm('Apagar o botão "' + r.titulo + '"?')) return
     const x = await fetch('/api/whatsapp/rapidas?id=' + encodeURIComponent(r.id), { method: 'DELETE' })
@@ -247,6 +259,7 @@ export default function GerenciarRapidas({ canal, lista, onClose, onChanged }: {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <div style={{ fontWeight: 800, fontSize: 13.5, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.titulo}</div>
                 <button onClick={function() { editar(r) }} style={bt}>Editar</button>
+                <button onClick={function() { duplicar(r) }} disabled={!!duplicando} title="Cria uma cópia logo abaixo" style={{ ...bt, opacity: duplicando && duplicando !== r.id ? 0.5 : 1 }}>{duplicando === r.id ? 'Duplicando…' : 'Duplicar'}</button>
                 <button onClick={function() { apagar(r) }} style={{ ...bt, color: '#b91c1c' }}>Apagar</button>
               </div>
               <div style={{ fontSize: 12.5, color: 'var(--muted2)', marginTop: 5, maxHeight: 54, overflow: 'hidden' }}>{resumoBotao(r)}</div>

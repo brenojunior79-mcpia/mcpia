@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { adminClient, escopoDoUsuario, requireAdmin, requireStaff } from '@/lib/whatsapp'
-import { caminhos, colunasDosItens, itensDaLinha, montarItens, resumoItens } from '@/lib/waRapidas'
+import { caminhos, colunasDosItens, ehArquivo, itensDaLinha, montarItens, resumoItens, type ItemRapida } from '@/lib/waRapidas'
 
 export const dynamic = 'force-dynamic'
 
@@ -29,11 +29,49 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ rapidas: lista })
 }
 
-// Admin: cria
+// Admin: duplica um botao logo abaixo dele (pedido do Breno, 17/12/2026).
+// Os arquivos sao copiados para caminhos novos: apagar ou editar um dos dois nao quebra o outro.
+async function duplicar(id: string) {
+  if (!id) return NextResponse.json({ error: 'Mensagem invalida.' }, { status: 400 })
+  const admin = adminClient()
+  const orig = await admin.from('wa_respostas_rapidas').select(COLUNAS).eq('id', id).maybeSingle()
+  if (!orig.data) return NextResponse.json({ error: 'Mensagem nao encontrada.' }, { status: 404 })
+  const o: any = orig.data
+  const canal = String(o.canal)
+  const itens = itensDaLinha(o)
+  const novos: ItemRapida[] = []
+  const copiados: string[] = []
+  for (const it of itens) {
+    if (!ehArquivo(it)) { novos.push(it); continue }
+    const ext = (String(it.path).split('.').pop() || 'bin').replace(/[^a-z0-9]/gi, '').slice(0, 5) || 'bin'
+    const destino = 'rapidas/' + canal + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext
+    const c = await admin.storage.from('wa-media').copy(it.path, destino)
+    if (c.error) {
+      if (copiados.length) await admin.storage.from('wa-media').remove(copiados).catch(function() {})
+      return NextResponse.json({ error: 'Nao consegui copiar o arquivo "' + it.nome + '".' }, { status: 500 })
+    }
+    copiados.push(destino)
+    novos.push({ ...it, path: destino })
+  }
+  // Abre espaco logo abaixo do original
+  const ordem = Number(o.ordem) || 0
+  const depois = await admin.from('wa_respostas_rapidas').select('id, ordem').eq('canal', canal).gt('ordem', ordem).order('ordem', { ascending: false })
+  for (const x of (depois.data || []) as any[]) await admin.from('wa_respostas_rapidas').update({ ordem: (Number(x.ordem) || 0) + 1 }).eq('id', x.id)
+  const titulo = (String(o.titulo || '').slice(0, 32).trim() + ' (cópia)').slice(0, 40)
+  const r = await admin.from('wa_respostas_rapidas').insert({ canal, titulo, ordem: ordem + 1, ...colunasDosItens(novos) }).select('id').single()
+  if (r.error) {
+    if (copiados.length) await admin.storage.from('wa-media').remove(copiados).catch(function() {})
+    return NextResponse.json({ error: 'Nao foi possivel duplicar.' }, { status: 500 })
+  }
+  return NextResponse.json({ ok: true, id: (r.data as any).id })
+}
+
+// Admin: cria (ou duplica, com acao: 'duplicar')
 export async function POST(req: NextRequest) {
   if (!(await requireAdmin())) return NextResponse.json({ error: 'So o administrador pode adicionar.' }, { status: 403 })
   let b: any = {}
   try { b = await req.json() } catch (e) {}
+  if (b?.acao === 'duplicar') return duplicar(String(b?.id || ''))
   const canal = canalDe(b?.canal)
   const titulo = limpa(b?.titulo, 40)
   if (!canal) return NextResponse.json({ error: 'Canal invalido.' }, { status: 400 })
