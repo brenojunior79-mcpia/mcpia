@@ -23,7 +23,8 @@ const AULAS: Record<string, Aula> = {
   '1177382733': { menu: 'Vendendo no Automatico', aula: 'aula 3 - Criando conta no gerenciador de anuncios (Portfolio e conta de anuncios)', ordem: 42 },
   '1133467600': { menu: 'Vendendo no Automatico', aula: 'aula 4 - Criando pixel', ordem: 43 },
   '1145980958': { menu: 'Vendendo no Automatico', aula: 'aula 5 - Adicionando Pixel na plataforma (Cakto/Kiwify)', ordem: 44 },
-  '1233834672': { menu: 'Vendendo no Automatico', aula: 'aula 6 - Subindo anuncio na pratica (campanha)', ordem: 45 },
+  '1256181454': { menu: 'Vendendo no Automatico', aula: 'aula 6 - A estrutura da campanha (ABO e CBO)', ordem: 45 },
+  '1233834672': { menu: 'Vendendo no Automatico', aula: 'aula 7 - Subindo anuncio na pratica (campanha)', ordem: 46 },
   '1155004255': { menu: 'Vendendo no Automatico', aula: 'aula 13 - 5 coisas para evitar bloqueios', ordem: 50 },
   '1155004367': { menu: 'Vendendo no Automatico', aula: 'aula 14 - Solicitando analise (restricao)', ordem: 51 },
   '1133467724': { menu: 'Vendendo no Automatico', aula: 'aula 15 - Entendendo as metricas', ordem: 52 },
@@ -33,7 +34,7 @@ const AULAS: Record<string, Aula> = {
 }
 
 // Ordem do Passo 3 (Vendendo no Automatico) para achar a proxima aula
-const ORDEM_VENDAS = ['1233834722', '1133546045', '1177382733', '1133467600', '1145980958', '1233834672']
+const ORDEM_VENDAS = ['1233834722', '1133546045', '1177382733', '1133467600', '1145980958', '1256181454', '1233834672']
 
 function dias(iso: any): number {
   const t = iso ? new Date(iso).getTime() : NaN
@@ -113,8 +114,8 @@ export async function fichaDoAluno(db: any, profileId: string, opts?: { temExpre
     if (f && (f.ad_account_id || f.ad_account_name)) pista = 'ja chegou na parte dos anuncios (Facebook conectado): provavelmente esta com campanha no ar ou quase; foco em campanha e metricas.'
     else if (temExpress === true && expVistas.length > 0 && proxExp) pista = 'produtora na Estrutura Express: ja viu ' + expVistas.length + ' de ' + express.length + ' aulas; a proxima e a aula ' + proxExp.ordem + ' - ' + proxExp.titulo + '.'
     else if (temExpress === true) pista = 'produtora (Estrutura Express). O sistema nao sabe em qual aula da Express ela esta: descubra pela conversa (Hostinger, WordPress, site no ar, produto na Kiwify, checkout no site ou criativos).'
-    else if (vendasVistas.length && proxVendas) pista = 'Passo 3 (Vendendo no Automatico): ja viu ' + vendasVistas.length + ' das 6 primeiras aulas; a proxima provavel e ' + AULAS[proxVendas].aula + '.'
-    else if (vendasVistas.length && !proxVendas) pista = 'ja viu ate a aula 6 (campanha): fase de campanha no ar e metricas.'
+    else if (vendasVistas.length && proxVendas) pista = 'Passo 3 (Vendendo no Automatico): ja viu ' + vendasVistas.length + ' das 7 primeiras aulas; a proxima provavel e ' + AULAS[proxVendas].aula + '.'
+    else if (vendasVistas.length && !proxVendas) pista = 'ja viu ate a aula 7 (campanha): fase de campanha no ar e metricas.'
     else if (nEb || nSp) pista = 'quer produto proprio (gerou e-book/site): depois de gerar, o caminho e cadastrar o produto na Kiwify, colocar o checkout no site e depois anuncios.'
     else if (viuCriativo) pista = 'ja passou pelos criativos (Passo 2) ou esta nele. Se ja tem os criativos, o proximo e o Passo 3, menu Vendendo no Automatico.'
     else if (viuPlat) pista = 'Passo 1 visto (contas na Cakto/Kiwify); o proximo e Produtos em Alta > Quero me afiliar, depois juntar os criativos (Passo 2).'

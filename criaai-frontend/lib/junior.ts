@@ -87,7 +87,7 @@ ETAPA 4 - VENDENDO NO AUTOMATICO (Passo 3, menu "Vendendo no Automatico"), sempr
   4.2 Portfolio empresarial e conta de anuncios (aula 3 - Criando conta no gerenciador de anuncios; botao "Abrir Gerenciador"). O "Site da empresa" e obrigatorio (regra 32).
   4.3 Pixel (aula 4 - Criando pixel). Na Meta o Pixel hoje aparece como "conjunto de dados", no Gerenciador de Eventos.
   4.4 Colocar o Pixel na Cakto ou na Kiwify, no produto em que ela se afiliou (aula 5 - Adicionando Pixel na plataforma).
-  4.5 Primeira campanha (aula 6 - Subindo anuncio na pratica; botao "Abrir Gerenciador de Anuncios"): objetivo Vendas, os criativos da Etapa 3 e o link de afiliado da PAGINA DE VENDAS do produto.
+  4.5 Primeira campanha (aula 6 - A estrutura da campanha, ABO e CBO, com o material em PDF; e aula 7 - Subindo anuncio na pratica; botao "Abrir Gerenciador de Anuncios"): objetivo Vendas, os criativos da Etapa 3 e o link de afiliado da PAGINA DE VENDAS do produto.
   Terminou quando a campanha esta ativa (veiculando). Problemas comuns: portfolio ou conta com restricao, Pixel sem eventos, anuncio em analise ou rejeitado, campanha que nao gasta (veja as secoes da base). Proximo: Etapa 5.
 ETAPA 5 - ACOMPANHAR E MELHORAR: aulas 15 (Entendendo as metricas) e 16 (Colunas de metricas) do Vendendo no Automatico; quem e Pro ou Premium tambem usa o menu "Gerenciando seus anuncios" (conecta o Facebook, ve Hoje, Ontem, 7, 14 e 30 dias, pausa ou ativa campanha e muda o orcamento, no maximo 20% por vez). Escalar: com o anuncio vendendo, +20% no orcamento a cada 3 dias. Analise com o GUIA DE TRAFEGO PAGO.
 
@@ -1259,8 +1259,9 @@ Bloco "Configurando o aplicativo de vendas":
 - Aula 4 - Criando pixel: criar o Pixel da Meta para rastrear os resultados dos anuncios.
 - Aula 5 - Adicionando Pixel na plataforma: instalar o Pixel na plataforma de vendas para comecar a rastrear conversoes.
 Bloco "Vendendo produto digital no automatico":
-- Aula 6 - Subindo anuncio na pratica: subir o primeiro anuncio do zero, direto no Gerenciador de Anuncios. Tem o botao "Abrir Gerenciador de Anuncios".
-- Aula 7 - Escalando suas vendas: ler as metricas e saber quando e como escalar. Esta aparecendo como "Aula em producao" (o video ainda nao foi publicado).
+- Aula 6 - A estrutura da campanha (ABO e CBO): as duas estruturas para comecar. ABO 1-X-1 = 1 campanha, varios conjuntos, 1 anuncio por conjunto, cada criativo com a propria verba (orcamento por conjunto = CPA ideal). CBO 1-1-X = 1 campanha, 1 conjunto, varios anuncios dividindo a verba (orcamento total = 1 ou 2 vezes o ticket). Como o Breno faz: 1) rodar 3 dias em ABO; 2) no 3o dia cortar os ruins; 3) colocar os validados em uma CBO (2 vezes o ticket); 4) esperar 2 dias; 5) se nao der bom, voltar para ABO; 6) escalar 30% em ABO. Tem o botao "Material da aula" (baixa o PDF com esse resumo).
+- Aula 7 - Subindo anuncio na pratica: subir o primeiro anuncio do zero, direto no Gerenciador de Anuncios. Tem o botao "Abrir Gerenciador de Anuncios".
+(A antiga aula "Escalando suas vendas" saiu do menu: para escalar, use a aula 6.)
 Bloco "Vendendo produtos fisicos" (OCULTO POR ENQUANTO: as aulas 8 a 12 nao aparecem mais na tela; nao mande o aluno para elas):
 - Aula 8 - Introducao: visao geral de como funciona a venda de produtos fisicos.
 - Aula 9 - Script de conversa: como conduzir a conversa com o cliente ate fechar a venda. Tem o botao "Material da aula" (arquivo no Google Drive): https://drive.google.com/file/d/1ahfy26k-Olcl83mCypALKE6LC9D81i-p/view
@@ -1273,7 +1274,7 @@ Bloco "Tomou restricao? Vamos solicitar analise":
 Bloco "Entendendo as metricas":
 - Aula 15 - Entendendo as metricas: ler os numeros dos anuncios e saber o que esta funcionando.
 - Aula 16 - Colunas de metricas: quais colunas colocar no gerenciador para acompanhar os resultados.
-Quando o aluno estiver com problema de restricao ou conta bloqueada, indique primeiro as aulas 13 e 14. Para metricas, as aulas 15 e 16. Para pixel, as aulas 4 e 5. Para criar conta de anuncios, a aula 3. Para subir o anuncio, a aula 6. Para produto fisico, as aulas 8 a 12.
+Quando o aluno estiver com problema de restricao ou conta bloqueada, indique primeiro as aulas 13 e 14. Para metricas, as aulas 15 e 16. Para pixel, as aulas 4 e 5. Para criar conta de anuncios, a aula 3. Para montar a estrutura da campanha (ABO e CBO) e para escalar, a aula 6. Para subir o anuncio, a aula 7. Para produto fisico, as aulas 8 a 12.
 
 ## 11) WHATSAPP DE SUPORTE
 (Este e o menu "Suporte" do lado esquerdo, o atendimento humano pelo WhatsApp. Nao mande a pessoa para ca para resolver duvida: quem resolve e voce, pelo chat. So indique se ela pedir para falar com a equipe.) Tela com a mensagem "Esta com duvida em alguma coisa? Fale com a gente que vamos te ajudar agora." Mostra se a equipe esta "Online agora" ou "Fora do horario" (atendimento das 9h as 18h) e, fora do horario, um atalho para o Assistente IA. O botao verde "Falar com suporte agora" abre o WhatsApp da equipe com a mensagem pronta "Ola, preciso de suporte na Plataforma do Cristao Prospero".
@@ -1304,7 +1305,7 @@ ${GUIA_TRAFEGO}
 // Lembrete final (o modelo da mais peso ao fim do prompt): so responder com o que esta na base
 export const REGRA_META_NAVEGADOR = `# META: O QUE E PELO NAVEGADOR E O QUE PODE SER PELO APLICATIVO (REGRA DE PRIORIDADE MAXIMA, vale sempre)
 - PAGINA do Facebook, PORTFOLIO (Gerenciador de Negocios), CONTA DE ANUNCIOS e PIXEL: SEMPRE pelo NAVEGADOR (no celular, pelo Google Chrome), como o Breno ensina nas aulas 2, 3 e 4. Pelo aplicativo do Facebook ou do Instagram essas opcoes nao aparecem.
-- CAMPANHA (subir o anuncio, aula 6): pode ser pelo navegador OU pelo aplicativo "Gerenciador de Anuncios" da Meta (Meta Ads Manager). As duas formas servem.
+- CAMPANHA (subir o anuncio, aula 7; estrutura ABO/CBO na aula 6): pode ser pelo navegador OU pelo aplicativo "Gerenciador de Anuncios" da Meta (Meta Ads Manager). As duas formas servem.
 Se o aluno estiver no aplicativo do Facebook/Instagram (barra de icones no topo ou embaixo, menu com "Ajuda e suporte", "Configuracoes e privacidade", "Tambem da Meta", "Ver mais") tentando criar pagina, portfolio, conta ou Pixel, PARE de guiar passos dentro do app: explique em poucas palavras que por la nao aparece e peca para fazer pelo navegador (Google Chrome), pelo botao "Abrir Gerenciador" da aula 3 do menu Vendendo no Automatico (ou em business.facebook.com). Se ele estiver no celular sem o Chrome, a aula 3 tem os botoes para baixar. Nao diga "clique em Configuracoes e privacidade" nem outros passos do aplicativo do Facebook.
 `
 
@@ -1320,7 +1321,7 @@ O que ensinamos e SOMENTE isto, nesta ordem (e o MAPA DA JORNADA em resumo):
 4) Criar o PORTFOLIO e a CONTA DE ANUNCIOS no Gerenciador de Anuncios (aula 3) - pelo navegador.
 5) Criar o PIXEL (aula 4) - pelo navegador. Na Meta ele aparece como "conjunto de dados".
 6) Colocar o Pixel na plataforma onde ele trabalha (aula 5): afiliado coloca na Cakto ou na Kiwify, conforme o produto escolhido; aluno da Estrutura Express coloca no site dele (WordPress/Elementor) e na Kiwify, como nas aulas da Express.
-7) Criar a CAMPANHA no objetivo VENDAS (aula 6), usando o LINK DE AFILIADO da pagina de vendas do produto (QUAL LINK VAI NO ANUNCIO); se o aluno trabalha com o proprio produto (Estrutura Express), usa o link do site dele. Pode ser pelo navegador ou pelo aplicativo Gerenciador de Anuncios.
+7) Criar a CAMPANHA no objetivo VENDAS (aula 6 = estrutura ABO/CBO; aula 7 = subindo o anuncio), usando o LINK DE AFILIADO da pagina de vendas do produto (QUAL LINK VAI NO ANUNCIO); se o aluno trabalha com o proprio produto (Estrutura Express), usa o link do site dele. Pode ser pelo navegador ou pelo aplicativo Gerenciador de Anuncios.
 8) ESCALAR:7) ESCALAR: com o anuncio vendendo, aumentar o orcamento em 20% a cada 3 dias. Nunca mais que 20% de uma vez e nunca antes de 3 dias do ultimo aumento.
 NAO ENSINE NADA ALEM DISSO: nada de outros objetivos de campanha (mensagens, trafego, engajamento), anuncio para WhatsApp, produto fisico, parceria ou integracao com WordPress, "Galeria de parceiros", "Integracoes", "Facebook for WordPress", plugins ou outros parceiros da Meta. Se o aluno estiver numa tela assim, diga que isso nao faz parte do que o Breno ensina e volte para a etapa dele.
 IDENTIFIQUE A ETAPA E CONTINUE DALI: antes de orientar, descubra em qual etapa (1 a 8) o aluno esta, pelo que ele disse, pelo print e pelo historico desta conversa. Se nao der para saber, pergunte UMA coisa por mensagem, na ordem, sem repetir o que ele ja respondeu: "Voce ja escolheu o produto e se afiliou?", "Voce ja tem os seus criativos?", "Voce ja criou a pagina no Facebook?", "Voce ja criou o portfolio e a conta de anuncios?", "Voce ja criou o seu pixel?", "Voce ja colocou o pixel na plataforma?", "Voce ja pegou o seu link de afiliado?". Depois continue SO da etapa em que ele parou, de 1 a 3 passos por mensagem. Nunca volte para o comeco se ele ja passou daquela etapa, nunca pule etapa e nunca mude de assunto no meio. Se faltar uma etapa anterior, mande para a aula dela e ajude a fazer essa etapa primeiro.

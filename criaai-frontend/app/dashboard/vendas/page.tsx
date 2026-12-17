@@ -52,17 +52,20 @@ const blocks = [
     lessons: [
       {
         id: 6,
+        title: 'A estrutura da campanha (ABO e CBO)',
+        description: 'As duas estruturas para comecar (ABO e CBO) e como eu faco na pratica: testar, cortar os ruins e escalar.',
+        videoId: '1256181454',
+        icon: '🧩',
+        links: [
+          { label: 'Material da aula', url: '/materiais/aula-estrutura-abo-cbo.pdf', baixar: 'Material - A estrutura da campanha.pdf' },
+        ],
+      },
+      {
+        id: 7,
         title: 'Subindo anuncio na pratica',
         description: 'Veja na pratica como subir seu primeiro anuncio do zero, direto no Gerenciador de Anuncios.',
         videoId: '1233834672',
         icon: '📤',
-      },
-      {
-        id: 7,
-        title: 'Escalando suas vendas',
-        description: 'Aprenda a ler as metricas dos seus anuncios e saber quando e como escalar para vender mais.',
-        videoId: '',
-        icon: '📈',
       },
     ],
   },
@@ -247,15 +250,14 @@ function LessonCard({ lesson }: { lesson: any }) {
                 <a
                   key={link.url}
                   href={link.url}
-                  target="_blank"
-                  rel="noreferrer"
+                  {...(link.baixar ? { download: link.baixar } : { target: '_blank', rel: 'noreferrer' })}
                   style={{
                     display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 600,
                     color: 'var(--accent2)', background: 'var(--accent-glow)', border: '1px solid rgba(124,92,252,0.25)',
                     borderRadius: 99, padding: '5px 10px', textDecoration: 'none',
                   }}
                 >
-                  <i className="ti ti-link" style={{ fontSize: 11 }} />
+                  <i className={link.baixar ? 'ti ti-download' : 'ti ti-link'} style={{ fontSize: 11 }} />
                   {link.label}
                 </a>
               )
@@ -304,7 +306,7 @@ function LessonCard({ lesson }: { lesson: any }) {
           </div>
         )}
 
-        {lesson.id === 6 && (
+        {lesson.id === 7 && (
           <div style={{ marginTop: 14 }}>
             <a
               href="https://adsmanager.facebook.com/adsmanager/manage/campaigns"
