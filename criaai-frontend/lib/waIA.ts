@@ -23,7 +23,8 @@ import { eventosDaPessoa } from '@/lib/juniorEventos'
 import { enviarReembolsoAutomatico, passarPedidoParaBreno } from '@/lib/waReembolsoAuto'
 import { pedidoNaConversa, motivoNaResposta, reembolsoNaResposta, tirarFrasesDeReembolso, type FalaConversa, type MotivoPedido } from '@/lib/juniorReembolso'
 import { REGRA_COMPRA_WHATSAPP, MENSAGEM_PRIMEIRO_ACESSO, pediuConsultarCompra, removerMarcaCompra, dadosDaMarcaCompra, consultarCompraPeloJunior } from '@/lib/juniorCompra'
-import { REGRA_CADASTRO_WHATSAPP, pediuLiberarCadastro, removerMarcaCadastro, emailDaMarcaCadastro, liberarCadastroPeloJunior, conversaDeProblemaDeAcesso, conversaDePlataformaExterna, respostaContaExterna, respostaContaJaExiste, ultimoEmailDaPessoa, prometeuLiberarCadastro, pedeEmailDaCompra, emailNovoDaPessoa } from '@/lib/juniorCadastro'
+import { REGRA_CADASTRO_WHATSAPP, pediuLiberarCadastro, removerMarcaCadastro, emailDaMarcaCadastro, liberarCadastroPeloJunior, conversaDeProblemaDeAcesso, conversaDePlataformaExterna, respostaContaExterna, ultimoEmailDaPessoa, prometeuLiberarCadastro, pedeEmailDaCompra, emailNovoDaPessoa } from '@/lib/juniorCadastro'
+import { casoDeSenha, resolverContaJaExiste } from '@/lib/juniorSenha'
 import { ehDespedida } from '@/lib/waDespedida'
 import { REGRA_PIX, prepararRespostaPix, processarPixDaConversa, SEPARADOR_PARTE, REGRA_BLACK_RECUPERACAO, MARCA_ESPERA } from '@/lib/juniorPix'
 import { REGRA_ASSINATURA_WHATSAPP, pediuVerificarAssinatura, removerMarcaAssinatura, emailsDaMarcaAssinatura, verificarAssinaturaPeloJunior } from '@/lib/juniorAssinatura'
@@ -1170,9 +1171,9 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     // Conversa sobre cadastro na Kiwify/Cakto: responde que ela ja tem conta la. Pessoa que ja tem conta aqui: manda entrar.
     if (pediuLiberarCadastro(texto) && conversaDePlataformaExterna(linhas)) {
       texto = respostaContaExterna(linhas)
-    } else if (pediuLiberarCadastro(texto) && conv.profile_id) {
-      const pc = await admin.from('profiles').select('email').eq('id', conv.profile_id).maybeSingle()
-      const rc = respostaContaJaExiste(String((pc.data as any)?.email || ''), linhas)
+    } else if ((pediuLiberarCadastro(texto) || casoDeSenha(linhas)) && conv.profile_id) {
+      // Quem ja tem conta: o sistema confere o e-mail e manda o link da senha nova pelo WhatsApp (lib/juniorSenha.ts)
+      const rc = await resolverContaJaExiste(admin, { profileId: conv.profile_id, waId, linhas })
       texto = rc.texto
       if (rc.humano) passaParaHumano = true
     }

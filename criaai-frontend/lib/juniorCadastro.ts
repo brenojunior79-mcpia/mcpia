@@ -107,26 +107,6 @@ export function respostaJaTemConta(email: string): string {
   return 'Você já tem conta na plataforma Cristão Próspero' + (email ? ' com o e-mail ' + email : '') + ', então não precisa criar outra. 🙏\n\nÉ só entrar em https://www.mcpia.site/login e clicar em "Entrar". Se não lembrar a senha, clique em "Esqueci minha senha". Me avisa se der certo!'
 }
 
-// Caso Lucas (16/12/2026): quem ja tem conta recebia o mesmo "Voce ja tem conta..." a cada mensagem, enquanto dizia que o
-// e-mail para trocar a senha nao chegava. Agora: 1a vez manda entrar; 2a vez ensina a pedir a senha nova (spam, link e nao codigo);
-// 3a vez anota e passa a conversa para o Breno. Nunca repete o mesmo texto.
-const JA_TEM_CONTA_RE = /Você já tem conta na plataforma Cristão Próspero|já tem conta aqui\. É só entrar/
-const SENHA_NAO_CHEGA_RE = /o e-mail para criar uma senha nova/
-
-export function respostaSenhaNaoChega(email: string): string {
-  return 'Entendi, o e-mail para criar uma senha nova não está chegando. Vamos tentar assim:\n\n' +
-    '1. Em https://www.mcpia.site/login toque em "Esqueci minha senha" e digite exatamente: ' + (email || 'o e-mail da sua conta') + '\n' +
-    '2. Espere 2 minutos e procure também nas pastas Spam e Promoções do e-mail.\n' +
-    '3. Chega um link (não é código): toque nele e crie a senha nova.\n\nMe avisa se chegou! 🙏'
-}
-
-export function respostaContaJaExiste(email: string, linhas: any[]): { texto: string; humano: boolean } {
-  const enviados = (linhas || []).filter(function(m) { return m.direction === 'out' }).slice(-12).map(function(m) { return String(m.body || '') })
-  if (!enviados.some(function(t) { return JA_TEM_CONTA_RE.test(t) })) return { texto: respostaJaTemConta(email), humano: false }
-  if (!enviados.some(function(t) { return SENHA_NAO_CHEGA_RE.test(t) })) return { texto: respostaSenhaNaoChega(email), humano: false }
-  return { texto: 'Anotei aqui que o e-mail para trocar a senha não está chegando para você. Vou cuidar do seu acesso 🙏', humano: true }
-}
-
 // Conversa de problema de acesso (area de membros antiga, nao consigo entrar, erro de cadastro...)? Serve de trava no sistema:
 // se o modelo errar e pedir a conferencia do PLANO ou a consulta de compra, o sistema troca pela liberacao de cadastro.
 const CONTEXTO_ACESSO_RE = /[aá]rea de membros|astro members|astro|fa[cç]a seu login|acesso.{0,40}indispon|n[aã]o consigo (entrar|acessar|logar|fazer login)|sem acesso|n[aã]o tenho acesso|aulas? (antigas|sumiram|sumiu)|n[aã]o encontramos uma compra|n[aã]o aceita o e-?mail|criar (a )?conta/i

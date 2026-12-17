@@ -1,0 +1,123 @@
+// Senha nova pelo Junior (WhatsApp). Pedido do Breno (16/12/2026, casos Lucas e Nilva): quem ja tem conta e diz que o e-mail
+// de "Esqueci minha senha" nao chega NAO recebe instrucao generica nem "anotei o seu pedido". O Junior pede o e-mail, confere
+// no sistema e resolve na hora:
+//  - e-mail igual ao da conta: manda pelo WhatsApp o link para criar a senha nova (nao depende do e-mail chegar);
+//  - e-mail diferente (ex.: faltou uma letra no cadastro) e livre: corrige o e-mail da conta e manda o link;
+//  - e-mail que e de outra conta: avisa qual e o e-mail da conta deste WhatsApp e manda o link dela.
+// So vale para a conta ligada a esta conversa (ligada pelo numero do WhatsApp). A troca de e-mail exige que o WhatsApp
+// do cadastro seja este numero. O link abre /auth/confirm, que leva para a tela de senha nova; o codigo so e gasto quando
+// a pessoa salva a senha (a previa do link no WhatsApp nao gasta).
+import { respostaJaTemConta, conversaDePlataformaExterna, emailNovoDaPessoa } from '@/lib/juniorCadastro'
+
+const SITE = 'https://www.mcpia.site'
+export const PEDIDO_EMAIL_SENHA = 'Me escreve aqui o e-mail que você está usando para entrar, que eu confiro no sistema e já resolvo para você. 🙏'
+const MAX_LINKS = 4
+
+const JA_TEM_CONTA_RE = /Você já tem conta na plataforma Cristão Próspero|já tem conta aqui\. É só entrar/
+const SENHA_RE = /(senha|c[oó]digo|link|e-?mail)[^.!?\n]{0,40}\b(n[aã]o|nao|nunca)\b[^.!?\n]{0,15}\b(chega|chegou|vem|veio|aparece|apareceu|libera|liberou|funciona|deu certo|d[aá] certo)|\b(n[aã]o|nao)\b[^.!?\n]{0,10}\b(chega|chegou|vem|veio|libera)\b[^.!?\n]{0,40}(senha|c[oó]digo|link|e-?mail)|esqueci (a |minha )?senha|trocar (a |minha )?senha|redefinir (a |minha )?senha|recuperar (a |minha )?senha/i
+const RESOLVIDO_RE = /\b(consegui|entrei|funcionou|deu certo)\b/i
+const NAO_RESOLVIDO_RE = /\b(n[aã]o|nao|nunca)\b[^.!?\n]{0,12}\b(consegui|entrei|funcionou|deu certo)\b/i
+
+function sohDigitos(s: string): string { return String(s || '').replace(/\D/g, '') }
+function falasDela(linhas: any[]): string[] {
+  // mensagens da pessoa depois da ultima resposta enviada (texto ou audio transcrito)
+  const out: string[] = []
+  for (let i = (linhas || []).length - 1; i >= 0; i--) {
+    const m = linhas[i]
+    if (m.direction === 'out' && m.type !== 'system') break
+    if (m.direction === 'in') out.push(String(m.body || ''))
+  }
+  return out
+}
+function enviados(linhas: any[]): string[] {
+  return (linhas || []).filter(function(m) { return m.direction === 'out' && m.type !== 'system' }).map(function(m) { return String(m.body || '') })
+}
+
+// A pessoa esta dizendo que nao consegue trocar a senha (e-mail/codigo/link nao chega)?
+export function falaDeSenhaNaoChega(linhas: any[]): boolean {
+  if (conversaDePlataformaExterna(linhas)) return false
+  const f = falasDela(linhas)
+  // "Consegui!" / "deu certo" depois do link: nao manda outro
+  if (f.some(function(t) { return RESOLVIDO_RE.test(t) && !NAO_RESOLVIDO_RE.test(t) })) return false
+  return f.some(function(t) { return SENHA_RE.test(t) })
+}
+
+// O Junior pediu o e-mail para conferir e a pessoa respondeu com um e-mail
+export function respondeuEmailDaSenha(linhas: any[]): boolean {
+  const env = enviados(linhas)
+  const ultimo = env.length ? env[env.length - 1] : ''
+  return ultimo.indexOf(PEDIDO_EMAIL_SENHA) >= 0 && !!emailNovoDaPessoa(linhas)
+}
+
+export function casoDeSenha(linhas: any[]): boolean {
+  return falaDeSenhaNaoChega(linhas) || respondeuEmailDaSenha(linhas)
+}
+
+export function linkSenhaNova(hashedToken: string): string {
+  return SITE + '/auth/confirm?token_hash=' + encodeURIComponent(hashedToken) + '&type=recovery'
+}
+
+type Resultado = { texto: string; humano: boolean }
+
+// Resposta do sistema para quem ja tem conta (conversa ligada a um perfil) e esta travado para entrar
+export async function resolverContaJaExiste(db: any, p: { profileId: string; waId: string; linhas: any[] }): Promise<Resultado> {
+  const linhas = p.linhas || []
+  const pr = await db.from('profiles').select('id, email, whatsapp').eq('id', p.profileId).maybeSingle()
+  const conta = (pr && pr.data) || null
+  const emailConta = String((conta && conta.email) || '').trim().toLowerCase()
+  if (!conta || !emailConta) return { texto: respostaJaTemConta(''), humano: false }
+
+  const env = enviados(linhas).slice(-20)
+  const digitado = emailNovoDaPessoa(linhas)
+  const jaPediu = env.some(function(t) { return t.indexOf(PEDIDO_EMAIL_SENHA) >= 0 })
+  const falaSenha = falaDeSenhaNaoChega(linhas)
+  const jaDisseConta = env.some(function(t) { return JA_TEM_CONTA_RE.test(t) })
+
+  // Primeira vez, e a pessoa nao falou de senha (ex.: tentou criar outra conta): so avisa que ja tem conta
+  if (!digitado && !falaSenha && !jaDisseConta) return { texto: respostaJaTemConta(emailConta), humano: false }
+  // Falou que a senha nao chega: pede o e-mail para conferir (uma vez)
+  if (!digitado && !jaPediu) return { texto: PEDIDO_EMAIL_SENHA, humano: false }
+
+  // Trava: muitos links na mesma conversa = algo diferente acontecendo, vai para o Breno
+  const links = env.filter(function(t) { return t.indexOf('/auth/confirm?token_hash=') >= 0 }).length
+  if (links >= MAX_LINKS) return { texto: 'Deixa eu olhar a sua conta com calma e já te respondo. 🙏', humano: true }
+
+  let emailFinal = emailConta
+  let situacao: 'igual' | 'corrigido' | 'outra' = 'igual'
+  if (digitado && digitado !== emailConta) {
+    const outro = await db.from('profiles').select('id').ilike('email', digitado).limit(1)
+    const deOutra = outro.data && outro.data.length > 0 && outro.data[0].id !== conta.id
+    const mesmoNumero = sohDigitos(conta.whatsapp).slice(-8) !== '' && sohDigitos(conta.whatsapp).slice(-8) === sohDigitos(p.waId).slice(-8)
+    if (deOutra) {
+      situacao = 'outra'
+    } else if (mesmoNumero) {
+      const up = await db.auth.admin.updateUserById(conta.id, { email: digitado, email_confirm: true })
+      if (!up.error) {
+        await db.from('profiles').update({ email: digitado }).eq('id', conta.id)
+        emailFinal = digitado
+        situacao = 'corrigido'
+      } else {
+        console.error('[junior-senha] troca de e-mail falhou:', up.error.message)
+        situacao = 'outra'
+      }
+    } else {
+      situacao = 'outra'
+    }
+  }
+
+  const gl = await db.auth.admin.generateLink({ type: 'recovery', email: emailFinal })
+  const hash = gl && gl.data && gl.data.properties && gl.data.properties.hashed_token
+  if (gl.error || !hash) {
+    console.error('[junior-senha] link falhou:', gl.error ? gl.error.message : 'sem codigo')
+    return { texto: 'Deixa eu olhar a sua conta com calma e já te respondo. 🙏', humano: true }
+  }
+  const link = linkSenhaNova(hash)
+  const fim = '\n\nDepois é só entrar em ' + SITE + '/login com o e-mail ' + emailFinal + ' e a senha nova. Me avisa se deu certo! 🙏'
+  if (situacao === 'corrigido') {
+    return { texto: 'Conferi aqui no sistema: a sua conta estava com o e-mail ' + emailConta + ', diferente do seu. Já corrigi para ' + emailFinal + ' ✅\n\nAgora toque neste link e crie a sua senha nova:\n' + link + fim, humano: false }
+  }
+  if (situacao === 'outra') {
+    return { texto: 'Conferi aqui no sistema: a conta deste WhatsApp está com o e-mail ' + emailConta + ' ✅\n\nToque neste link e crie a sua senha nova:\n' + link + fim, humano: false }
+  }
+  return { texto: 'Conferi aqui no sistema: o e-mail da sua conta é ' + emailConta + ' ✅\n\nPara você não depender do e-mail chegar, toque neste link e crie a sua senha nova agora:\n' + link + fim, humano: false }
+}
