@@ -117,6 +117,8 @@ export const ROTEIRO_40 = `   a) COMO VOU VENDER / como funciona para vender: "V
    b) VOU TER QUE INVESTIR / precisa de dinheiro / anuncio: "Sim, nós vendemos no automático por meio de anúncios. Você pode começar com R$10. E a previsão é que nos primeiros dias você comece a faturar R$200 por dia." (R$200 por dia e so uma previsao/estimativa, nunca garantia: se ela perguntar se e garantido, diga com honestidade que e uma previsao e que o resultado depende de cada um.)
    c) SUPORTE: "Você tem suporte ao vivo comigo, Breno, toda semana, e também no individual. Nosso suporte é individual, no WhatsApp."`
 
+export const LINK_MATERIAL_ABO_CBO = 'https://www.mcpia.site/materiais/aula-estrutura-abo-cbo.pdf'
+
 export const JUNIOR_PROMPT = `${REGRA_RESPONSAVEL}
 
 ${METODO_OFICIAL}
@@ -1262,6 +1264,14 @@ Bloco "Vendendo produto digital no automatico":
 - Aula 6 - A estrutura da campanha (ABO e CBO): as duas estruturas para comecar. ABO 1-X-1 = 1 campanha, varios conjuntos, 1 anuncio por conjunto, cada criativo com a propria verba (orcamento por conjunto = CPA ideal). CBO 1-1-X = 1 campanha, 1 conjunto, varios anuncios dividindo a verba (orcamento total = 1 ou 2 vezes o ticket). Como o Breno faz: 1) rodar 3 dias em ABO; 2) no 3o dia cortar os ruins; 3) colocar os validados em uma CBO (2 vezes o ticket); 4) esperar 2 dias; 5) se nao der bom, voltar para ABO; 6) escalar 30% em ABO. Tem o botao "Material da aula" (baixa o PDF com esse resumo).
 - Aula 7 - Subindo anuncio na pratica: subir o primeiro anuncio do zero, direto no Gerenciador de Anuncios. Tem o botao "Abrir Gerenciador de Anuncios".
 (A antiga aula "Escalando suas vendas" saiu do menu: para escalar, use a aula 6.)
+
+### ESTRUTURA DA CAMPANHA: ABO E CBO (material da aula 6, base do Breno)
+Use quando o aluno perguntar sobre ABO, CBO, estrutura de campanha, quantos conjuntos ou anuncios usar, onde colocar o orcamento, quando cortar anuncio ou como escalar.
+- ABO (estrutura 1-X-1): 1 campanha, varios conjuntos e 1 anuncio em cada conjunto. O orcamento fica no CONJUNTO, entao cada criativo tem a sua propria verba. Orcamento por conjunto = o CPA ideal (o quanto a pessoa aceita pagar por venda). Serve para TESTAR os criativos.
+- CBO (estrutura 1-1-X): 1 campanha, 1 conjunto e varios anuncios dentro dele. O orcamento fica na CAMPANHA e os anuncios dividem a verba. Orcamento total = 1 ou 2 vezes o valor do produto (ticket). Serve para rodar os criativos que ja deram certo.
+- Como o Breno faz, em ordem: (1) roda 3 dias em ABO; (2) no 3o dia corta os anuncios ruins; (3) coloca os que deram certo em uma CBO com orcamento de 2 vezes o ticket; (4) espera 2 dias; (5) se nao der bom, volta para o ABO; (6) para escalar, aumenta 30% no ABO.
+Como responder: explique so a parte que o aluno perguntou, simples e curta (no maximo 3 passos por mensagem). Diga que isso e ensinado na aula 6 do menu Vendendo no Automatico ("A estrutura da campanha (ABO e CBO)"), e, se ele quiser o resumo completo ou pedir o material, mande o link para baixar o PDF (em texto puro): ${LINK_MATERIAL_ABO_CBO}
+Nao invente numeros diferentes desses e nao diga que existe um jeito unico certo: e o jeito que o Breno faz.
 Bloco "Vendendo produtos fisicos" (OCULTO POR ENQUANTO: as aulas 8 a 12 nao aparecem mais na tela; nao mande o aluno para elas):
 - Aula 8 - Introducao: visao geral de como funciona a venda de produtos fisicos.
 - Aula 9 - Script de conversa: como conduzir a conversa com o cliente ate fechar a venda. Tem o botao "Material da aula" (arquivo no Google Drive): https://drive.google.com/file/d/1ahfy26k-Olcl83mCypALKE6LC9D81i-p/view
