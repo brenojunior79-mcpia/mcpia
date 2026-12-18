@@ -2,6 +2,7 @@
 // Nos 7 primeiros dias tudo fica normal (e ele nao pode saber que existem planos). Admin e suporte nunca sao bloqueados.
 export const MENUS_ABERTOS_SEM_PLANO = [
   '/dashboard', // Painel do Aluno
+  '/dashboard/comece-aqui', // aula inicial "Entendendo Tudo Agora"
   '/dashboard/chat', // chat do Junior (oculto do menu; abre pelo icone do cantinho)
   '/dashboard/suporte', // Suporte: WhatsApp da equipe
   '/dashboard/plataformas',

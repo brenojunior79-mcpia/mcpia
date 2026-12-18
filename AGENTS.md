@@ -40,7 +40,7 @@ com um assistente de IA chamado **Júnior**.
 - A tela conecta o Facebook do aluno, mostra métricas de **Hoje** (padrão), ontem, 7/14/30 dias e este mês, deixa pausar/ativar campanha e mudar orçamento (aumento máximo de 20% por vez). **Não cria** campanha, Pixel nem conta de anúncios: isso é no Gerenciador do Facebook.
 - `ANUNCIOS_MENU_PARA_ALUNOS` liga e desliga o menu para os alunos.
 
-**Comece aqui (aula inicial):** menu logo abaixo do Painel do Aluno (`app/dashboard/comece-aqui`), com uma aula só de como usar a plataforma. Por enquanto só o admin vê (`lib/acessoComeceAqui.ts`, `COMECE_AQUI_PARA_ALUNOS = false`, vídeo do Vimeo em `COMECE_AQUI_VIDEO`), até o Breno gravar a aula.
+**Comece aqui (aula inicial, liberada para todos em 18/12/2026):** menu logo abaixo do Painel do Aluno (`app/dashboard/comece-aqui`, conteúdo em `components/ComeceAquiConteudo.tsx`) com a aula "Entendendo Tudo Agora" (`lib/acessoComeceAqui.ts`, vídeo do Vimeo em `COMECE_AQUI_VIDEO`). Embaixo da aula ficam o carrossel "Resultados recentes de alunos" e os cards Grupo de avisos, Grupo de depoimentos e Suporte (`components/GruposESuporte.tsx`); eles saíram do Painel do Aluno. Enquanto a pessoa não abrir o Comece aqui naquele aparelho, o guia `components/GuiaComeceAqui.tsx` escurece a tela, deixa aceso só o menu Comece aqui (no celular, primeiro o botão do menu) e mostra "Clique aqui"; clicar fora não faz nada. Abriu o menu uma vez, o guia some (`localStorage` `mcpia_comece_aqui_visto`).
 
 **Produtos Sazonais:** menu escondido para todos, inclusive admin (`lib/acessoSazonais.ts`, `SAZONAIS_ADMIN_VE = false`).
 

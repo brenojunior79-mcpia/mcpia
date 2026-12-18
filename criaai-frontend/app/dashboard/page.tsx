@@ -2,7 +2,6 @@
 import RankingCard from '@/components/RankingCard'
 import JornadaMapa from '@/components/JornadaMapa'
 import ComissoesHoje from '@/components/ComissoesHoje'
-import CarrosselResultados from '@/components/CarrosselResultados'
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase-browser'
 import Link from 'next/link'
@@ -43,7 +42,6 @@ const animations = `
 export default function DashboardPage() {
   const [profile, setProfile] = useState<any>(null)
   const [loading, setLoading] = useState(true)
-  const [zoomSrc, setZoomSrc] = useState<string | null>(null)
   const supabase = createClient()
 
   useEffect(function() {
@@ -99,48 +97,9 @@ export default function DashboardPage() {
         <RankingCard />
 
 
-        {/* RESULTADOS RECENTES DE ALUNOS */}
-        <div className="anim-fadeUp-2" style={{ marginBottom: 28 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-            <span style={{ fontSize: 22, display: 'inline-block', animation: 'newsPop 1.8s ease-in-out infinite' }}>💰</span>
-            <div style={{ fontSize: 18, fontWeight: 800, fontFamily: 'Syne, sans-serif', color: 'var(--text)' }}>Resultados recentes de alunos</div>
-          </div>
-          <CarrosselResultados onOpen={setZoomSrc} />
-        </div>
+        {/* Resultados recentes de alunos e os cards de grupos/suporte foram para o Comece aqui (ordem do Breno, 18/12/2026) */}
 
 
-        {/* LINKS: GRUPOS E SUPORTE */}
-        <div className="anim-fadeUp-3" style={{ marginBottom: 28 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
-            {[
-              { href: 'https://chat.whatsapp.com/EQOJkJWilLjES81OIl6UWg', icon: 'ti-bell-ringing', label: 'Grupo de avisos', sub: 'Entre no grupo do WhatsApp', color: '#16a34a' },
-              { href: 'https://chat.whatsapp.com/FMK11OpmjIPIO24ByPNME6', icon: 'ti-messages', label: 'Grupo de depoimentos', sub: 'Veja os resultados dos alunos', color: '#0ea5e9' },
-              { href: 'https://wa.me/553791348869', icon: 'ti-brand-whatsapp', label: 'Suporte', sub: 'Fale com a gente no WhatsApp', color: '#7c5cfc' },
-            ].map(function(item) {
-              return (
-                <a key={item.href} href={item.href} target="_blank" rel="noopener noreferrer" className="link-btn" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 14, padding: '16px 18px', borderRadius: 16, background: 'var(--surface)', border: '1px solid ' + item.color + '55' }}>
-                  <div style={{ width: 46, height: 46, borderRadius: 14, background: item.color + '1f', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                    <i className={'ti ' + item.icon} style={{ fontSize: 24, color: item.color }} />
-                  </div>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>{item.label}</div>
-                    <div style={{ fontSize: 12, color: 'var(--muted2)', marginTop: 2 }}>{item.sub}</div>
-                  </div>
-                  <i className="ti ti-external-link" style={{ marginLeft: 'auto', fontSize: 16, color: item.color, flexShrink: 0 }} />
-                </a>
-              )
-            })}
-          </div>
-        </div>
-
-        {zoomSrc && (
-          <div
-            onClick={function() { setZoomSrc(null) }}
-            style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,0.85)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, cursor: 'zoom-out', animation: 'fadeUp 0.25s ease both' }}
-          >
-            <img src={zoomSrc} alt="Resultado de aluno" style={{ maxWidth: '100%', maxHeight: '100%', borderRadius: 12, boxShadow: '0 20px 60px rgba(0,0,0,0.5)' }} />
-          </div>
-        )}
 
       </div>
     </div>

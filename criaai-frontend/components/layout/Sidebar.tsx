@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase-browser'
 import { statusAnuncios, ANUNCIOS_MENU_VISIVEL_PARA_TODOS } from '@/lib/acessoAnuncios'
 import { podeVerSazonais } from '@/lib/acessoSazonais'
 import FotoPerfilModal from './FotoPerfilModal'
+import GuiaComeceAqui from '@/components/GuiaComeceAqui'
 import styles from './Sidebar.module.css'
 
 export default function Sidebar({ profile, user }: { profile: any, user: any }) {
@@ -173,7 +174,7 @@ export default function Sidebar({ profile, user }: { profile: any, user: any }) 
   const semPlano7 = bloqueadoSemPlano(profile)
   const navItemsBase = [
     { href: '/dashboard', icon: 'ti-home', label: 'Painel do Aluno', locked: false },
-    // Aula inicial (lib/acessoComeceAqui.ts): por enquanto so o admin ve, ate o Breno gravar a aula
+    // Aula inicial "Entendendo Tudo Agora" (lib/acessoComeceAqui.ts): liberada para todos em 18/12/2026
     ...(podeVerComeceAqui(!!isAdmin) ? [{ href: '/dashboard/comece-aqui', icon: 'ti-player-play', label: 'Comece aqui', locked: false }] : []),
     // Suporte: atendimento da equipe pelo WhatsApp (horario + botao). O chat com o Junior fica so no icone roxo do cantinho; a tela /dashboard/chat continua existindo, so oculta do menu.
     { href: '/dashboard/suporte', icon: 'ti-brand-whatsapp', label: 'Suporte', locked: false },
@@ -204,7 +205,13 @@ export default function Sidebar({ profile, user }: { profile: any, user: any }) 
 
   return (
     <>
-      {pathname !== '/dashboard/chat' && <button className={styles.mobileToggle} onClick={function() { setMobileOpen(!mobileOpen) }} aria-label="Menu">
+      {/* Guia "Clique aqui": leva quem ainda nao abriu o Comece aqui para a aula principal */}
+      <GuiaComeceAqui
+        ativo={!!user && podeVerComeceAqui(!!isAdmin) && pathname !== '/dashboard/comece-aqui'}
+        onAbrirMenu={function() { setMobileOpen(true) }}
+        onIr={function() { setMobileOpen(false); router.push('/dashboard/comece-aqui') }}
+      />
+      {pathname !== '/dashboard/chat' && <button className={styles.mobileToggle} data-guia="menu" onClick={function() { setMobileOpen(!mobileOpen) }} aria-label="Menu">
         <i className={mobileOpen ? 'ti ti-x' : 'ti ti-menu-2'} />
         {!mobileOpen && naoLidasSuporte > 0 && <span style={{ position: 'absolute', top: -4, right: -4, minWidth: 18, height: 18, padding: '0 5px', borderRadius: 999, background: '#ef4444', color: '#fff', fontSize: 11, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 0 2px #fff', boxSizing: 'border-box' }}>{naoLidasSuporte}</span>}
       </button>}
@@ -311,6 +318,7 @@ export default function Sidebar({ profile, user }: { profile: any, user: any }) 
                 href={item.href}
                 prefetch={false} onMouseEnter={function() { antecipar(item.href) }} onTouchStart={function() { antecipar(item.href) }}
                 onClick={function() { setMobileOpen(false) }}
+                data-guia={item.href === '/dashboard/comece-aqui' ? 'comece' : undefined}
                 className={styles.navItem + (pathname === item.href && !(item as any).fechado ? ' ' + styles.active : '')}
                 style={(item as any).badge ? ((item as any).tone === 'whatsapp' ? { background: 'linear-gradient(135deg,#25d366,#128c7e)', color: '#fff', fontWeight: 700, boxShadow: '0 4px 14px rgba(37,211,102,0.35)' } : (item as any).tone === 'green' ? { background: 'linear-gradient(135deg,#22c55e,#16a34a)', color: '#fff', fontWeight: 700, boxShadow: '0 4px 14px rgba(22,163,74,0.35)' } : (item as any).tone === 'blue' ? { background: 'linear-gradient(135deg,#3b82f6,#2563eb)', color: '#fff', fontWeight: 700, boxShadow: '0 4px 14px rgba(37,99,235,0.35)' } : { background: 'linear-gradient(135deg,#f59e0b,#f97316)', color: '#fff', fontWeight: 700, boxShadow: '0 4px 14px rgba(249,115,22,0.35)' }) : undefined}
               >
