@@ -18,12 +18,13 @@ export default function ComeceAquiConteudo({ onVoltar }: { onVoltar: () => void 
       <p style={{ color: 'var(--muted2)', fontSize: 15, margin: '0 0 18px', lineHeight: 1.5 }}>Assista esta aula antes de tudo. Ela mostra como usar a plataforma e o caminho do Passo 1 ao Passo 3.</p>
 
       <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 16, padding: 16, marginBottom: 28 }}>
-        <PlayerVimeo videoId={COMECE_AQUI_VIDEO} title={COMECE_AQUI_TITULO} radius={12} />
-        <div style={{ marginTop: 14 }}>
+        {/* Titulo da aula em cima do video (pedido do Breno, 18/12/2026) */}
+        <div style={{ marginBottom: 12 }}>
           <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent2)', letterSpacing: 0.5 }}>AULA</div>
           <div style={{ fontFamily: 'Syne, sans-serif', fontWeight: 800, fontSize: 20, color: 'var(--text)', marginTop: 2 }}>{COMECE_AQUI_TITULO}</div>
-          <div style={{ color: 'var(--muted2)', fontSize: 14, marginTop: 4, lineHeight: 1.5 }}>Depois de assistir, siga os menus na ordem: Passo 1, Passo 2 e Passo 3.</div>
         </div>
+        <PlayerVimeo videoId={COMECE_AQUI_VIDEO} title={COMECE_AQUI_TITULO} radius={12} />
+        <div style={{ color: 'var(--muted2)', fontSize: 14, marginTop: 12, lineHeight: 1.5 }}>Depois de assistir, siga os menus na ordem: Passo 1, Passo 2 e Passo 3.</div>
       </div>
 
       <div style={{ marginBottom: 28 }}>
