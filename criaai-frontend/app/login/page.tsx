@@ -208,6 +208,17 @@ export default function LoginPage() {
     }
     setResetLoading(true)
     setResetError('')
+    // E-mail sem conta: avisa na hora e o Junior abre o chat para fazer o cadastro (ordem do Breno, 18/12/2026)
+    try {
+      const c = await fetch('/api/cadastro/conta-existe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: resetEmail.trim() }) })
+      const j = await c.json().catch(function() { return null })
+      if (j && j.erro) { setResetLoading(false); setResetError(j.erro); return }
+      if (j && j.conferido && j.existe === false) {
+        setResetLoading(false)
+        setResetError('Esse e-mail não foi encontrado no sistema. Verifique o e-mail e tente novamente. O Júnior abriu o chat aqui embaixo para te ajudar.')
+        return
+      }
+    } catch (e) {}
     const r = await supabase.auth.resetPasswordForEmail(resetEmail.trim(), {
       redirectTo: window.location.origin + '/auth/callback?type=recovery',
     })
