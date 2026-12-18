@@ -1,5 +1,5 @@
 'use client'
-import { podeVerComeceAqui } from '@/lib/acessoComeceAqui'
+import { podeVerComeceAqui, mostraGuiaComeceAqui } from '@/lib/acessoComeceAqui'
 import { bloqueadoSemPlano, menuAbertoSemPlano } from '@/lib/acessoSemPlano'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
@@ -207,7 +207,7 @@ export default function Sidebar({ profile, user }: { profile: any, user: any }) 
     <>
       {/* Guia "Clique aqui": leva quem ainda nao abriu o Comece aqui para a aula principal */}
       <GuiaComeceAqui
-        ativo={!!user && podeVerComeceAqui(!!isAdmin) && pathname !== '/dashboard/comece-aqui'}
+        ativo={!!user && podeVerComeceAqui(!!isAdmin) && mostraGuiaComeceAqui(!!isAdmin, profile?.created_at) && pathname !== '/dashboard/comece-aqui'}
         onAbrirMenu={function() { setMobileOpen(true) }}
         onIr={function() { setMobileOpen(false); router.push('/dashboard/comece-aqui') }}
       />
