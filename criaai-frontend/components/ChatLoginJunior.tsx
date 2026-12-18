@@ -1,13 +1,15 @@
 'use client'
 import React, { useEffect, useRef, useState } from 'react'
 import TextoComLinks from '@/components/layout/TextoComLinks'
+import { ABERTURA_ERRO } from '@/lib/chatLoginCadastro'
 
 // Chat do Junior na tela de login: a pessoa tira a duvida sem sair da tela.
 type Msg = { role: 'user' | 'assistant'; content: string }
 const CHAVE = 'mcpia_chat_login'
 const SAUDACAO: Msg = { role: 'assistant', content: 'A paz do Senhor! 🙏 Eu sou o Júnior. Está com dúvida para entrar ou criar sua conta? Pode me contar.' }
 
-export default function ChatLoginJunior() {
+// sinalErro: a tela de login soma 1 a cada erro; o chat abre sozinho e pergunta se a pessoa ja comprou.
+export default function ChatLoginJunior({ sinalErro = 0 }: { sinalErro?: number }) {
   const [aberto, setAberto] = useState(false)
   const [msgs, setMsgs] = useState<Msg[]>([SAUDACAO])
   const [texto, setTexto] = useState('')
@@ -25,6 +27,19 @@ export default function ChatLoginJunior() {
     if (fimRef.current) fimRef.current.scrollIntoView({ block: 'end' })
   }, [msgs, aberto, enviando])
 
+  useEffect(function() {
+    if (!sinalErro) return
+    setAberto(true)
+    setMsgs(function(l) {
+      const ult = l[l.length - 1]
+      // Nao repete a pergunta se ela ja e a ultima mensagem ou se a pessoa ja esta no meio da conversa da liberacao
+      if (ult && ult.role === 'assistant' && ult.content === ABERTURA_ERRO) return l
+      const recentes = l.slice(-4)
+      if (recentes.some(function(m) { return m.role === 'assistant' && m.content.includes('Aguarde 20 segundos') })) return l
+      return l.concat([{ role: 'assistant', content: ABERTURA_ERRO }])
+    })
+  }, [sinalErro])
+
   async function enviar() {
     const t = texto.trim()
     if (!t || enviando) return
@@ -39,7 +54,16 @@ export default function ChatLoginJunior() {
         body: JSON.stringify({ messages: novas.slice(-10) }),
       })
       const j = await r.json()
-      setMsgs(novas.concat([{ role: 'assistant', content: (j && j.reply) || 'Não consegui responder agora. Tente de novo.' }]))
+      const lista: string[] = j && Array.isArray(j.replies) && j.replies.length ? j.replies : [(j && j.reply) || 'Não consegui responder agora. Tente de novo.']
+      if (lista.length > 1 && j.esperaMs > 0) {
+        // "Aguarde 20 segundos, estou fazendo o seu cadastro..." e depois a confirmacao
+        const comPrimeira = novas.concat([{ role: 'assistant', content: lista[0] }])
+        setMsgs(comPrimeira)
+        await new Promise(function(ok) { setTimeout(ok, Math.min(Number(j.esperaMs) || 0, 30000)) })
+        setMsgs(comPrimeira.concat(lista.slice(1).map(function(c) { return { role: 'assistant' as const, content: c } })))
+      } else {
+        setMsgs(novas.concat(lista.map(function(c) { return { role: 'assistant' as const, content: c } })))
+      }
     } catch (e) {
       setMsgs(novas.concat([{ role: 'assistant', content: 'Estou sem conexão agora. Tente de novo em instantes.' }]))
     }

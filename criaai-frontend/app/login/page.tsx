@@ -80,6 +80,11 @@ export default function LoginPage() {
   const [resetEmail, setResetEmail] = useState('')
   const [resetLoading, setResetLoading] = useState(false)
   const [verSenha, setVerSenha] = useState(false)
+  // Qualquer erro na tela abre o chat do Junior sozinho (ordem do Breno, 18/12/2026)
+  const [sinalErro, setSinalErro] = useState(0)
+  useEffect(function() {
+    if (error || resetError) setSinalErro(function(n) { return n + 1 })
+  }, [error, resetError])
   const supabase = createClient()
   const [temRosto, setTemRosto] = useState(false)
   const [rostoLoading, setRostoLoading] = useState(false)
@@ -120,7 +125,7 @@ export default function LoginPage() {
   }
 
   // Traduz erros do Supabase para português
-  const MSG_SEM_COMPRA = 'Não encontramos uma compra com esse e-mail. Para criar sua conta, use o mesmo e-mail que você usou na hora da compra. Se tiver dúvida, toque em "Fale conosco" aqui embaixo.'
+  const MSG_SEM_COMPRA = 'Não encontramos uma compra com esse e-mail. Para criar sua conta, use o mesmo e-mail que você usou na hora da compra. O Júnior abriu o chat aqui embaixo para te ajudar agora.'
   function traduzErro(msg: string): string {
     if (msg.includes('Database error saving new user')) return MSG_SEM_COMPRA
     if (!msg) return 'Ocorreu um erro. Tente novamente.'
@@ -445,7 +450,7 @@ export default function LoginPage() {
       </div>
 
       {/* Suporte: quem nao consegue entrar ou se cadastrar fala com a gente no WhatsApp */}
-      <ChatLoginJunior />
+      <ChatLoginJunior sinalErro={sinalErro} />
     </div>
   )
 }
