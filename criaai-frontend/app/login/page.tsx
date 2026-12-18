@@ -270,6 +270,27 @@ export default function LoginPage() {
             <h1 className={s.headline}>#BoraProsperar</h1>
           </div>
 
+          {/* Cartao escuro com a foto do Breno (pedido do Breno, 18/12/2026). So no computador: no celular fica o logo e o #BoraProsperar. */}
+          <div className={s.vitrine + ' ' + s.rise} style={{ ['--d' as any]: '0.1s' }}>
+            <div className={s.vitMarca}>
+              <img src="/logo.png" alt="" />
+              <span>Cristão <b>Próspero</b></span>
+            </div>
+            <div className={s.vitCaixa}>
+              <div className={s.vitTitulo}>PROSPERANDO<br />NO DIGITAL COM<br />PRINCÍPIOS E DA<br />FORMA CORRETA.</div>
+            </div>
+            <span className={s.vitGlow} aria-hidden="true" />
+            <img src="/breno-login.webp" alt="Breno, mentor do Cristão Próspero" className={s.vitFoto} />
+            <div className={s.vitChip + ' ' + s.vitChipA}>
+              <span className={s.vitIcone}>💰</span>
+              <span><b>Venda aprovada</b><small>Sua comissão: R$ 29,90</small></span>
+            </div>
+            <div className={s.vitChip + ' ' + s.vitChipB}>
+              <span className={s.vitIcone}>💰</span>
+              <span><b>Venda aprovada</b><small>Sua comissão: R$ 29,90</small></span>
+            </div>
+          </div>
+
         </section>
 
         {/* Formulario */}

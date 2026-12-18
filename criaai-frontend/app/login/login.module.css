@@ -744,3 +744,99 @@
 @media (max-width: 760px) {
   .blobA, .blobB, .blobC, .blobD { animation: none; }
 }
+
+/* ---------- cartao escuro com a foto do Breno (so no computador) ---------- */
+.vitrine { display: none; }
+@media (min-width: 960px) {
+  /* formulario na esquerda, cartao na direita (igual ao exemplo do Breno) */
+  .hero { order: 2; align-items: stretch; }
+  .panel { order: 1; margin: 0 auto 0 0; }
+  .hero .lockup, .hero .sway { display: none; }
+  .vitrine {
+    display: block;
+    position: relative;
+    overflow: hidden;
+    width: 100%;
+    max-width: 520px;
+    height: min(calc(100dvh - 110px), 860px);
+    min-height: 600px;
+    margin-left: auto;
+    border-radius: 30px;
+    background: radial-gradient(120% 70% at 50% 100%, #241a52 0%, #0d0b1a 55%, #07060d 100%);
+    box-shadow: 0 30px 80px rgba(20, 12, 60, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+    color: #fff;
+  }
+  .vitMarca {
+    position: relative; z-index: 3;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    margin-top: 30px;
+    font-family: Syne, sans-serif; font-weight: 800; font-size: 22px; letter-spacing: -0.3px;
+  }
+  .vitMarca img { height: 34px; width: auto; filter: brightness(1.25); }
+  .vitMarca b { color: #9b87ff; }
+  .vitCaixa {
+    position: relative; z-index: 3;
+    margin: 18px 34px 0;
+    padding: 18px 16px 16px;
+    border: 1.5px solid rgba(255, 255, 255, 0.28);
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.03);
+    text-align: center;
+  }
+  .vitTitulo {
+    font-family: Syne, sans-serif; font-weight: 800;
+    font-size: clamp(26px, 2.9vw, 38px); line-height: 1; letter-spacing: -0.8px; white-space: nowrap;
+  }
+  .vitSub { margin-top: 12px; font-size: 14px; line-height: 1.35; color: rgba(255, 255, 255, 0.82); font-weight: 600; }
+  .vitGlow {
+    position: absolute; z-index: 1;
+    left: 50%; bottom: -10%;
+    width: 120%; height: 70%;
+    transform: translateX(-50%);
+    background: radial-gradient(closest-side, rgba(124, 92, 255, 0.55), rgba(124, 92, 255, 0) 100%);
+    animation: vitPulsa 5s ease-in-out infinite;
+  }
+  .vitFoto {
+    position: absolute; z-index: 2;
+    left: 50%; bottom: 0;
+    height: 62%;
+    width: auto;
+    transform: translateX(-46%);
+    -webkit-mask-image: linear-gradient(to bottom, #000 80%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 80%, transparent 100%);
+    filter: drop-shadow(0 0 22px rgba(124, 92, 255, 0.35));
+  }
+  .vitChip {
+    position: absolute; z-index: 4;
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 14px 9px 9px;
+    border-radius: 12px;
+    background: rgba(16, 14, 30, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    animation: vitFlutua 6s ease-in-out infinite;
+  }
+  .vitChip b { display: block; font-size: 14px; font-weight: 800; }
+  .vitChip small { display: block; font-size: 11.5px; color: rgba(255, 255, 255, 0.72); margin-top: 1px; }
+  .vitIcone {
+    display: grid; place-items: center;
+    width: 32px; height: 32px; border-radius: 9px;
+    background: linear-gradient(135deg, #6d5cff, #8b7bff);
+    font-size: 17px;
+  }
+  .vitChipA { left: 18px; bottom: 34%; }
+  .vitChipB { right: 18px; bottom: 13%; animation-delay: -3s; }
+}
+@keyframes vitFlutua {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+@keyframes vitPulsa {
+  0%, 100% { opacity: 0.8; }
+  50% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vitChip, .vitGlow { animation: none; }
+}
