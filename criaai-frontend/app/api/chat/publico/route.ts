@@ -50,10 +50,12 @@ export async function POST(req: Request) {
     .filter(function(m) { return m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim() })
     .slice(-10)
     .map(function(m) { return { role: m.role as 'user' | 'assistant', content: String(m.content).slice(0, 600) } })
+  // O fluxo do cadastro precisa ver a pergunta do Junior que veio ANTES da primeira mensagem da pessoa
+  const conversa = msgs.slice()
   while (msgs.length && msgs[0].role !== 'user') msgs.shift()
   if (!msgs.length || msgs[msgs.length - 1].role !== 'user') return NextResponse.json({ reply: 'Pode me contar sua dúvida?' })
   try {
-    const fluxo = await fluxoCadastroLogin(adminClient(), msgs, ip)
+    const fluxo = await fluxoCadastroLogin(adminClient(), conversa, ip)
     if (fluxo) return NextResponse.json({ reply: fluxo.replies[fluxo.replies.length - 1], replies: fluxo.replies, esperaMs: fluxo.esperaMs || 0 })
   } catch (e) {
     console.error('[chat login] fluxo do cadastro falhou')
