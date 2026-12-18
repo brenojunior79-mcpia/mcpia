@@ -173,9 +173,9 @@ export default function Sidebar({ profile, user }: { profile: any, user: any }) 
 
   const semPlano7 = bloqueadoSemPlano(profile)
   const navItemsBase = [
-    { href: '/dashboard', icon: 'ti-home', label: 'Painel do Aluno', locked: false },
-    // Aula inicial "Entendendo Tudo Agora" (lib/acessoComeceAqui.ts): liberada para todos em 18/12/2026
+    // Aula inicial "Entendendo Tudo Agora" (lib/acessoComeceAqui.ts): liberada para todos em 18/12/2026, primeiro menu (ordem do Breno)
     ...(podeVerComeceAqui(!!isAdmin) ? [{ href: '/dashboard/comece-aqui', icon: 'ti-player-play', label: 'Comece aqui', locked: false }] : []),
+    { href: '/dashboard', icon: 'ti-home', label: 'Painel do Aluno', locked: false },
     // Suporte: atendimento da equipe pelo WhatsApp (horario + botao). O chat com o Junior fica so no icone roxo do cantinho; a tela /dashboard/chat continua existindo, so oculta do menu.
     { href: '/dashboard/suporte', icon: 'ti-brand-whatsapp', label: 'Suporte', locked: false },
     // Menu por passos (pedido do Breno em 05/12/2026): Passo 1, 2, 3 e Seu produto
