@@ -16,6 +16,7 @@ function iconeRapida(itens?: ItemRapidaTela[]): string {
   return t === 'video' ? 'video' : t === 'imagem' ? 'photo' : t === 'audio' ? 'microphone' : t === 'documento' ? 'file-text' : 'bolt'
 }
 import { paraMp3 } from '@/lib/audioMp3'
+import { webmOpusParaOgg } from '@/lib/webmParaOgg'
 import { classificar } from '@/lib/waMedia'
 const Modelos = dynamic(() => import('@/components/whatsapp/Modelos'), { ssr: false })
 const Fluxos = dynamic(() => import('@/components/whatsapp/Fluxos'), { ssr: false })
@@ -907,7 +908,7 @@ export default function AtendimentoPage() {
   }
 
   // Envia um arquivo (ou audio gravado): sobe direto ao armazenamento e depois manda pelo WhatsApp
-  async function enviarArquivo(file: Blob, nome: string, mime: string, legenda: string): Promise<boolean> {
+  async function enviarArquivo(file: Blob, nome: string, mime: string, legenda: string, voz?: boolean): Promise<boolean> {
     if (!atual || enviando) return false
     setEnviando(true); setErro('')
     let ok = false
@@ -917,7 +918,7 @@ export default function AtendimentoPage() {
       if (!u.ok) { setErro(uj.error || 'Não foi possível preparar o envio.'); setEnviando(false); return false }
       const up = await supabase.storage.from('wa-media').uploadToSignedUrl(uj.path, uj.token, file, { contentType: mime })
       if (up.error) { setErro('Não foi possível enviar o arquivo. Tente de novo.'); setEnviando(false); return false }
-      const r = await fetch('/api/whatsapp/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ conversationId: atual.id, replyTo: respondendo && respondendo.wa_message_id ? respondendo.wa_message_id : undefined, media: { path: uj.path, mime, filename: nome, caption: legenda } }) })
+      const r = await fetch('/api/whatsapp/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ conversationId: atual.id, replyTo: respondendo && respondendo.wa_message_id ? respondendo.wa_message_id : undefined, media: { path: uj.path, mime, filename: nome, caption: legenda, voz: voz === true } }) })
       const j = await r.json().catch(function() { return {} })
       if (!r.ok) setErro(j.error || 'Não foi possível enviar.')
       else { ok = true; setTexto(''); setAnexo(null); setRespondendo(null); fetch('/api/whatsapp/read', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ conversationId: atual.id }) }).catch(function() {}); await carregarMsgs(atual.id); carregarConvs() }
@@ -933,7 +934,8 @@ export default function AtendimentoPage() {
     const tipo = typeof MediaRecorder !== 'undefined' ? tipos.find(function(t) { return MediaRecorder.isTypeSupported(t) }) : undefined
     if (!tipo) { setErro('Este navegador não consegue gravar áudio. Use o clipe 📎 para enviar um arquivo de áudio.'); return }
     let stream: MediaStream
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }) } catch (e) { setErro('Permita o uso do microfone no navegador para gravar.'); return }
+    // Um canal so (mono): e o que o WhatsApp espera numa mensagem de voz
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } as any }) } catch (e) { setErro('Permita o uso do microfone no navegador para gravar.'); return }
     const chunks: Blob[] = []
     const rec = new MediaRecorder(stream, { mimeType: tipo })
     recCancel.current = false
@@ -945,7 +947,14 @@ export default function AtendimentoPage() {
       if (recCancel.current || chunks.length === 0) return
       const mime = tipo.split(';')[0]
       const bruto = new Blob(chunks, { type: mime })
-      if (mime === 'audio/ogg') { enviarArquivo(bruto, 'audio.ogg', 'audio/ogg', ''); return }
+      if (mime === 'audio/ogg') { enviarArquivo(bruto, 'audio.ogg', 'audio/ogg', '', true); return }
+      // Chrome/Edge gravam WebM com Opus: troca so a embalagem para OGG e vai como audio "gravado na hora"
+      if (mime === 'audio/webm') {
+        try {
+          const ogg = webmOpusParaOgg(new Uint8Array(await bruto.arrayBuffer()))
+          if (ogg) { enviarArquivo(new Blob([ogg as any], { type: 'audio/ogg' }), 'audio.ogg', 'audio/ogg', '', true); return }
+        } catch (e) {}
+      }
       setEnviando(true)
       try {
         const mp3 = await paraMp3(bruto)

@@ -106,6 +106,8 @@ export async function POST(req: NextRequest) {
     const obj: any = { id: up.data.id }
     if (cl.kind !== 'audio' && caption) obj.caption = caption
     if (cl.kind === 'document') obj.filename = filename
+    // Audio gravado no painel (OGG/Opus): vai como mensagem de voz, igual gravado na hora no WhatsApp (pedido do Breno, 21/12/2026)
+    if (cl.kind === 'audio' && media.voz === true && cl.mime === 'audio/ogg') obj.voice = true
     payload = { messaging_product: 'whatsapp', to: c.data.wa_id, type: cl.kind, [cl.kind]: obj }
     if (ctxId) payload.context = { message_id: ctxId }
     type = cl.kind
@@ -135,6 +137,8 @@ export async function POST(req: NextRequest) {
   let r = await postMessage(payload, phoneId)
   // Se a Meta nao aceitar a citacao (ex.: mensagem muito antiga), envia sem citar
   if (!r.ok && ctxId) { ctxId = null; const sem = { ...payload }; delete sem.context; r = await postMessage(sem, phoneId) }
+  // Se a Meta recusar a mensagem de voz, manda como audio comum (como era antes)
+  if (!r.ok && payload.type === 'audio' && payload.audio && payload.audio.voice) { delete payload.audio.voice; if (!ctxId) delete payload.context; r = await postMessage(payload, phoneId) }
   if (!r.ok) {
     if (assumiu) await admin.from('wa_conversations').update({ assigned_to: null }).eq('id', convId).eq('assigned_to', staffId)
     return NextResponse.json({ error: graphError(r.data) }, { status: 400 })
