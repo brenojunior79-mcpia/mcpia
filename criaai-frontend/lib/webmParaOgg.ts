@@ -122,18 +122,26 @@ export function webmOpusParaOgg(webm: Uint8Array): Uint8Array | null {
 
   if (codec && codec !== 'A_OPUS') return null
   if (pacotes.length === 0) return null
+  return montarOgg(pacotes, cabecalho, canais, 0)
+}
+
+function cabecalhoOpus(canais: number, preSkip: number): Uint8Array {
+  const c = new Uint8Array(19)
+  c.set([0x4f, 0x70, 0x75, 0x73, 0x48, 0x65, 0x61, 0x64], 0)
+  const dv = new DataView(c.buffer)
+  c[8] = 1
+  c[9] = canais
+  dv.setUint16(10, preSkip, true)
+  dv.setUint32(12, 48000, true)
+  dv.setUint16(16, 0, true)
+  c[18] = 0
+  return c
+}
+
+function montarOgg(pacotes: Uint8Array[], cab: Uint8Array | null, canais: number, preSkip: number): Uint8Array {
   // Cabecalho do Opus: vem pronto no WebM do Chrome; se faltar, monta um basico
-  if (!cabecalho || cabecalho.length < 19 || String.fromCharCode.apply(null, Array.from(cabecalho.subarray(0, 8))) !== 'OpusHead') {
-    cabecalho = new Uint8Array(19)
-    cabecalho.set([0x4f, 0x70, 0x75, 0x73, 0x48, 0x65, 0x61, 0x64], 0)
-    const dv = new DataView(cabecalho.buffer)
-    cabecalho[8] = 1
-    cabecalho[9] = canais
-    dv.setUint16(10, 0, true)
-    dv.setUint32(12, 48000, true)
-    dv.setUint16(16, 0, true)
-    cabecalho[18] = 0
-  }
+  let cabecalho = cab
+  if (!cabecalho || cabecalho.length < 19 || String.fromCharCode.apply(null, Array.from(cabecalho.subarray(0, 8))) !== 'OpusHead') cabecalho = cabecalhoOpus(canais, preSkip)
   const vendor = new TextEncoder().encode('mcpia')
   const tags = new Uint8Array(8 + 4 + vendor.length + 4)
   tags.set(new TextEncoder().encode('OpusTags'), 0)
@@ -157,4 +165,54 @@ export function webmOpusParaOgg(webm: Uint8Array): Uint8Array | null {
   let o = 0
   for (const pg of paginas) { out.set(pg, o); o += pg.length }
   return out
+}
+
+// Quando o navegador grava em outro formato (ex.: Safari grava em MP4), codifica o audio em Opus
+// com o proprio navegador (WebCodecs). Devolve null se o navegador nao tiver essa funcao.
+async function codificarOpus(blob: Blob): Promise<Uint8Array | null> {
+  const AE: any = (globalThis as any).AudioEncoder
+  const AD: any = (globalThis as any).AudioData
+  if (!AE || !AD) return null
+  const cfg = { codec: 'opus', sampleRate: 48000, numberOfChannels: 1, bitrate: 32000 }
+  try { const s = await AE.isConfigSupported(cfg); if (!s || !s.supported) return null } catch (e) { return null }
+  const Ctx: any = (window as any).AudioContext || (window as any).webkitAudioContext
+  const ctx = new Ctx({ sampleRate: 48000 })
+  let buf: AudioBuffer
+  try { buf = await ctx.decodeAudioData(await blob.arrayBuffer()) } finally { try { await ctx.close() } catch (e) {} }
+  const n = buf.length
+  const mono = new Float32Array(n)
+  for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) mono[i] += d[i] / buf.numberOfChannels }
+  const pacotes: Uint8Array[] = []
+  let cab: Uint8Array | null = null
+  let erro: any = null
+  const enc = new AE({
+    output: function(chunk: any, meta: any) {
+      const b = new Uint8Array(chunk.byteLength); chunk.copyTo(b); pacotes.push(b)
+      const desc = meta && meta.decoderConfig && meta.decoderConfig.description
+      if (desc && !cab) cab = new Uint8Array(desc instanceof ArrayBuffer ? desc : desc.buffer.slice(desc.byteOffset, desc.byteOffset + desc.byteLength))
+    },
+    error: function(e: any) { erro = e },
+  })
+  enc.configure(cfg)
+  for (let i = 0; i < n; i += 960) {
+    const parte = mono.slice(i, Math.min(n, i + 960))
+    const ad = new AD({ format: 'f32', sampleRate: 48000, numberOfFrames: parte.length, numberOfChannels: 1, timestamp: Math.round(i / 48 * 1000), data: parte })
+    enc.encode(ad); ad.close()
+  }
+  await enc.flush(); enc.close()
+  if (erro || pacotes.length === 0) return null
+  return montarOgg(pacotes, cab, 1, 312)
+}
+
+// Audio gravado no painel -> OGG/Opus (mensagem de voz). null = nao deu; a tela manda MP3 como antes.
+export async function gravacaoParaOgg(blob: Blob, mime: string): Promise<Uint8Array | null> {
+  if (mime === 'audio/webm') {
+    try {
+      const o = webmOpusParaOgg(new Uint8Array(await blob.arrayBuffer()))
+      // byte 37 = numero de canais no cabecalho; mensagem de voz deve ser 1 canal (se vier 2, codifica em 1)
+      if (o && o[37] === 1) return o
+      if (o) { const c = await codificarOpus(blob).catch(function() { return null }); return c || o }
+    } catch (e) {}
+  }
+  try { return await codificarOpus(blob) } catch (e) { return null }
 }

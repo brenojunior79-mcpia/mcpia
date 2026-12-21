@@ -16,7 +16,7 @@ function iconeRapida(itens?: ItemRapidaTela[]): string {
   return t === 'video' ? 'video' : t === 'imagem' ? 'photo' : t === 'audio' ? 'microphone' : t === 'documento' ? 'file-text' : 'bolt'
 }
 import { paraMp3 } from '@/lib/audioMp3'
-import { webmOpusParaOgg } from '@/lib/webmParaOgg'
+import { gravacaoParaOgg } from '@/lib/webmParaOgg'
 import { classificar } from '@/lib/waMedia'
 const Modelos = dynamic(() => import('@/components/whatsapp/Modelos'), { ssr: false })
 const Fluxos = dynamic(() => import('@/components/whatsapp/Fluxos'), { ssr: false })
@@ -948,13 +948,11 @@ export default function AtendimentoPage() {
       const mime = tipo.split(';')[0]
       const bruto = new Blob(chunks, { type: mime })
       if (mime === 'audio/ogg') { enviarArquivo(bruto, 'audio.ogg', 'audio/ogg', '', true); return }
-      // Chrome/Edge gravam WebM com Opus: troca so a embalagem para OGG e vai como audio "gravado na hora"
-      if (mime === 'audio/webm') {
-        try {
-          const ogg = webmOpusParaOgg(new Uint8Array(await bruto.arrayBuffer()))
-          if (ogg) { enviarArquivo(new Blob([ogg as any], { type: 'audio/ogg' }), 'audio.ogg', 'audio/ogg', '', true); return }
-        } catch (e) {}
-      }
+      // Vira OGG/Opus para chegar como audio "gravado na hora" (Chrome/Edge: so troca a embalagem; Safari: codifica)
+      try {
+        const ogg = await gravacaoParaOgg(bruto, mime)
+        if (ogg) { enviarArquivo(new Blob([ogg as any], { type: 'audio/ogg' }), 'audio.ogg', 'audio/ogg', '', true); return }
+      } catch (e) {}
       setEnviando(true)
       try {
         const mp3 = await paraMp3(bruto)
