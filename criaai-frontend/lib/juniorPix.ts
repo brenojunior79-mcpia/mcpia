@@ -19,6 +19,12 @@ const PRECOS: { nome: string; valor: number }[] = [
   { nome: 'Premium', valor: 79.9 },
 ]
 
+// Plano pelo valor do Pix. Aceita ate R$ 0,99 a menos (ex.: R$ 79,00 = Premium), porque muita gente arredonda o valor no Pix
+// (ordem do Breno, 21/12/2026, caso Elza: pagou R$ 79,00 e o sistema disse que nao batia com nenhum plano).
+function planoDoValor(v: number): { nome: string; valor: number } | undefined {
+  return PRECOS.find(function(x) { return v <= x.valor + 0.005 && v >= x.valor - 0.995 })
+}
+
 export const REGRA_PIX = `# PAGAMENTO DO PLANO NO PIX (ORDEM DO BRENO - PRIORIDADE MAXIMA, sobrepoe a base)
 - O plano da plataforma (Starter R$ 39,90, Pro R$ 49,90, Premium R$ 79,90) e pago no CARTAO DE CREDITO pelo link do plano. Esse e o jeito normal.
 - So fale de Pix se a PESSOA pedir para pagar no Pix (ou disser que nao tem cartao / o cartao nao passa). Nunca ofereca o Pix antes.
@@ -331,7 +337,7 @@ function conferir(l: Leitura, hashJaVisto: boolean, black: boolean = false): { m
   const chaveOk = chave.length >= 4 && (CHAVE_PIX.indexOf(chave) >= 0 || chave.indexOf(CHAVE_PIX.slice(-8)) >= 0)
   if (!nomeOk && !chaveOk) return negar('destinatario diferente', 'Esse Pix não parece ter sido feito para a chave que eu te passei (Breno Junio de Souza). Confere o comprovante e me manda o certo?', false)
   if (l.valor == null) return negar('valor nao lido', falha, true)
-  const plano = PRECOS.find(function(x) { return Math.abs(x.valor - (l.valor as number)) < 0.005 })
+  const plano = planoDoValor(l.valor as number)
   if (black) {
     if (l.valor < BLACK_MINIMO - 0.005) return negar('valor abaixo do minimo da black: ' + l.valor, 'O valor desse Pix (' + brl(l.valor) + ') ficou abaixo do que combinamos. Deixei registrado aqui para conferir.', true)
     if (l.valor > BLACK_MAXIMO + 0.005) return negar('valor acima da black: ' + l.valor, falha, true)
@@ -489,7 +495,7 @@ export async function processarPixDaConversa(db: any, p: {
     return { humano: false, texto: 'Recebi o seu comprovante de ' + brl(leitura.valor as number) + ' ✅ Agora me escreve aqui o seu e-mail, que eu já libero tudo para você.' }
   }
 
-  const plano = (PRECOS.find(function(x) { return Math.abs(x.valor - (leitura.valor as number)) < 0.005 }) as { nome: string; valor: number })
+  const plano = planoDoValor(leitura.valor as number) as { nome: string; valor: number }
 
   // Qual conta liberar: a da conversa; senao a unica ativa/unica do numero; senao pede o e-mail
   let alvo: { id: string; email: string } | null = null
