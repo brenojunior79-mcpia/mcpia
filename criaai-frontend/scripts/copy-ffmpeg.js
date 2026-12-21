@@ -10,3 +10,13 @@ try {
   for (const f of ['ffmpeg-core.js', 'ffmpeg-core.wasm']) fs.copyFileSync(path.join(src, f), path.join(dst, f))
   console.log('[copy-ffmpeg] ok')
 } catch (e) { console.log('[copy-ffmpeg] aviso:', e && e.message) }
+
+// ffmpeg do servidor (pacote ffmpeg-static): o npm novo nao roda o instalador dele sozinho,
+// entao baixamos aqui. E usado para mandar o audio gravado no Atendimento como mensagem de voz.
+try {
+  const pasta = path.join(__dirname, '..', 'node_modules', 'ffmpeg-static')
+  if (fs.existsSync(path.join(pasta, 'install.js'))) {
+    require('child_process').execFileSync(process.execPath, ['install.js'], { cwd: pasta, stdio: 'inherit', timeout: 180000 })
+    console.log('[ffmpeg-static] ok')
+  }
+} catch (e) { console.log('[ffmpeg-static] aviso:', e && e.message) }

@@ -17,7 +17,8 @@ function caminhoFfmpeg(): string | null {
 
 export async function paraMensagemDeVoz(entrada: Uint8Array): Promise<Uint8Array | null> {
   const ff = caminhoFfmpeg()
-  if (!ff) return null
+  if (!ff) { console.log('[voz] sem ffmpeg'); return null }
+  try { await fs.access(ff) } catch (e) { console.log('[voz] ffmpeg nao instalado'); return null }
   const base = path.join(os.tmpdir(), 'voz-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8))
   const arqIn = base + '.in'
   const arqOut = base + '.ogg'
@@ -30,10 +31,12 @@ export async function paraMensagemDeVoz(entrada: Uint8Array): Promise<Uint8Array
       p.on('error', function() { clearTimeout(t); resolve(false) })
       p.on('close', function(code) { clearTimeout(t); resolve(code === 0) })
     })
-    if (!ok) return null
+    if (!ok) { console.log('[voz] ffmpeg falhou'); return null }
     const out = await fs.readFile(arqOut)
+    console.log('[voz] convertido')
     return out.length > 0 ? new Uint8Array(out) : null
   } catch (e) {
+    console.log('[voz] erro na conversao')
     return null
   } finally {
     fs.unlink(arqIn).catch(function() {})
