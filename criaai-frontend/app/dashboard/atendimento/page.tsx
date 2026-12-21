@@ -957,7 +957,8 @@ export default function AtendimentoPage() {
       try {
         const mp3 = await paraMp3(bruto)
         setEnviando(false)
-        enviarArquivo(mp3, 'audio.mp3', 'audio/mpeg', '')
+        // voz: true = o servidor converte e manda como audio "gravado na hora"
+        enviarArquivo(mp3, 'audio.mp3', 'audio/mpeg', '', true)
       } catch (e) {
         setEnviando(false)
         setErro('Não consegui preparar o áudio gravado. Tente de novo ou envie um arquivo de áudio pelo clipe 📎.')

@@ -3,6 +3,7 @@ import { acessoPermitido, adminClient, canAccessConv, GRAPH, graphError, phoneId
 import { classificar } from '@/lib/waMedia'
 import { pararFluxosPorAtendente } from '@/lib/waSeq'
 import { itensDaLinha } from '@/lib/waRapidas'
+import { paraMensagemDeVoz } from '@/lib/waVoz'
 
 export const maxDuration = 60
 export const dynamic = 'force-dynamic'
@@ -88,12 +89,30 @@ export async function POST(req: NextRequest) {
     const dl = await admin.storage.from('wa-media').download(path)
     if (dl.error || !dl.data) return NextResponse.json({ error: 'Nao achei o arquivo enviado. Tente de novo.' }, { status: 400 })
     if (dl.data.size > cl.max) return NextResponse.json({ error: 'Arquivo grande demais.' }, { status: 400 })
-    const filename = String(media.filename || 'arquivo').replace(/[^\w.\- ()\u00C0-\u017F]/g, '_').slice(0, 100)
+    let filename = String(media.filename || 'arquivo').replace(/[^\w.\- ()\u00C0-\u017F]/g, '_').slice(0, 100)
     const caption = typeof media.caption === 'string' ? media.caption.trim().slice(0, 1000) : ''
+    let bytes: Uint8Array = new Uint8Array(await dl.data.arrayBuffer())
+    let mimeEnvio = cl.mime
+    let caminhoSalvo = path
+    // Audio gravado no painel: o servidor converte para OGG/Opus (1 canal) e manda como mensagem de voz,
+    // igual audio gravado na hora no WhatsApp, em qualquer navegador (pedido do Breno, 21/12/2026)
+    let voz = false
+    if (cl.kind === 'audio' && media.voz === true) {
+      const ogg = await paraMensagemDeVoz(bytes)
+      if (ogg) {
+        const novo = path.replace(/\.[a-zA-Z0-9]{1,5}$/, '') + '-voz.ogg'
+        const upv = await admin.storage.from('wa-media').upload(novo, ogg, { contentType: 'audio/ogg', upsert: true })
+        if (!upv.error) caminhoSalvo = novo
+        bytes = ogg
+        mimeEnvio = 'audio/ogg'
+        filename = 'audio.ogg'
+        voz = true
+      }
+    }
     const fd = new FormData()
     fd.append('messaging_product', 'whatsapp')
-    fd.append('type', cl.mime)
-    fd.append('file', new Blob([await dl.data.arrayBuffer()], { type: cl.mime }), filename)
+    fd.append('type', mimeEnvio)
+    fd.append('file', new Blob([bytes as any], { type: mimeEnvio }), filename)
     let up: any = null
     try {
       const res = await fetch(GRAPH + '/' + phoneId + '/media', { method: 'POST', headers: { Authorization: 'Bearer ' + cfg.token }, body: fd })
@@ -106,13 +125,12 @@ export async function POST(req: NextRequest) {
     const obj: any = { id: up.data.id }
     if (cl.kind !== 'audio' && caption) obj.caption = caption
     if (cl.kind === 'document') obj.filename = filename
-    // Audio gravado no painel (OGG/Opus): vai como mensagem de voz, igual gravado na hora no WhatsApp (pedido do Breno, 21/12/2026)
-    if (cl.kind === 'audio' && media.voz === true && cl.mime === 'audio/ogg') obj.voice = true
+    if (voz) obj.voice = true
     payload = { messaging_product: 'whatsapp', to: c.data.wa_id, type: cl.kind, [cl.kind]: obj }
     if (ctxId) payload.context = { message_id: ctxId }
     type = cl.kind
-    mediaPath = path
-    mediaMime = cl.mime
+    mediaPath = caminhoSalvo
+    mediaMime = mimeEnvio
     shown = cl.kind === 'document' ? (caption ? filename + ' — ' + caption : filename) : caption
   } else if (tpl) {
     const params: string[] = Array.isArray(tpl.params) ? tpl.params.map(function(x: any) { return String(x) }).filter(function(x: string) { return x.length > 0 }) : []
