@@ -61,13 +61,13 @@ function arrumar(msgs: MsgJunior[]): Anthropic.MessageParam[] {
 export const MODELO_OPENAI: string = 'gpt-4o-mini'
 const MODELO_OPENAI_RESERVA = 'gpt-4o-mini'
 
-async function viaOpenAI(system: string, msgs: MsgJunior[], maxTokens: number, temperatura: number, timeoutMs: number): Promise<RespostaJunior> {
+async function viaOpenAI(system: string, msgs: MsgJunior[], maxTokens: number, temperatura: number, timeoutMs: number, modelo: string = MODELO_OPENAI): Promise<RespostaJunior> {
   const inicio = Date.now()
-  const novo = await chamarOpenAI(MODELO_OPENAI, system, msgs, maxTokens, temperatura, timeoutMs)
-  if (novo.ok || MODELO_OPENAI === MODELO_OPENAI_RESERVA) return novo
+  const novo = await chamarOpenAI(modelo, system, msgs, maxTokens, temperatura, timeoutMs)
+  if (novo.ok || modelo === MODELO_OPENAI_RESERVA) return novo
   // Sem credito ou fora do ar: o modelo antigo tambem falharia (vai para o Claude de reserva)
   if (novo.status === 401 || novo.status === 429 || novo.status === 0 || novo.status >= 500) return novo
-  console.error('[junior-ia] ' + MODELO_OPENAI + ' falhou (' + novo.status + ' ' + novo.motivo.slice(0, 160) + '); usando ' + MODELO_OPENAI_RESERVA)
+  console.error('[junior-ia] ' + modelo + ' falhou (' + novo.status + ' ' + novo.motivo.slice(0, 160) + '); usando ' + MODELO_OPENAI_RESERVA)
   const resto = Math.max(5000, timeoutMs - (Date.now() - inicio))
   return chamarOpenAI(MODELO_OPENAI_RESERVA, system, msgs, maxTokens, temperatura, resto)
 }
@@ -120,7 +120,8 @@ async function viaClaude(system: string, msgs: MsgJunior[], maxTokens: number, t
 }
 
 // variar = true quando a primeira resposta saiu repetida e queremos outras palavras
-export async function responderJunior(p: { system: string; msgs: MsgJunior[]; maxTokens?: number; variar?: boolean; timeoutMs?: number }): Promise<RespostaJunior> {
+// modelo = outro modelo da OpenAI so para esta resposta (usado quando o fiscal reprova, lib/juniorRevisor.ts); se falhar, vale o de sempre
+export async function responderJunior(p: { system: string; msgs: MsgJunior[]; maxTokens?: number; variar?: boolean; timeoutMs?: number; modelo?: string }): Promise<RespostaJunior> {
   const maxTokens = p.maxTokens || 800
   const timeoutMs = p.timeoutMs || 30000
   const temperatura = p.variar ? 0.7 : 0.2
@@ -130,7 +131,7 @@ export async function responderJunior(p: { system: string; msgs: MsgJunior[]; ma
     return viaOpenAI(p.system, p.msgs, maxTokens, temperatura, timeoutMs)
   }
   // OpenAI principal; se falhar (ex.: sem credito), o Claude responde de reserva
-  const o = await viaOpenAI(p.system, p.msgs, maxTokens, temperatura, timeoutMs)
+  const o = await viaOpenAI(p.system, p.msgs, maxTokens, temperatura, timeoutMs, p.modelo || MODELO_OPENAI)
   if (o.ok) return o
   console.error('[junior-ia] OpenAI falhou (' + o.status + '); usando o Claude de reserva')
   const c = await viaClaude(p.system, p.msgs, maxTokens, timeoutMs)

@@ -10,10 +10,12 @@ import { decidirDesconto, barrarDescontoSemPedido, falaDeDesconto, descontoPermi
 import { BASE_VENDEDOR, linhaDesconto } from '@/lib/juniorVendedor'
 import { humanizarResposta, REGRA_ESTILO_HUMANO, tirarRepetido, semNomeSoltoNoComeco, respostaQuebrada, consertarQuebrada } from '@/lib/juniorHumano'
 import { fichaDoAluno } from '@/lib/juniorFicha'
+import { REGRA_CONFERIR_ANTES, REGRA_PODE_SER_ALUNA, INSTRUCAO_SEM_REEMBOLSO, RESPOSTA_PREMIO, revisarResposta, instrucaoDeCorrecao, marcaDaCorrecao, ERRO_GRAVE, MODELO_CORRETOR, pessoaFalouDeReembolso, falasRecentesDaPessoa, prometePagarPessoa, nomeDePessoa, semTitulos, type FalaRevisor } from '@/lib/juniorRevisor'
+import { reconhecerAluna, linhaReconhecida, reais, type Reconhecida } from '@/lib/juniorReconhecer'
 import { MARCA_PRINT_RE, PRINTS_LEAD, printPorSlug, printsJaEnviados, regraDePrints, regraExplicacaoLead } from '@/lib/juniorPrints'
 import { statusAnuncios } from '@/lib/acessoAnuncios'
 import { contasDoTelefone, blocoContasDoNumero, resumoContasDoNumero, type ContaDoNumero } from '@/lib/juniorContas'
-import { corrigirAfiliadoAdicionarProduto, conversaDeProdutor, regraPrecoBlack, semLinkHostinger, REGRA_RESPONSAVEL, JUNIOR_PROMPT, FINAL_REMINDER, NEW_STUDENT_RULE, situacaoPlanoAluno, soUmPasso, tirarLinkMarkdown, linkClicavel, tirarFrasesDeAjuda, tipoFinalConversa, situacaoFinalConversa, FRASE_SOLTA_DEPOIS_DO_SUPORTE, CONTINUAR_DEPOIS_DO_SUPORTE } from '@/lib/junior'
+import { corrigirAfiliadoAdicionarProduto, conversaDeProdutor, regraPrecoBlack, semLinkHostinger, REGRA_RESPONSAVEL, JUNIOR_PROMPT, FINAL_REMINDER, NEW_STUDENT_RULE, situacaoPlanoAluno, soUmPasso, tirarLinkMarkdown, linkClicavel, tirarFrasesDeAjuda, tipoFinalConversa, situacaoFinalConversa, FRASE_SOLTA_DEPOIS_DO_SUPORTE, CONTINUAR_DEPOIS_DO_SUPORTE, limparRespostaChat } from '@/lib/junior'
 import { phoneIdDaConversa, postMessage } from '@/lib/whatsapp'
 import { gravarDisparoNaConversa, type DisparoInfo } from '@/lib/waBroadcast'
 import { AVISO_ENCERRAR_INICIO, MIN_AVISO_NA_RESPOSTA, avisoEncerramento, avisouEncerramentoHoje, horaFalada } from '@/lib/waAvisoFim'
@@ -23,10 +25,10 @@ import { eventosDaPessoa } from '@/lib/juniorEventos'
 import { enviarReembolsoAutomatico, passarPedidoParaBreno } from '@/lib/waReembolsoAuto'
 import { pedidoNaConversa, motivoNaResposta, reembolsoNaResposta, tirarFrasesDeReembolso, type FalaConversa, type MotivoPedido } from '@/lib/juniorReembolso'
 import { REGRA_COMPRA_WHATSAPP, MENSAGEM_PRIMEIRO_ACESSO, pediuConsultarCompra, removerMarcaCompra, dadosDaMarcaCompra, consultarCompraPeloJunior } from '@/lib/juniorCompra'
-import { REGRA_CADASTRO_WHATSAPP, pediuLiberarCadastro, removerMarcaCadastro, emailDaMarcaCadastro, liberarCadastroPeloJunior, conversaDeProblemaDeAcesso, conversaDePlataformaExterna, respostaContaExterna, ultimoEmailDaPessoa, prometeuLiberarCadastro, pedeEmailDaCompra, emailNovoDaPessoa } from '@/lib/juniorCadastro'
+import { REGRA_CADASTRO_WHATSAPP, pediuLiberarCadastro, removerMarcaCadastro, emailDaMarcaCadastro, liberarCadastroPeloJunior, conversaDeProblemaDeAcesso, conversaDePlataformaExterna, respostaContaExterna, ultimoEmailDaPessoa, vezesQueLiberou, prometeuLiberarCadastro, pedeEmailDaCompra, emailNovoDaPessoa } from '@/lib/juniorCadastro'
 import { casoDeSenha, resolverContaJaExiste } from '@/lib/juniorSenha'
 import { ehDespedida } from '@/lib/waDespedida'
-import { REGRA_PIX, prepararRespostaPix, processarPixDaConversa, SEPARADOR_PARTE, REGRA_BLACK_RECUPERACAO, MARCA_ESPERA } from '@/lib/juniorPix'
+import { REGRA_PIX, prepararRespostaPix, levaChavePix, processarPixDaConversa, SEPARADOR_PARTE, REGRA_BLACK_RECUPERACAO, MARCA_ESPERA } from '@/lib/juniorPix'
 import { REGRA_ASSINATURA_WHATSAPP, pediuVerificarAssinatura, removerMarcaAssinatura, emailsDaMarcaAssinatura, verificarAssinaturaPeloJunior } from '@/lib/juniorAssinatura'
 
 const MARCA_HUMANO = '[[HUMANO]]'
@@ -462,6 +464,7 @@ export async function responderQuemAguardou(admin: any): Promise<number> {
     const desde = new Date(Date.now() - 22 * 3600000).toISOString()
     const cs = await admin.from('wa_conversations').select('id, wa_id, name, ia_humano, last_inbound_at').gte('last_inbound_at', desde).lte('last_inbound_at', new Date(Date.now() - 2 * 60000).toISOString()).order('last_inbound_at', { ascending: true }).limit(200)
     let feitos = 0
+    const tarefas: Promise<any>[] = []
     for (const c of (cs.data || []) as any[]) {
       if (feitos >= 6) break
       if (c.ia_humano === true) continue
@@ -482,8 +485,9 @@ export async function responderQuemAguardou(admin: any): Promise<number> {
       const claim = await admin.from('wa_ia_reprocessados').insert({ message_id: ultimaIn.id, conversation_id: c.id })
       if (claim.error) continue
       feitos++
-      await tratarIA(admin, c.id, String(c.wa_id), String(ultimaIn.id), String(ultimaIn.type), c.name || null)
+      tarefas.push(tratarIA(admin, c.id, String(c.wa_id), String(ultimaIn.id), String(ultimaIn.type), c.name || null).catch(function(e: any) { console.error('[wa-ia] pendente:', e); return false }))
     }
+    await Promise.all(tarefas) // juntas: cada resposta passa pelo fiscal e demora mais (22/12/2026)
     return feitos
   } catch (e) {
     console.error('[wa-ia] responderQuemAguardou:', e)
@@ -696,7 +700,7 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     }
 
     // Quem e a pessoa: aluno da plataforma (nos 7 primeiros dias sem plano nao se fala de planos) ou contato sem cadastro
-    let nome = String(nomeContato || conv.name || '').trim()
+    let nome = nomeDePessoa(String(nomeContato || conv.name || '')) // e-mail ou telefone no lugar do nome nao vale
     let esconderPlanos = true
     let temPlano = false
     let temExpress: boolean | null = null
@@ -713,7 +717,7 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
       const pr = await admin.from('profiles').select('full_name, created_at, subscription_status, is_admin, email').eq('id', conv.profile_id).maybeSingle()
       const p: any = pr.data
       if (p) {
-        if (p.full_name) nome = String(p.full_name)
+        if (nomeDePessoa(p.full_name)) nome = nomeDePessoa(p.full_name)
         temExpress = await descobrirTemExpress(admin, String(p.email || ''), p.is_admin === true)
         const ativo = p.subscription_status === 'active' || p.subscription_status === 'trialing'
         temPlano = ativo
@@ -729,7 +733,22 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     const canal = conv.connection_id ? 'recuperacao' : 'suporte'
     // Quem nao e aluna (sem cadastro e sem compra) nunca recebe orientacao nem link de aluno
     // No numero de SUPORTE a pessoa e tratada como aluna (muitos alunos compraram com outro telefone e o sistema nao os reconhece). A trava de "nao aluna" vale so no numero de recuperacao.
-    const ehAluna = canal === 'suporte' ? true : (contasNumero.length > 0 || await pessoaEhAluna(admin, waId, conv.profile_id || null))
+    let ehAluna = canal === 'suporte' ? true : (contasNumero.length > 0 || await pessoaEhAluna(admin, waId, conv.profile_id || null))
+    // Aluna antiga escrevendo de outro numero, ou quem acabou de mandar o comprovante da compra (caso Mari Orleide, 21/12/2026)
+    let reconhecida: Reconhecida = { aluna: false, como: '' }
+    if (!ehAluna && !recuperacaoBlack) {
+      reconhecida = await reconhecerAluna(admin, { convId, waId, linhas, partes })
+      if (reconhecida.aluna) ehAluna = true
+      if (reconhecida.como === 'comprovante') {
+        // Comprovante lido: o proximo passo e o acesso. Quem responde e o sistema (nunca preco, link de pagamento nem reembolso)
+        const recebi = 'Recebi o seu comprovante de ' + reais(reconhecida.valor || 0) + ' ✅\n\n'
+        const emailJa = ultimoEmailDaPessoa(linhas)
+        const lib = emailJa ? await liberarCadastroPeloJunior(admin, { email: emailJa, waId, nome: nome || undefined }) : null
+        const ultC = await admin.from('wa_messages').select('id').eq('conversation_id', convId).eq('direction', 'in').order('created_at', { ascending: false }).limit(1).maybeSingle()
+        if (ultC.data && String((ultC.data as any).id) === String(msgId)) return await enfileirar(recebi + (lib ? lib.texto : 'Me escreve aqui o e-mail que você usou na compra, que eu libero o seu cadastro. 🙏'), !!(lib && lib.humano), false)
+        return true // chegou mensagem mais nova: ela sera respondida (a conversa ja sabe do comprovante)
+      }
+    }
     // Junior VENDEDOR (ordem do Breno, 15/12/2026): no numero de Recuperacao, quem ainda nao e aluna recebe so a base de vendas
     // (lib/juniorVendedor.ts: tira duvidas, explica por cima, oferece o desconto certo), sem a base inteira de suporte.
     const vendedor = canal === 'recuperacao' && !ehAluna && !recuperacaoBlack
@@ -765,7 +784,8 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
       } catch (e) { /* so conforto */ }
     }
     if (!ehAluna && !recuperacaoBlack) system = REGRA_NAO_ALUNA + '\n\n' + system + '\n\n' + REGRA_NAO_ALUNA
-    if (vendedor) system = system + '\n\n' + linhaDesconto(descontoLiberado)
+    if (vendedor) system = system + '\n\n' + REGRA_PODE_SER_ALUNA + '\n\n' + linhaDesconto(descontoLiberado)
+    { const lr = linhaReconhecida(reconhecida); if (lr) system = system + '\n\n' + lr }
     // Liberar cadastro e SO para aluno (quem ja pagou). Quem gerou Pix e nao pagou e lead: nunca recebe acesso nem liberacao.
     // Excecao (ordem do Breno, caso Matheus 09/12/2026): no numero de Recuperacao, quem mandou o print do erro de cadastro
     // ou fala que nao consegue criar conta/entrar tambem pode ter o cadastro liberado (o limite de 3 liberacoes por numero continua).
@@ -905,10 +925,12 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     if (recuperacaoBlack) system = REGRA_BLACK_RECUPERACAO + '\n\n' + system + '\n\n' + REGRA_BLACK_RECUPERACAO
     // Espelhamento: fala do jeito da pessoa (tom, palavras, tamanho, emojis)
     { const perfil = blocoPerfilPessoa(linhas); if (perfil) system = system + '\n\n' + perfil }
+    if (!recuperacaoBlack) system = system + '\n\n' + REGRA_CONFERIR_ANTES
 
     // Junior responde com a OpenAI (gpt-4o-mini); se ela falhar, o Claude Haiku responde de reserva (lib/iaJunior.ts)
-    const chamarModelo = async function(sys: string, temp: number) {
-      const rj = await responderJunior({ system: sys, msgs, maxTokens: 700, variar: temp > 0.4, timeoutMs: 22000 })
+    const inicioIA = Date.now()
+    const chamarModelo = async function(sys: string, temp: number, modelo?: string) {
+      const rj = await responderJunior({ system: sys, msgs, maxTokens: 700, variar: temp > 0.4, timeoutMs: modelo ? 30000 : 22000, modelo })
       return { ok: rj.ok, status: rj.status, j: { error: rj.via + ' ' + rj.motivo }, texto: rj.texto }
     }
     const r1 = await chamarModelo(system, 0.2)
@@ -926,13 +948,50 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     }
     if (!resp.ok || !texto) { await avisarFalha(admin, convId, 'IA sem resposta ' + resp.status + ' ' + JSON.stringify(j?.error || '')); return true }
 
+    // FISCAL (ordem do Breno, 22/12/2026, lib/juniorRevisor.ts): confere o rascunho com a conversa antes de seguir. Reprovou, o Junior escreve
+    // de novo sabendo o erro (no maximo 2 vezes). Se o fiscal estiver fora do ar, a resposta segue: ele nunca deixa a pessoa sem resposta.
+    const pediuReembolso = pessoaFalouDeReembolso(falasRecentesDaPessoa(linhas))
+    if (!recuperacaoBlack && !etapaDisparo) {
+      const falasF: FalaRevisor[] = linhas.filter(function(m: any) { return m.type !== 'system' && !String(m.body || '').startsWith('Olá! 👋 Nosso atendimento') }).slice(-30).map(function(m: any) {
+        const corpoF = m.type === 'audio' ? '[áudio] ' + String(m.body || '') : (rotuloTipo(String(m.type || '')) + ' ' + String(m.body || '')).trim()
+        return { quem: m.direction === 'in' ? 'PESSOA' : m.type === 'template' ? 'SISTEMA' : m.sent_by ? 'EQUIPE' : 'JUNIOR', texto: corpoF, em: m.created_at }
+      })
+      const situacaoF = (nome ? 'Nome dela: ' + nome.split(/\s+/).slice(0, 2).join(' ') + '. ' : '') + (ehAluna ? 'ja e aluna da mentoria' + (temPlano ? ', com plano de IA ativo' : esconderPlanos ? ', sem plano de IA (o Junior NAO pode contar que existem planos: ele diz que novos recursos serao liberados em breve, e isso esta certo)' : ', sem plano de IA ativo') + (temExpress === true ? ', tem a Estrutura Express' : '') : 'o sistema nao achou compra nem conta neste numero (pode ser alguem que ainda nao comprou, ou aluna em outro numero)') + '. Agora: ' + new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) + '.' + (instrucaoDisparo ? ' Ela recebeu uma oferta em massa do Breno; falar dessa oferta e do link dela esta certo.' : '')
+      for (let volta = 0; volta < 3 && Date.now() - inicioIA < 50000; volta++) {
+        let correcao = ''
+        if (reembolsoNaResposta(texto, !ehAluna) === 'pedido') {
+          if (pediuReembolso) break // pedido de verdade: vai para o Breno (logo abaixo)
+          correcao = INSTRUCAO_SEM_REEMBOLSO
+        } else {
+          if (levaChavePix(texto) && !prometePagarPessoa(texto)) break
+          const rev = await revisarResposta({ falas: falasF, rascunho: texto, situacao: situacaoF, imagens: partes })
+          if (rev.aprovado) break
+          console.log('[wa-ia] fiscal reprovou:', rev.erro, convId)
+          const marca = marcaDaCorrecao(rev, volta)
+          if (marca && (marca !== MARCA_REEMBOLSO || pediuReembolso)) { texto = marca; break }
+          if (volta === 2) { if (ERRO_GRAVE.test(rev.erro)) texto = MARCA_HUMANO; break } // reescreveu duas vezes e continua errado
+          correcao = instrucaoDeCorrecao(texto, rev)
+        }
+        const rN = await chamarModelo(system + '\n\n' + correcao, 0.2, MODELO_CORRETOR)
+        const tN = rN.ok && rN.texto ? rN.texto.split(MARCA_ESPERA).join(' ').trim() : ''
+        if (!tN) break
+        texto = tN
+      }
+    }
+
     // A pessoa mandou algo de verdade (pergunta, texto maior, audio, print)? Se a resposta acabar nao saindo, fica o aviso para a equipe
     const corpoUltIn = String((ultimaIn as any).body || '').trim()
     const mensagemComConteudo = (ultimaIn as any).type !== 'text' || corpoUltIn.length > 12 || corpoUltIn.indexOf('?') >= 0
 
+    // Voltou outro dia e so cumprimentou ("Boa tarde Breno"): cumprimentar de volta nao e repeticao (antes ela ficava sem resposta)
+    const novasDela: string[] = []
+    for (let k = linhas.length - 1; k >= 0; k--) { if (linhas[k].direction === 'out' && linhas[k].type !== 'system') break; if (linhas[k].direction === 'in') novasDela.push(String(linhas[k].body || '')) }
+    const soCumprimentou = novasDela.length > 0 && novasDela.every(function(t) { return /^\s*(oi+|ol[aá]|opa|bom\s+dia|boa\s+(tarde|noite)|e\s+a[ií]|(a\s+)?paz(\s+d[oe]\s+senhor)?(\s+jesus)?(\s+cristo)?|tudo\s+bem)\b[^?\n]{0,30}\??\s*$/i.test(t) && t.length <= 60 })
+    const valeParaRepeticao = function(m: any): boolean { return !soCumprimentou || Date.now() - new Date(m.created_at).getTime() < 3 * 3600000 }
+
     // Anti-repeticao: nao manda de novo o que ja foi dito na conversa (ex.: a mesma oferta de desconto duas vezes)
     {
-      const anteriores = linhas.filter(function(m) { return m.direction === 'out' && m.type === 'text' && String(m.body || '').trim() && !String(m.body || '').startsWith('Olá! 👋 Nosso atendimento') }).map(function(m) { return String(m.body || '') })
+      const anteriores = linhas.filter(function(m) { return m.direction === 'out' && m.type === 'text' && String(m.body || '').trim() && valeParaRepeticao(m) && !String(m.body || '').startsWith('Olá! 👋 Nosso atendimento') }).map(function(m) { return String(m.body || '') })
       let rep = tirarRepetido(texto, anteriores)
       if (rep.todoRepetido) {
         const extra = system + '\n\nATENCAO (PRIORIDADE MAXIMA): a sua resposta ficou igual a uma mensagem que voce JA mandou nesta conversa. NAO repita. Releia a ULTIMA mensagem da pessoa e responda especificamente a ela, com outras palavras. Se ela contou um problema (doenca, cirurgia, sem dinheiro, sem condicoes), acolha em uma frase curta e humana (desejando melhoras, por exemplo) e diga que quando ela puder e so chamar, sem insistir em oferta ou desconto.'
@@ -957,7 +1016,9 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     //  - usou a marca [[REEMBOLSO]] ou ia cuidar de um pedido (anotar, perguntar o motivo, encaminhar...): nao responde e a conversa vai para o Breno;
     //  - falou de reembolso/garantia por conta propria (para aluna; lead pode ouvir da garantia): so essas frases saem.
     {
-      const rr = reembolsoNaResposta(texto, !ehAluna)
+      let rr = reembolsoNaResposta(texto, !ehAluna)
+      // Ninguem falou de reembolso, compra em dobro nem cancelamento: as mensagens de reembolso NAO saem; so tira essas frases da resposta
+      if (rr === 'pedido' && !pediuReembolso && !recuperacaoBlack) { console.error('[wa-ia] reembolso sem pedido da pessoa: barrado', convId); texto = texto.split(MARCA_REEMBOLSO).join('').trim(); rr = 'citou' }
       if (rr === 'pedido') { await passarReembolsoParaBreno(admin, convId, nome, motivoNaResposta(texto)); return true }
       if (rr === 'citou') {
         console.error('[wa-ia] resposta falava de reembolso: frases tiradas', convId)
@@ -988,7 +1049,7 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
       // O Junior entende audio (o sistema transcreve): nunca diz que nao ouve
       texto = texto.replace(/N[aã]o consigo ouvir [aá]udios?,?\s*(mas|por[eé]m)?\s*(posso|consigo)?[^.!?\n]*[.!?]?\s*/gi, 'Consigo ouvir sim! ').replace(/N[aã]o (consigo|posso) (ouvir|escutar)[^.!?\n]*[.!?]?\s*/gi, 'Consigo ouvir sim! ')
     }
-    texto = linkClicavel(tirarLinkMarkdown(texto.replace(/\*\*/g, '').replace(/__/g, '')))
+    texto = linkClicavel(tirarLinkMarkdown(semTitulos(texto).replace(/\*\*/g, '').replace(/__/g, '')))
     // Trava: no maximo 3 passos por mensagem (regra 27). soUmPasso corta a lista depois do passo 3:
     // as marcas de acao (que a IA escreve no fim) saem antes e voltam depois, para nao se perderem
     {
@@ -998,6 +1059,8 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
       texto = marcas.length ? (corpo + ' ' + marcas.join(' ')).trim() : corpo
     }
     let passaParaHumano = texto.indexOf(MARCA_HUMANO) >= 0
+    // Premio ou dinheiro para a pessoa (caso Romario, 19/12/2026): o Junior nao paga nem promete; o Breno responde
+    if (!recuperacaoBlack && (prometePagarPessoa(texto) || (passaParaHumano && /pr[eê]mio/i.test(novasDela.join(' '))))) { texto = RESPOSTA_PREMIO; passaParaHumano = true }
     // Nome para os textos fixos (nunca "voce" no lugar do nome)
     const nomeV = primeiro && primeiro !== 'voce' ? ', ' + primeiro : ''
     // Trava (ordem do Breno): "cancelamento" sem dizer do que -> pergunta primeiro se e do plano ou da mentoria, e espera.
@@ -1056,7 +1119,7 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     if (temExpress !== true && !recuperacaoBlack && !conversaDaExpress(linhas) && !conversaDeProdutor(linhas)) texto = corrigirAfiliadoAdicionarProduto(texto)
     // Trava: o Junior e o responsavel, entao nao pode dizer que "um atendente / a equipe vai ajudar". Tira so a frase (a marca interna continua avisando o Breno em silencio).
     {
-      const promete = /confirma[cç][aã]o\s+do\s+cancelamento|(registrar|registrei|anotar|anotei|processar)\s+(o\s+)?(seu\s+)?pedido\s+de\s+(cancelamento|reembolso)|seja\s+processad|vou\s+(cancelar|processar|garantir)|cancelamento\s+(foi|est[aá]|ser[aá])\s+(feito|realizado|processado|confirmado)|(chegar[aá]|vai\s+chegar|chega)\s+em\s+at[eé]\s+\d+\s*h|em\s+at[eé]\s+(24|48|72)\s*horas|(um|o|nosso)\s+atendente|(a\s+)?equipe\s+(da\s+equipe\s+)?(vai|ira|irá|vem|entra|continua|continuar[aá]|te\s+ajud|verific|confer|libera|assum)|vou\s+(pedir|passar|encaminhar|chamar)\b.{0,40}(atendente|equipe)|vou\s+(verificar|conferir)\s+(a\s+sua|o\s+seu|sua|seu)\s+(conta|cadastro|acesso)|um\s+momento,?\s+por\s+favor|aguard[ae]\s+(s[oó]\s+)?(um\s+)?(momento|instante|pouco|pouquinho)|j[aá]\s+(te\s+)?(retorno|volto|respondo)|assim\s+que\s+(eu\s+)?(tiver|souber)\s+(uma\s+)?(resposta|novidade|retorno)|(vou|preciso|posso)\s+(registrar|anotar)\s+(o\s+|a\s+)?(seu\s+|sua\s+)?(pedido|caso|solicita)|vou\s+verificar\s+(a\s+possibilidade|isso|com\s+a\s+equipe|o\s+status|internamente)/i
+      const promete = /confirma[cç][aã]o\s+do\s+cancelamento|(registrar|registrei|anotar|anotei|processar)\s+(o\s+)?(seu\s+)?pedido\s+de\s+(cancelamento|reembolso)|seja\s+processad|vou\s+(cancelar|processar|garantir)|cancelamento\s+(foi|est[aá]|ser[aá])\s+(feito|realizado|processado|confirmado)|(chegar[aá]|vai\s+chegar|chega)\s+em\s+at[eé]\s+\d+\s*h|em\s+at[eé]\s+(24|48|72)\s*horas|(um|o|nosso)\s+atendente|(a\s+)?equipe\s+(da\s+equipe\s+)?(vai|ira|irá|vem|entra|continua|continuar[aá]|te\s+ajud|verific|confer|libera|assum)|vou\s+(pedir|passar|encaminhar|chamar)\b.{0,40}(atendente|equipe)|vou\s+(verificar|conferir)\s+(a\s+sua|o\s+seu|sua|seu)\s+(conta|cadastro|acesso)|um\s+momento,?\s+por\s+favor|aguard[ae]\s+(s[oó]\s+)?(um\s+)?(momento|instante|pouco|pouquinho)|j[aá]\s+(te\s+)?(retorno|volto|respondo)|assim\s+que\s+(eu\s+)?(tiver|souber)\s+(uma\s+)?(resposta|novidade|retorno)|(vou|preciso|posso)\s+(registrar|anotar)\s+(o\s+|a\s+)?(seu\s+|sua\s+)?(pedido|caso|solicita)|vou\s+verificar\s+(a\s+possibilidade|isso|com\s+a\s+equipe|o\s+status|internamente|e\s+te\s+)|^\s*(s[oó]\s+)?um\s+(momento|momentinho|instante|minutinho|minuto)\b|vou\s+(te\s+)?(ajudar\s+a\s+)?resolver\s+isso/i
       const fr = texto.split(/(?<=[.!?])\s+|\n+/).filter(function(f) { return f.trim() })
       const ok = fr.filter(function(f) { return !promete.test(f) })
       if (ok.length < fr.length) {
@@ -1147,7 +1210,8 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     // Trava (caso Joathan, 09/12/2026): o modelo escreveu "Vou liberar o seu cadastro agora. Um momento!" SEM a marca e nada foi liberado.
     // Prometeu liberar e nao usou marca nenhuma: com e-mail novo da pessoa, o sistema libera; sem e-mail, pede o e-mail (nada de "um momento").
     if (podeLiberarCadastro && !pediuLiberarCadastro(texto) && !pediuConsultarCompra(texto) && !pediuVerificarAssinatura(texto) && !pediuLiberarExpress(texto) && !conversaDaExpress(linhas) && prometeuLiberarCadastro(texto)) {
-      const emailNovo = emailNovoDaPessoa(linhas)
+      // O e-mail ja esta na conversa (mesmo que tenha vindo antes): nao pede de novo
+      const emailNovo = emailNovoDaPessoa(linhas) || ultimoEmailDaPessoa(linhas.slice(-20))
       if (emailNovo) texto = '[[LIBERAR_CADASTRO: ' + emailNovo + ']]'
       else if (!pedeEmailDaCompra(texto)) texto = 'Me escreve aqui o e-mail que você usou na compra, que eu libero o seu cadastro. 🙏'
     }
@@ -1167,6 +1231,16 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
       if (contaExpress) texto = '[[LIBERAR_EXPRESS: ' + contaExpress + ']]'
       else if (conv.profile_id) texto = '[[LIBERAR_EXPRESS]]'
     }
+    // "O e-mail da senha nao chega" de quem o sistema nao conhece pelo numero (caso Rosa, 21/12/2026): se o e-mail dela nao tem conta, a senha
+    // nunca vai chegar; o que falta e criar a conta.
+    let senhaSemConta = false
+    if (podeLiberarCadastro && !conv.profile_id && !passaParaHumano && !conversaDaExpress(linhas) && casoDeSenha(linhas)) {
+      const emailS = emailNovoDaPessoa(linhas) || ultimoEmailDaPessoa(linhas.slice(-30))
+      if (emailS) {
+        const temC = await admin.from('profiles').select('id').ilike('email', emailS).limit(1)
+        if (temC.data && temC.data.length === 0) { senhaSemConta = true; texto = '[[LIBERAR_CADASTRO: ' + emailS + ']]' }
+      }
+    }
     // Trava (caso Claudineia, 15/12/2026): liberacao de cadastro e SO para a nossa plataforma.
     // Conversa sobre cadastro na Kiwify/Cakto: responde que ela ja tem conta la. Pessoa que ja tem conta aqui: manda entrar.
     if (pediuLiberarCadastro(texto) && conversaDePlataformaExterna(linhas)) {
@@ -1182,7 +1256,7 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
       const emailC = emailDaMarcaCadastro(texto)
       // A pessoa escreveu esse mesmo e-mail 2 vezes: e o e-mail dela mesmo (ex.: dominio proprio), vale
       const vezesC = linhas.filter(function(m) { return m.direction === 'in' && String(m.body || '').replace(/\s+/g, '').toLowerCase().indexOf(emailC) >= 0 }).length
-      const resL = await liberarCadastroPeloJunior(admin, { email: emailC, waId, nome: nome || undefined, confirmado: vezesC >= 2 })
+      const resL = await liberarCadastroPeloJunior(admin, { email: emailC, waId, nome: nome || undefined, confirmado: vezesC >= 2, vezesAntes: vezesQueLiberou(linhas, emailC), senhaNaoChega: senhaSemConta })
       texto = resL.texto
       if (resL.humano) passaParaHumano = true
     } else if (pediuConsultarCompra(texto)) {
@@ -1240,8 +1314,15 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     // pode deixar a resposta igual a uma que ja foi mandada, mesmo quando o texto cru da IA era diferente.
     // Ex.: "Ja estou assistindo" e depois "Sim sim" recebiam duas vezes "Agora e so comecar a estudar as aulas no seu melhor horario."
     if (!passaParaHumano) {
-      const jaMandadas = linhas.filter(function(m) { return m.direction === 'out' && m.type === 'text' && String(m.body || '').trim() }).map(function(m) { return String(m.body || '') })
-      const repF = tirarRepetido(texto, jaMandadas)
+      const jaMandadas = linhas.filter(function(m) { return m.direction === 'out' && m.type === 'text' && String(m.body || '').trim() && valeParaRepeticao(m) }).map(function(m) { return String(m.body || '') })
+      let repF = tirarRepetido(texto, jaMandadas)
+      // Ela disse algo que precisa de resposta: tenta mais uma vez com outras palavras antes de ficar calado
+      if (repF.todoRepetido && mensagemComConteudo && !acabou && Date.now() - inicioIA < 70000) {
+        const rR = await chamarModelo(system + '\n\nATENCAO (PRIORIDADE MAXIMA): a resposta que voce ia mandar ("' + texto.replace(/\s+/g, ' ').slice(0, 400) + '") JA foi enviada nesta conversa. Escreva outra, em 1 ou 2 frases, que responda a ULTIMA mensagem da pessoa e faca a conversa andar. Se a orientacao anterior nao funcionou, tente outro caminho ou faca UMA pergunta especifica sobre o que aparece na tela dela. Sem marcas internas, sem link de pagamento e sem preco.', 0.7, MODELO_CORRETOR)
+        const tR = rR.ok && rR.texto ? limparRespostaChat(rR.texto) : ''
+        const passa = tR && !prometePagarPessoa(tR) && reembolsoNaResposta(tR, false) === 'nada' && !falaDeDesconto(tR) && !/pay\.hub\.la/i.test(tR) && (ehAluna || !/mcpia\.site|criar\s+conta/i.test(tR)) && !respostaQuebrada(tR)
+        if (passa && !tirarRepetido(tR, jaMandadas).todoRepetido) { texto = jaFalouHoje(linhas) ? semSaudacao(tR) : tR; repF = tirarRepetido(texto, jaMandadas) }
+      }
       // Fim de conversa (a pessoa so agradeceu, abencoou ou confirmou): ficar calado e o certo, sem aviso de falha para a equipe
       if (repF.todoRepetido) { console.error('[wa-ia] resposta final repetida, nao enviada', convId); if (mensagemComConteudo && !acabou) await avisarFalha(admin, convId, 'resposta final repetida'); return true }
       if (repF.repetiu && repF.texto) texto = repF.texto

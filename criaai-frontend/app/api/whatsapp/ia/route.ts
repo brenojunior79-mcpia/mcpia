@@ -3,7 +3,7 @@ import { adminClient, requireAdmin, requireStaff } from '@/lib/whatsapp'
 import { responderUltimaPendente, responderPendentesGeral, estadoAgendaIA, assistenteAtendendoAgora, resumoSemana } from '@/lib/waIA'
 
 export const dynamic = 'force-dynamic'
-export const maxDuration = 60
+export const maxDuration = 120
 
 // Le se o assistente esta ligado para TODAS as conversas (qualquer pessoa da equipe pode ver)
 export async function GET() {

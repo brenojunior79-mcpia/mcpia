@@ -8,6 +8,7 @@ import { blocoAnunciosDoAluno } from '@/lib/juniorCampanhas'
 import { responderJunior } from '@/lib/iaJunior'
 import { tirarRepetido, semNomeSoltoNoComeco, respostaQuebrada, consertarQuebrada } from '@/lib/juniorHumano'
 import { fichaDoAluno } from '@/lib/juniorFicha'
+import { REGRA_CONFERIR_ANTES, INSTRUCAO_SEM_REEMBOLSO, RESPOSTA_PREMIO, revisarResposta, instrucaoDeCorrecao, marcaDaCorrecao, ERRO_GRAVE, MODELO_CORRETOR, pessoaFalouDeReembolso, prometePagarPessoa, nomeDePessoa, type FalaRevisor } from '@/lib/juniorRevisor'
 import { reembolsoNaResposta, tirarFrasesDeReembolso } from '@/lib/juniorReembolso'
 import { passarChatParaBrenoPorReembolso, avisarBrenoCasoDoChat } from '@/lib/chatReembolso'
 import { corrigirAfiliadoAdicionarProduto, conversaDeProdutor, regraPrecoBlack, JUNIOR_PROMPT, FINAL_REMINDER, NEW_STUDENT_RULE, situacaoPlanoAluno, REGRAS_ESTILO_CHAT, limparRespostaChat, tipoFinalConversa, situacaoFinalConversa } from '@/lib/junior'
@@ -44,7 +45,7 @@ export async function responderChatDoAluno(p: { db: any; userId: string; email: 
   const imageBase64 = p.imageBase64
   const jaTemExpress = p.jaTemExpress
     const profileResult = await supabase.from('profiles').select('full_name, created_at, subscription_status, is_admin').eq('id', user.id).single()
-    const firstName = ((profileResult.data?.full_name || '').split(' ')[0]) || ''
+    const firstName = nomeDePessoa(profileResult.data?.full_name).split(' ')[0] || '' // e-mail no lugar do nome nao vale
     // Mesma base de conhecimento do Junior do WhatsApp (aba Base de conhecimento, chat de Suporte).
     // Sem texto salvo, vale o prompt padrao (que e o mesmo que o WhatsApp usa). A parte "como conversar no WhatsApp" fica de fora.
     let baseTexto = JUNIOR_PROMPT
@@ -102,6 +103,8 @@ export async function responderChatDoAluno(p: { db: any; userId: string; email: 
       if (ficha) systemContent = systemContent + '\n\n' + ficha
     } catch (e) {}
 
+    systemContent = systemContent + '\n\n' + REGRA_CONFERIR_ANTES
+
     // Se veio uma imagem (print), monta a ultima mensagem do aluno no formato de visao da OpenAI
     const apiMessages: any[] = [...messages]
     if (imageBase64 && apiMessages.length > 0) {
@@ -119,6 +122,35 @@ export async function responderChatDoAluno(p: { db: any; userId: string; email: 
     // Junior responde com a OpenAI (gpt-4o-mini); se ela falhar, o Claude Haiku responde de reserva (lib/iaJunior.ts)
     const rj = await responderJunior({ system: systemContent, msgs: apiMessages, maxTokens: 800, timeoutMs: 40000 })
     let reply: string = rj.texto
+    // FISCAL (ordem do Breno, 22/12/2026, lib/juniorRevisor.ts): confere o rascunho com a conversa. Reprovou, o Junior escreve de novo sabendo o erro
+    // (no maximo 2 vezes). Se o fiscal estiver fora do ar, a resposta segue.
+    const falouReembolso = pessoaFalouDeReembolso(messages.filter(function(m) { return m.role === 'user' }).slice(-20).map(function(m) { return String(m.content || '') }))
+    if (reply && rj.ok) {
+      const falasF: FalaRevisor[] = messages.map(function(m, i) {
+        const ultima = i === messages.length - 1
+        return { quem: m.role === 'user' ? 'PESSOA' : 'JUNIOR', texto: (ultima && imageBase64 ? '[imagem] ' : '') + String(m.content || '') }
+      })
+      const situacaoF = (firstName ? 'Nome dela: ' + firstName + '. ' : '') + 'ja e aluna da mentoria e esta falando pelo chat de dentro da plataforma (ja entrou na conta)' + (hasActivePlan ? ', com plano de IA ativo' : hidePlans ? ', sem plano de IA (o Junior NAO pode contar que existem planos: ele diz que novos recursos serao liberados em breve, e isso esta certo)' : ', sem plano de IA ativo') + (jaTemExpress ? ', tem a Estrutura Express' : '') + '.'
+      const comecoF = Date.now()
+      for (let volta = 0; volta < 3 && Date.now() - comecoF < 30000; volta++) {
+        let correcao = ''
+        if (reembolsoNaResposta(reply, false) === 'pedido') {
+          if (falouReembolso) break // pedido de verdade: vai para o Breno (logo abaixo)
+          correcao = INSTRUCAO_SEM_REEMBOLSO
+        } else {
+          const rev = await revisarResposta({ falas: falasF, rascunho: reply, situacao: situacaoF, imagens: imageBase64 ? [{ type: 'image_url', image_url: { url: imageBase64 } }] : [] })
+          if (rev.aprovado) break
+          console.log('[chat] fiscal reprovou:', rev.erro)
+          const marca = marcaDaCorrecao(rev, volta)
+          if (marca === '[[HUMANO]]' || (marca === '[[REEMBOLSO]]' && falouReembolso)) { reply = marca; break }
+          if (volta === 2) { if (ERRO_GRAVE.test(rev.erro)) reply = '[[HUMANO]]'; break } // reescreveu duas vezes e continua errado
+          correcao = instrucaoDeCorrecao(reply, rev)
+        }
+        const rN = await responderJunior({ system: systemContent + '\n\n' + correcao, msgs: apiMessages, maxTokens: 800, timeoutMs: 30000, modelo: MODELO_CORRETOR })
+        if (!rN.ok || !rN.texto) break
+        reply = rN.texto
+      }
+    }
     // Anti-repeticao (igual ao WhatsApp): nao manda de novo o que o Junior ja disse nesta conversa
     if (reply && rj.ok) {
       const anteriores = messages.filter(function(m) { return m.role === 'assistant' }).map(function(m) { return String(m.content || '') })
@@ -134,7 +166,9 @@ export async function responderChatDoAluno(p: { db: any; userId: string; email: 
     // REEMBOLSO na resposta (ordem do Breno): o Junior nunca fala de reembolso. Marca [[REEMBOLSO]] ou "cuidando do pedido" (anotar,
     // perguntar o motivo, encaminhar...): nao responde e a conversa vai para o Breno. Se so citou reembolso/garantia, essas frases saem.
     if (reply && rj.ok) {
-      const rr = reembolsoNaResposta(reply, false)
+      let rr = reembolsoNaResposta(reply, false)
+      // Ninguem falou de reembolso, compra em dobro nem cancelamento: a conversa nao vai para o Breno; so tira essas frases da resposta
+      if (rr === 'pedido' && !falouReembolso) { reply = reply.split('[[REEMBOLSO]]').join('').trim(); rr = 'citou' }
       if (rr === 'pedido') {
         const dbR: any = createAdmin(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } })
         await passarChatParaBrenoPorReembolso(dbR, user.id)
@@ -162,6 +196,8 @@ export async function responderChatDoAluno(p: { db: any; userId: string; email: 
     }
     // O Junior marcou que precisa do Breno (caso que ele nao resolve): no site nao existe "passar a conversa", entao o Breno recebe o aviso
     let pediuHumano = reply.indexOf('[[HUMANO]]') >= 0
+    // Premio ou dinheiro para a pessoa: o Junior nao paga nem promete; o Breno responde
+    if (prometePagarPessoa(reply)) { reply = RESPOSTA_PREMIO; pediuHumano = true }
 
     // O Junior pediu para conferir a assinatura (plano da plataforma): o sistema confere o pagamento, libera se estiver certo e escreve a resposta
     if (pediuConsultarCompra(reply)) {

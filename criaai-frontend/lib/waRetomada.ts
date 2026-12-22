@@ -28,6 +28,8 @@ export async function retomarFalhas(admin: any): Promise<number> {
     const estado: Record<string, { n: number; em: string }> = ((st.data as any)?.value) || {}
     let feitas = 0
     let mudou = false
+    // (22/12/2026) as respostas passam pelo fiscal e demoram mais: rodam juntas, e a lista de tentativas e guardada antes de esperar
+    const tarefas: Promise<any>[] = []
 
     for (const convId of convIds) {
       const falhouEm = ultimaFalha[convId]
@@ -54,8 +56,9 @@ export async function retomarFalhas(admin: any): Promise<number> {
       mudou = true
       feitas++
       const t0 = Date.now()
-      const ret = await tratarIA(admin, convId, String(conv.wa_id), msgId, String(ultima.type), conv.name || null).catch(function(e: any) { console.error('[wa-retomada]', e); return 'erro' })
-      console.log('[wa-retomada] conv=' + convId + ' tipo=' + ultima.type + ' retorno=' + String(ret) + ' ms=' + (Date.now() - t0))
+      tarefas.push(tratarIA(admin, convId, String(conv.wa_id), msgId, String(ultima.type), conv.name || null).catch(function(e: any) { console.error('[wa-retomada]', e); return 'erro' }).then(function(ret: any) {
+        console.log('[wa-retomada] conv=' + convId + ' tipo=' + ultima.type + ' retorno=' + String(ret) + ' ms=' + (Date.now() - t0))
+      }))
     }
     if (mudou) {
       // guarda so as tentativas recentes
@@ -63,6 +66,7 @@ export async function retomarFalhas(admin: any): Promise<number> {
       for (const k of Object.keys(estado)) { if (new Date(estado[k].em).getTime() < lim) delete estado[k] }
       await admin.from('wa_settings').update({ value: estado, updated_at: new Date().toISOString() }).eq('key', CHAVE)
     }
+    await Promise.all(tarefas)
     return feitas
   } catch (e) {
     console.error('[wa-retomada] erro:', e)
@@ -99,6 +103,7 @@ export async function responderForaDoHorario(admin: any): Promise<number> {
     const estado: Record<string, string> = ((st.data as any)?.value) || {}
     let feitas = 0
     let mudou = false
+    const tarefas: Promise<any>[] = []
     for (const convId of convIds) {
       if (feitas >= 5) break
       const ms = await admin.from('wa_messages').select('id, direction, type, body, created_at').eq('conversation_id', convId).neq('type', 'system').order('created_at', { ascending: false }).limit(6)
@@ -116,14 +121,16 @@ export async function responderForaDoHorario(admin: any): Promise<number> {
       estado[msgId] = new Date().toISOString()
       mudou = true
       feitas++
-      const ret = await tratarIA(admin, convId, String(conv.wa_id), msgId, String(ultima.type), conv.name || null).catch(function(e: any) { console.error('[wa-fora-horario]', e); return 'erro' })
-      console.log('[wa-fora-horario] conv=' + convId + ' retorno=' + String(ret))
+      tarefas.push(tratarIA(admin, convId, String(conv.wa_id), msgId, String(ultima.type), conv.name || null).catch(function(e: any) { console.error('[wa-fora-horario]', e); return 'erro' }).then(function(ret: any) {
+        console.log('[wa-fora-horario] conv=' + convId + ' retorno=' + String(ret))
+      }))
     }
     if (mudou) {
       const lim = Date.now() - 48 * 3600 * 1000
       for (const k of Object.keys(estado)) { if (new Date(estado[k]).getTime() < lim) delete estado[k] }
       await admin.from('wa_settings').update({ value: estado, updated_at: new Date().toISOString() }).eq('key', CHAVE_FORA)
     }
+    await Promise.all(tarefas)
     return feitas
   } catch (e) {
     console.error('[wa-fora-horario] erro:', e)

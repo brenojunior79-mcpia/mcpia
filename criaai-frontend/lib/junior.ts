@@ -1,6 +1,7 @@
 import { GUIA_TRAFEGO } from '@/lib/juniorTrafego'
 import { LINK_HOSTINGER_AFILIADO, sohLinkAfiliadoHostinger } from '@/lib/juniorHostinger'
 import { humanizarResposta, pedidoDeAviso, REGRA_ESTILO_HUMANO } from '@/lib/juniorHumano'
+import { fecharFraseCortada, semTitulos } from '@/lib/juniorRevisor'
 // Conteudo do assistente Junior (base de conhecimento e regras). Usado pelo chat da plataforma e pelo assistente do WhatsApp.
 // Regra central: quem resolve e o Junior (vale para o chat do site e para o WhatsApp; fica no comeco e no fim do prompt)
 // Link de assinatura dos planos mensais da plataforma (tela de Planos; o botao abre o pagamento da Hubla).
@@ -1493,11 +1494,13 @@ export function linkClicavel(texto: string): string {
 export function tirarFrasesDeAjuda(texto: string): string {
   const original = String(texto || '')
   let t = original
-  t = t.replace(/(?:\s+e)?\s*(?:Se|Caso)\s+(?:voc[eê]\s+)?(?:precisar|tiver|surgir|ficar)[^.!?\n]*?(?:[eé]\s+s[oó]|pode)\s+(?:me\s+)?(?:avisar|chamar|falar|perguntar|mandar\s+mensagem)[^.!?\n]*[.!?]?/gi, '')
-  t = t.replace(/(?:\s+e)?\s*Qualquer\s+d[uú]vida,?\s*[eé]\s+s[oó]\s+(?:me\s+)?(?:avisar|chamar|falar|perguntar)[^.!?\n]*[.!?]?/gi, '')
-  t = t.replace(/(?:\s+e)?\s*(?:Me\s+avise|Avise-me|Me\s+chame|Me\s+fale)\s+se\s+(?:precisar|tiver|surgir)[^.!?\n]*[.!?]?/gi, '')
+  t = t.replace(/(?:,?\s+e\s*,?)?\s*(?:Se|Caso)\s+(?:voc[eê]\s+)?(?:precisar|tiver|surgir|ficar)[^.!?\n]*?(?:[eé]\s+s[oó]|pode)\s+(?:me\s+)?(?:avisar|chamar|falar|perguntar|mandar\s+mensagem)[^.!?\n]*[.!?]?/gi, '')
+  t = t.replace(/(?:,?\s+e\s*,?)?\s*Qualquer\s+d[uú]vida,?\s*[eé]\s+s[oó]\s+(?:me\s+)?(?:avisar|chamar|falar|perguntar)[^.!?\n]*[.!?]?/gi, '')
+  t = t.replace(/(?:,?\s+e\s*,?)?\s*(?:Me\s+avise|Avise-me|Me\s+chame|Me\s+fale)\s+se\s+(?:precisar|tiver|surgir)[^.!?\n]*[.!?]?/gi, '')
   t = t.replace(/\s*(?:Se|Caso)\s+[^.!?\n]*(?:precisar|tiver)[^.!?\n]*,\s*estou\s+(?:aqui|[àa]\s+disposi[cç][aã]o)[^.!?\n]*[.!?]?/gi, '')
   t = t.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim()
+  // (22/12/2026) nunca sobra frase pela metade ("Assista a aula e,")
+  t = fecharFraseCortada(t)
   return t.replace(/\s/g, '').length < 3 ? original : t
 }
 
@@ -1545,7 +1548,7 @@ export function semLinkHostinger(texto: string, link: string = LINK_HOSTINGER_AF
 }
 
 export function limparRespostaChat(texto: string): string {
-  const t = tirarFrasesDeAjuda(linkClicavel(tirarLinkMarkdown(tirarPromessaDeEquipe(String(texto || '')).replace(/\*\*/g, '').replace(/__/g, '').replace(/\[\[[^\]]*\]\]/g, '')))).trim()
+  const t = tirarFrasesDeAjuda(linkClicavel(tirarLinkMarkdown(tirarPromessaDeEquipe(semTitulos(String(texto || ''))).replace(/\*\*/g, '').replace(/__/g, '').replace(/\[\[[^\]]*\]\]/g, '')))).trim()
   return humanizarResposta(soUmPasso(semLinkHostinger(t)))
 }
 

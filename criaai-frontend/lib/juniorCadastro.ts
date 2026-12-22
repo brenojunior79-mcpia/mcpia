@@ -38,7 +38,7 @@ function emailValido(e: string): boolean {
 }
 
 // Libera o e-mail para criar a conta. Devolve a resposta pronta para a pessoa.
-export async function liberarCadastroPeloJunior(db: any, p: { email: string; waId?: string; nome?: string; confirmado?: boolean }): Promise<{ texto: string; liberou: boolean; humano?: boolean }> {
+export async function liberarCadastroPeloJunior(db: any, p: { email: string; waId?: string; nome?: string; confirmado?: boolean; vezesAntes?: number; senhaNaoChega?: boolean }): Promise<{ texto: string; liberou: boolean; humano?: boolean }> {
   const email = String(p.email || '').trim().toLowerCase()
   if (!emailValido(email)) {
     return { texto: 'Não consegui ler esse e-mail direitinho. Me escreve ele de novo, completo, por favor? 🙏', liberou: false }
@@ -53,6 +53,10 @@ export async function liberarCadastroPeloJunior(db: any, p: { email: string; waI
     if (pr.data && pr.data.length > 0) {
       return { texto: 'Esse e-mail (' + email + ') já tem conta aqui. É só entrar em https://www.mcpia.site/login, clicar em "Entrar" e usar esse e-mail. Se esqueceu a senha, clique em "Esqueci minha senha". Me avisa se der certo! 🙏', liberou: false }
     }
+    // Ja liberamos esse e-mail nesta conversa e a pessoa voltou (caso Rosa, 21/12/2026: recebeu a mesma mensagem 3 vezes, sem solucao).
+    // 2a vez: explica o passo que falta. 3a vez: o Breno olha.
+    const vezes = p.vezesAntes || 0
+    if (vezes >= 2) return { texto: 'Deixa eu olhar o seu acesso com calma e já te respondo. 🙏', liberou: false, humano: true }
     // Limite por numero: evita liberar varios e-mails para a mesma pessoa
     if (tel) {
       const cnt = await db.from('cadastro_liberados').select('email', { count: 'exact', head: true }).ilike('nota', '%Júnior (WhatsApp)%').ilike('nota', '%tel ' + tel + '%')
@@ -68,6 +72,12 @@ export async function liberarCadastroPeloJunior(db: any, p: { email: string; waI
       if (ins.error) {
         console.error('[junior-cadastro] insert:', ins.error.message)
         return { texto: 'Tive um probleminha para liberar agora. Anotei o seu pedido aqui 🙏', liberou: false, humano: true }
+      }
+    }
+    if (vezes === 1 || p.senhaNaoChega) {
+      return {
+        texto: 'Conferi aqui no sistema: o seu e-mail ' + email + ' já está liberado, mas a sua conta ainda não foi criada.' + (p.senhaNaoChega ? ' É por isso que o e-mail da senha não chega.' : '') + '\n\n1. Abra este link: https://www.mcpia.site/login\n2. Toque em "Criar conta" (não é em "Entrar").\n3. Preencha com esse e-mail e invente uma senha.\n\nSe aparecer algum aviso na tela, me manda um print que eu te digo o que fazer. 🙏',
+        liberou: true,
       }
     }
     return {
@@ -124,7 +134,16 @@ export function conversaDeProblemaDeAcesso(linhas: any[]): boolean {
 // O Junior PROMETEU liberar o cadastro ("Vou liberar o seu cadastro agora. Um momento!") em vez de usar a marca
 export function prometeuLiberarCadastro(texto: string): boolean {
   const t = String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-  return /\b(vou|irei|ja\s+vou|deixa\s+eu|vamos)\s+(te\s+)?liberar|\b(estou|to|ja\s+estou)\s+liberando|pedido\s+de\s+liberac|\blibero\s+(o\s+seu|seu|agora|ja)|liberar\s+(o\s+)?seu\s+(cadastro|acesso)\s+(agora|ja)|um\s+momento.{0,40}liber|liber\w*.{0,120}um\s+momento|liber\w*.{0,80}vou\s+fazer\s+isso/.test(t)
+  return /\b(vou|irei|ja\s+vou|deixa\s+eu|vamos)\s+(te\s+)?liberar|\b(estou|to|ja\s+estou)\s+liberando|pedido\s+de\s+liberac|\blibero\s+(o\s+seu|seu|agora|ja)|liberar\s+(o\s+)?seu\s+(cadastro|acesso)\s+(agora|ja)|um\s+momento.{0,40}liber|liber\w*.{0,120}um\s+momento|liber\w*.{0,80}vou\s+fazer\s+isso|\bliberei\s+(o\s+)?(seu\s+)?(cadastro|acesso)/.test(t)
+}
+
+// Quantas vezes o cadastro desse e-mail ja foi liberado ou explicado nesta conversa (ultimos 7 dias)
+export function vezesQueLiberou(linhas: any[], email: string): number {
+  const limite = Date.now() - 7 * 86400000
+  return (linhas || []).filter(function(m: any) {
+    const b = String(m.body || '')
+    return m.direction === 'out' && m.type !== 'system' && (!m.created_at || new Date(m.created_at).getTime() >= limite) && b.toLowerCase().indexOf(email) >= 0 && /liberei o seu cadastro|já está liberado, mas a sua conta/i.test(b)
+  }).length
 }
 
 // O texto ja pede o e-mail para a pessoa ("Me escreve aqui o e-mail que voce usou na compra...")

@@ -84,6 +84,12 @@ export function prepararRespostaPix(texto: string, pode: boolean): string {
   return (limpo ? limpo + SEPARADOR_PARTE : '') + CHAVE_PIX
 }
 
+// A resposta leva a nossa chave Pix (marca, numero ou lacuna)? Quem monta essa mensagem e o sistema: o fiscal nao mexe nela (22/12/2026)
+export function levaChavePix(texto: string): boolean {
+  const t = String(texto || '')
+  return prepararRespostaPix(t, true) !== t
+}
+
 function chaveEnviadaRecentemente(linhas: any[]): boolean {
   const limite = Date.now() - HORAS_FLUXO * 3600 * 1000
   return (linhas || []).some(function(m) {
@@ -138,7 +144,7 @@ const PROMPT_LEITURA = `Voce le comprovantes de Pix brasileiros (print ou PDF do
  "suspeita_edicao": true se a imagem parece editada/montada (fontes diferentes, valores desalinhados, recorte estranho)}
 Nao invente: se um campo nao aparece, use null ou "".`
 
-async function lerComprovante(partes: any[]): Promise<Leitura | null> {
+export async function lerComprovante(partes: any[]): Promise<Leitura | null> {
   for (const modelo of ['gpt-4o', 'gpt-4o-mini']) {
     try {
       const resp = await fetch('https://api.openai.com/v1/chat/completions', {

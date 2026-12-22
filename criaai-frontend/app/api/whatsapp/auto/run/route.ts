@@ -8,7 +8,7 @@ import { atualizarPrecosHostinger } from '@/lib/juniorHostinger'
 import { estadoAgendaIA, responderPendentesGeral, acompanharSilencioFluxo } from '@/lib/waIA'
 import { avisarEncerramentoSuporte } from '@/lib/waEncerramento'
 
-export const maxDuration = 60
+export const maxDuration = 120 // (22/12/2026) as respostas do Junior passam pelo fiscal antes de sair
 export const dynamic = 'force-dynamic'
 
 function igual(a: string, b: string): boolean {

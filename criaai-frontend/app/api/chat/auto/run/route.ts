@@ -4,7 +4,7 @@ import { adminClient } from '@/lib/whatsapp'
 import { chatEmReembolso, passarChatParaBrenoPorReembolso } from '@/lib/chatReembolso'
 import { responderChatDoAluno, temExpressDoAluno } from '@/lib/chatResponder'
 
-export const maxDuration = 60
+export const maxDuration = 120 // (22/12/2026) a resposta agora passa pelo fiscal antes de sair
 export const dynamic = 'force-dynamic'
 
 function igual(a: string, b: string): boolean {
