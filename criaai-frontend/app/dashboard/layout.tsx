@@ -13,6 +13,7 @@ import ReferralClaim from '@/components/referral/ReferralClaim'
 import PopupPlano from '@/components/layout/PopupPlano'
 import GuardaPlano from '@/components/layout/GuardaPlano'
 import { bloqueadoSemPlano } from '@/lib/acessoSemPlano'
+import { contaSuspensa } from '@/lib/suspensao'
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const supabase = createClient()
@@ -40,8 +41,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
     return <RefundBlocked name={(profile?.full_name || '').split(' ')[0] || ''} planName={planoAntigo} />
   }
 
-  // Pagamento em atraso: nenhum menu ate regularizar (admin e suporte nunca sao bloqueados)
-  if (profile?.subscription_status === 'past_due' && !profile?.is_admin && !profile?.is_support) {
+  // Pagamento em atraso: nenhum menu ate regularizar. So para quem TEM plano (lib/suspensao.ts)
+  if (contaSuspensa(profile)) {
     return <PagamentoAtrasado name={(profile?.full_name || '').split(' ')[0] || ''} planName={String((profile as any)?.plans?.name || '')} />
   }
 

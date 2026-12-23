@@ -21,7 +21,7 @@ const EVENTOS: Record<string, [string, string]> = {
   'purchase_approved': ['Compra aprovada', 'v'], 'subscription_created': ['Assinatura criada', 'v'],
   'invoice.created': ['Fatura criada (em aberto)', 'l'], 'invoice.status_updated': ['Fatura atualizada', 'c'], 'subscription.created': ['Assinatura criada', 'c'],
   'lead.abandoned_checkout': ['Abandonou o checkout', 'l'], 'invoice.expired': ['Fatura venceu', 'l'], 'subscription.expiring': ['Assinatura vencendo', 'l'],
-  'invoice.payment_failed': ['Pagamento recusado', 'r'], 'subscription.deactivated': ['Assinatura desativada', 'r'], 'customer.member_removed': ['Acesso removido', 'r'],
+  'invoice.payment_failed': ['Pagamento recusado', 'r'], 'purchase_refused': ['Pagamento recusado', 'r'], 'subscription_renewal_refused': ['Renovação recusada', 'r'], 'subscription.deactivated': ['Assinatura desativada', 'r'], 'customer.member_removed': ['Acesso removido', 'r'],
   'refund_request.created': ['Pediu reembolso', 'r'], 'refund_request.accepted': ['Reembolso aceito', 'r'], 'invoice.refunded': ['Reembolsado', 'r'], 'refund': ['Reembolsado', 'r'], 'chargeback': ['Chargeback', 'r'],
   'member.course_completed': ['Concluiu curso', 'c'], 'member.module_completed': ['Concluiu módulo', 'c'],
 }

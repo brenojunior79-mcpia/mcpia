@@ -42,7 +42,8 @@ export async function GET() {
     { evento: 'purchase_approved', faz: 'Compra aprovada: quando é assinatura, libera o plano do aluno.' },
     { evento: 'subscription_created / subscription_renewed', faz: 'Assinatura criada ou renovada: mantém o plano ativo.' },
     { evento: 'subscription_canceled', faz: 'Assinatura cancelada: tira o plano.' },
-    { evento: 'subscription_renewal_refused / purchase_refused', faz: 'Pagamento recusado: bloqueia o plano em atraso.' },
+    { evento: 'subscription_renewal_refused', faz: 'Renovação recusada: bloqueia o plano (em atraso) até o aluno pagar.' },
+    { evento: 'purchase_refused', faz: 'Cartão recusado em uma compra nova: só fica no histórico, não mexe na conta.' },
     { evento: 'refund / chargeback', faz: 'Reembolso ou estorno: tira o acesso.' },
   ]
   const stripe: Ev[] = [

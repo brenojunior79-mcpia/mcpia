@@ -5,6 +5,7 @@ import { recordPayment, clearBilling, firstFutureDate, toAmount } from '@/lib/bi
 import { recordSale, markRefunded } from '@/lib/sales-ledger'
 import { avisarVendaAdmin } from '@/lib/pushAdmin'
 import { trackReferralSale, trackReferralRefund } from '@/lib/referrals'
+import { suspendePelaCakto } from '@/lib/suspensao'
 
 const admin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -294,13 +295,16 @@ export async function POST(req: NextRequest) {
 
       case 'subscription_renewal_refused':
       case 'purchase_refused': {
-        await admin
-          .from('profiles')
-          .update({
-            subscription_status: 'past_due',
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', userId)
+        // So suspende quem tem plano ativo da Cakto e teve a renovacao dele recusada. Cartao recusado em compra nova nao mexe na conta (lib/suspensao.ts)
+        const cur = await admin.from('profiles').select('subscription_status, plan_id, payment_provider, is_admin, is_support, plans(name)').eq('id', userId).maybeSingle()
+        const pl: any = (cur.data as any)?.plans
+        const planoAtual: string | null = (Array.isArray(pl) ? pl[0]?.name : pl?.name) || null
+        if (suspendePelaCakto(eventName, cur.data as any, resolvePlanName(payload), planoAtual)) {
+          await admin.from('profiles').update({ subscription_status: 'past_due', updated_at: new Date().toISOString() }).eq('id', userId)
+          await logCakto(eventName, email, userId, 'bloqueado', 'renovação recusada: assinatura em atraso')
+        } else {
+          await logCakto(eventName, email, userId, 'ignorado', 'cartão recusado sem plano da Cakto em atraso (nada alterado)')
+        }
         break
       }
 

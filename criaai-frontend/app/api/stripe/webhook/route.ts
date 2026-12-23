@@ -174,6 +174,9 @@ export async function POST(req: NextRequest) {
             updated_at: new Date().toISOString(),
           })
           .eq('stripe_customer_id', invoice.customer as string)
+          .eq('stripe_subscription_id', invoice.subscription as string)
+          .eq('subscription_status', 'active')
+          .not('plan_id', 'is', null) // sem plano nao existe divida (lib/suspensao.ts)
         break
       }
 
