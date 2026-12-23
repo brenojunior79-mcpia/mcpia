@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { NextRequest } from 'next/server'
 import { ORCAMENTO_MAX, ORCAMENTO_MIN, faltando, graph, limparRascunho, rascunhoVazio, usuarioAssistente } from '@/lib/anunciosAssistente'
 import { lerEstado } from '@/lib/camilaEstado'
+import { MODELO_TRANSCRICAO } from '@/lib/modelosIA'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -121,7 +122,7 @@ export async function POST(req: NextRequest) {
   const completo = Object.assign({}, base, {
     audio: {
       input: {
-        transcription: { model: 'gpt-4o-mini-transcribe', language: 'pt' },
+        transcription: { model: MODELO_TRANSCRICAO, languages: ['pt'] },
         turn_detection: { type: 'semantic_vad', eagerness: 'medium', create_response: true, interrupt_response: true },
         noise_reduction: { type: 'near_field' },
       },

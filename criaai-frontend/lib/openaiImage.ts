@@ -1,7 +1,7 @@
 // Geracao de imagem da OpenAI com troca automatica de modelo.
 // O modelo antigo (gpt-image-1) foi desligado pela OpenAI em 23/10/2026, entao tentamos
 // os modelos novos em ordem. Se um dia algum for desligado, o proximo da lista assume sozinho.
-export const MODELOS_IMAGEM = ['gpt-image-2.5-flare', 'gpt-image-2.5-sunburst', 'gpt-image-2']
+export const MODELOS_IMAGEM = ['gpt-image-2.5-flare', 'gpt-image-2.5-sunburst', 'gpt-image-2.6-flare']
 
 let ultimoQueFuncionou: string | null = null
 

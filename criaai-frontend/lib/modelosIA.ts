@@ -6,6 +6,8 @@ export const MODELO_TEXTO: string = 'gpt-6-luna'
 export const MODELO_FORTE: string = 'gpt-6.1-terra'
 // So entra se o MODELO_FORTE falhar na leitura do comprovante
 export const MODELO_FORTE_RESERVA: string = 'gpt-6.2-sol'
+// Audio que vira texto (lib/transcricao.ts e conversa por voz da Camila). Entrou no lugar do whisper-1, que desliga em 26/02/2027. Usa "languages[]" em vez de "language"
+export const MODELO_TRANSCRICAO: string = 'gpt-transcribe'
 
 // Os modelos novos nao aceitam "temperature" nem "max_tokens". "saida" e o tamanho esperado da resposta: o limite vai com folga,
 // porque o raciocinio interno gasta do mesmo limite. Esforco 'low' = resposta rapida.

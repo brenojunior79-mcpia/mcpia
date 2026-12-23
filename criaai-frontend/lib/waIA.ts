@@ -1,6 +1,7 @@
 // Assistente de IA (Junior) dentro das conversas do WhatsApp (suporte e recuperacao).
 // So responde nas conversas em que o ADMIN ligou o assistente (wa_conversations.ia_ativa) ou quando ele ligou para todas (wa_ia_config.geral).
 import { responderJunior } from '@/lib/iaJunior'
+import { transcrever } from '@/lib/transcricao'
 import { blocoAnunciosDoAluno } from '@/lib/juniorCampanhas'
 import { blocoPerfilPessoa } from '@/lib/juniorPerfil'
 import { sugerirCorrecaoEmail, perguntaEmailSuspeito } from '@/lib/juniorEmail'
@@ -158,7 +159,7 @@ function rotuloTipo(t: string): string {
   return t === 'image' ? '[imagem]' : t === 'audio' ? '[audio]' : t === 'video' ? '[video]' : t === 'document' ? '[documento]' : t === 'sticker' ? '[figurinha]' : ''
 }
 
-// Baixa o audio guardado e transcreve com o Whisper. O texto fica em wa_messages.body (a tela de atendimento nao mostra o body de audio).
+// Baixa o audio guardado e transcreve. O texto fica em wa_messages.body (a tela de atendimento nao mostra o body de audio).
 async function transcreverAudio(admin: any, msgId: string): Promise<string> {
   try {
     const r = await admin.from('wa_messages').select('body, media_path, mime').eq('id', msgId).maybeSingle()
@@ -169,17 +170,10 @@ async function transcreverAudio(admin: any, msgId: string): Promise<string> {
     const dl = await admin.storage.from('wa-media').download(m.media_path)
     if (dl.error || !dl.data) return ''
     if (dl.data.size < 200 || dl.data.size > 25 * 1024 * 1024) return ''
-    const mime = String(m.mime || 'audio/ogg')
-    const ext = mime.indexOf('mpeg') >= 0 ? 'mp3' : mime.indexOf('mp4') >= 0 ? 'm4a' : mime.indexOf('aac') >= 0 ? 'aac' : mime.indexOf('amr') >= 0 ? 'amr' : 'ogg'
-    const fd = new FormData()
-    // Usa o arquivo baixado direto (slice so troca o tipo, sem copiar): antes o audio ficava 2 vezes na memoria
-    fd.append('file', dl.data.slice(0, dl.data.size, mime), 'audio.' + ext)
-    fd.append('model', 'whisper-1')
-    fd.append('language', 'pt')
-    const resp = await fetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + process.env.OPENAI_API_KEY }, body: fd, signal: AbortSignal.timeout(25000) })
-    const j: any = await resp.json().catch(function() { return null })
-    const texto = String(j?.text || '').trim()
-    if (!resp.ok || !texto) { console.error('[wa-ia] transcricao falhou:', resp.status, JSON.stringify(j?.error || '')); return '' }
+    // O tipo so e usado se o comeco do arquivo nao disser o formato (slice so troca o tipo, sem copiar o audio na memoria)
+    const r2 = await transcrever(dl.data.slice(0, dl.data.size, String(m.mime || 'audio/ogg')), 25000)
+    const texto = r2.texto
+    if (!texto) { console.error('[wa-ia] transcricao falhou:', r2.erro || 'sem fala'); return '' }
     await admin.from('wa_messages').update({ body: texto }).eq('id', msgId)
     return texto
   } catch (e) {
