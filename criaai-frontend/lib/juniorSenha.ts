@@ -11,6 +11,9 @@ import { respostaJaTemConta, conversaDePlataformaExterna, emailNovoDaPessoa } fr
 
 const SITE = 'https://www.mcpia.site'
 export const PEDIDO_EMAIL_SENHA = 'Me escreve aqui o e-mail que você está usando para entrar, que eu confiro no sistema e já resolvo para você. 🙏'
+// Conta criada pelo sistema na compra e a pessoa nunca entrou (caso Alexandre, 23/12/2026): nada de "crie a sua conta". A pessoa responde
+// com o e-mail e o sistema confere (e corrige, se ela comprou com o e-mail errado) e manda o link da senha.
+export const CONTA_PRONTA = 'A sua conta já está criada, então não precisa criar outra. ✅\n\n' + PEDIDO_EMAIL_SENHA
 const MAX_LINKS = 4
 
 const JA_TEM_CONTA_RE = /Você já tem conta na plataforma Cristão Próspero|já tem conta aqui\. É só entrar/
@@ -60,7 +63,8 @@ export function linkSenhaNova(hashedToken: string): string {
 type Resultado = { texto: string; humano: boolean }
 
 // Resposta do sistema para quem ja tem conta (conversa ligada a um perfil) e esta travado para entrar
-export async function resolverContaJaExiste(db: any, p: { profileId: string; waId: string; linhas: any[] }): Promise<Resultado> {
+// criarConta = o Junior ia mandar criar conta (lib/juniorConta.ts); entrou = ja entrou alguma vez na conta?
+export async function resolverContaJaExiste(db: any, p: { profileId: string; waId: string; linhas: any[]; criarConta?: boolean; entrou?: boolean | null }): Promise<Resultado> {
   const linhas = p.linhas || []
   const pr = await db.from('profiles').select('id, email, whatsapp').eq('id', p.profileId).maybeSingle()
   const conta = (pr && pr.data) || null
@@ -68,13 +72,14 @@ export async function resolverContaJaExiste(db: any, p: { profileId: string; waI
   if (!conta || !emailConta) return { texto: respostaJaTemConta(''), humano: false }
 
   const env = enviados(linhas).slice(-20)
-  const digitado = emailNovoDaPessoa(linhas)
+  // Quem ja usa a conta e escreveu outro e-mail por outro motivo: o e-mail da conta nao e trocado
+  const digitado = p.criarConta && p.entrou !== false && !respondeuEmailDaSenha(linhas) ? '' : emailNovoDaPessoa(linhas)
   const jaPediu = env.some(function(t) { return t.indexOf(PEDIDO_EMAIL_SENHA) >= 0 })
   const falaSenha = falaDeSenhaNaoChega(linhas)
   const jaDisseConta = env.some(function(t) { return JA_TEM_CONTA_RE.test(t) })
 
   // Primeira vez, e a pessoa nao falou de senha (ex.: tentou criar outra conta): so avisa que ja tem conta
-  if (!digitado && !falaSenha && !jaDisseConta) return { texto: respostaJaTemConta(emailConta), humano: false }
+  if (!digitado && !falaSenha && !jaDisseConta && !(p.criarConta && jaPediu)) return { texto: p.criarConta && p.entrou === false ? CONTA_PRONTA : respostaJaTemConta(emailConta), humano: false }
   // Falou que a senha nao chega: pede o e-mail para conferir (uma vez)
   if (!digitado && !jaPediu) return { texto: PEDIDO_EMAIL_SENHA, humano: false }
 

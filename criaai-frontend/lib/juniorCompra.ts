@@ -37,7 +37,7 @@ export const MENSAGEM_PRIMEIRO_ACESSO = 'https://www.mcpia.site/login\n\nEntra a
 const COMUM = `# PRIMEIRO ACESSO: COMO FUNCIONA (LOGICA QUE VOCE PRECISA ENTENDER)
 - COMO A PESSOA GANHA O ACESSO: quem compra pela Hubla (desde 04/12/2026) JA GANHA a conta pronta: o sistema cria a conta sozinho e manda, uns minutos depois da compra, o e-mail "Seu acesso está liberado" com o e-mail e a senha de acesso. Quem comprou antes disso ou em outra plataforma (Cakto, Kiwify, Kaiross) CRIA a propria conta no site, com o MESMO e-mail da compra, e depois entra com o e-mail e a senha que criou. O acesso nunca chega pelo WhatsApp.
 - Por isso, quando a pessoa diz "nao recebi nada", "nao recebi o acesso", "nao chegou o e-mail", "como eu entro?", "nao tenho login" ou "nao consigo acessar", olhe o que a plataforma ja sabe dela (O QUE A PLATAFORMA JA SABE DESTA PESSOA, no fim das instrucoes):
-  a) se diz que ela JA TEM conta na plataforma: nao mande criar conta. Mande o link https://www.mcpia.site/login numa linha sozinha e diga, curto, para clicar em "Entrar" com o e-mail da compra e a senha que chegou no e-mail "Seu acesso está liberado" (se nao achar esse e-mail, olhar o spam; se nao lembrar a senha, tocar em "Esqueci minha senha").
+  a) se diz que ela JA TEM conta na plataforma: e PROIBIDO mandar criar conta. Se a linha "Conta identificada" (no fim) disser que ela NUNCA ENTROU, use o texto que esta la. Se ela ja entrou antes: Mande o link https://www.mcpia.site/login numa linha sozinha e diga, curto, para clicar em "Entrar" com o e-mail da compra e a senha que chegou no e-mail "Seu acesso está liberado" (se nao achar esse e-mail, olhar o spam; se nao lembrar a senha, tocar em "Esqueci minha senha").
   b) se diz que ela AINDA NAO TEM conta (ou nao diz nada): nao pergunte o e-mail, nao procure a compra e nao fale em "e-mail que voce recebeu". Responda NA HORA com a MENSAGEM PADRAO abaixo, copiando exatamente (so o link na primeira linha, sozinho, em texto puro):
 
 ${MENSAGEM_PRIMEIRO_ACESSO}
@@ -82,7 +82,7 @@ function mesBR(aamm: string | null | undefined): string {
 type Achado = { email: string | null; plat: string; produtos: string; mes: string; reembolsada: boolean }
 
 // Procura nas duas bases por e-mail e por telefone (ultimos 8 digitos). Devolve a resposta pronta para a pessoa.
-export async function consultarCompraPeloJunior(db: any, p: { emails: string[]; telefones: string[]; waId?: string; contaEmail?: string }): Promise<{ texto: string; achou: boolean }> {
+export async function consultarCompraPeloJunior(db: any, p: { emails: string[]; telefones: string[]; waId?: string; contaEmail?: string; jaTemConta?: string }): Promise<{ texto: string; achou: boolean }> {
   try {
     const emails = p.emails.map(function(e) { return String(e).trim().toLowerCase() }).filter(Boolean)
     const tels: string[] = []
@@ -132,7 +132,10 @@ export async function consultarCompraPeloJunior(db: any, p: { emails: string[]; 
     const digitados = emails
     const bateu = emailsCompra.filter(function(e) { return digitados.indexOf(e) >= 0 })
     let texto = 'Achei sim! Consta nos relatórios de vendas: ' + linhas.slice(0, 3).join('; ') + '.'
-    if (bateu.length === 0 && emailsCompra.length) {
+    if (p.jaTemConta) {
+      // Quem pergunta ja tem conta: nunca manda criar outra (caso Alexandre, 23/12/2026)
+      texto += '\n\n' + p.jaTemConta
+    } else if (bateu.length === 0 && emailsCompra.length) {
       // Achou pelo telefone: o cadastro precisa ser com o e-mail da compra (mostramos so uma parte dele)
       texto += ' O e-mail dessa compra é ' + mascarar(emailsCompra[0]) + '. Entra em https://www.mcpia.site/login e cria a sua conta usando exatamente esse e-mail. Depois faz o login e me confirma que se deu certinho!'
     } else if (bateu.length) {

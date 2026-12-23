@@ -8,6 +8,7 @@ import { blocoAnunciosDoAluno } from '@/lib/juniorCampanhas'
 import { responderJunior } from '@/lib/iaJunior'
 import { tirarRepetido, semNomeSoltoNoComeco, respostaQuebrada, consertarQuebrada } from '@/lib/juniorHumano'
 import { fichaDoAluno } from '@/lib/juniorFicha'
+import { mandaCriarConta, falaDeOutraPessoa, INSTRUCAO_JA_ESTA_DENTRO, RESPOSTA_JA_ESTA_DENTRO } from '@/lib/juniorConta'
 import { REGRA_CONFERIR_ANTES, INSTRUCAO_SEM_REEMBOLSO, RESPOSTA_PREMIO, revisarResposta, instrucaoDeCorrecao, marcaDaCorrecao, ERRO_GRAVE, MODELO_CORRETOR, pessoaFalouDeReembolso, prometePagarPessoa, nomeDePessoa, type FalaRevisor } from '@/lib/juniorRevisor'
 import { reembolsoNaResposta, tirarFrasesDeReembolso } from '@/lib/juniorReembolso'
 import { passarChatParaBrenoPorReembolso, avisarBrenoCasoDoChat } from '@/lib/chatReembolso'
@@ -125,6 +126,8 @@ export async function responderChatDoAluno(p: { db: any; userId: string; email: 
     // FISCAL (ordem do Breno, 22/12/2026, lib/juniorRevisor.ts): confere o rascunho com a conversa. Reprovou, o Junior escreve de novo sabendo o erro
     // (no maximo 2 vezes). Se o fiscal estiver fora do ar, a resposta segue.
     const falouReembolso = pessoaFalouDeReembolso(messages.filter(function(m) { return m.role === 'user' }).slice(-20).map(function(m) { return String(m.content || '') }))
+    // "Crie a sua conta" para quem ja esta dentro da plataforma (23/12/2026, lib/juniorConta.ts). Se ela fala da conta de outra pessoa, nao mexe
+    const deOutra = falaDeOutraPessoa(messages.filter(function(m) { return m.role === 'user' }).slice(-3).map(function(m) { return String(m.content || '') }))
     if (reply && rj.ok) {
       const falasF: FalaRevisor[] = messages.map(function(m, i) {
         const ultima = i === messages.length - 1
@@ -137,6 +140,9 @@ export async function responderChatDoAluno(p: { db: any; userId: string; email: 
         if (reembolsoNaResposta(reply, false) === 'pedido') {
           if (falouReembolso) break // pedido de verdade: vai para o Breno (logo abaixo)
           correcao = INSTRUCAO_SEM_REEMBOLSO
+        } else if (!deOutra && mandaCriarConta(reply)) {
+          if (volta === 2) break
+          correcao = INSTRUCAO_JA_ESTA_DENTRO
         } else {
           const rev = await revisarResposta({ falas: falasF, rascunho: reply, situacao: situacaoF, imagens: imageBase64 ? [{ type: 'image_url', image_url: { url: imageBase64 } }] : [] })
           if (rev.aprovado) break
@@ -163,6 +169,7 @@ export async function responderChatDoAluno(p: { db: any; userId: string; email: 
       }
       if (rep.repetiu && rep.texto && !rep.todoRepetido) reply = rep.texto
     }
+    if (rj.ok && !deOutra && mandaCriarConta(reply)) reply = RESPOSTA_JA_ESTA_DENTRO
     // REEMBOLSO na resposta (ordem do Breno): o Junior nunca fala de reembolso. Marca [[REEMBOLSO]] ou "cuidando do pedido" (anotar,
     // perguntar o motivo, encaminhar...): nao responde e a conversa vai para o Breno. Se so citou reembolso/garantia, essas frases saem.
     if (reply && rj.ok) {
@@ -204,7 +211,7 @@ export async function responderChatDoAluno(p: { db: any; userId: string; email: 
       // Consulta nos relatorios de vendas (Hubla e Cakto): quem escreve a resposta e o sistema
       const dbC: any = createAdmin(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } })
       const dm = dadosDaMarcaCompra(reply)
-      const resC = await consultarCompraPeloJunior(dbC, { emails: dm.emails, telefones: dm.telefones })
+      const resC = await consultarCompraPeloJunior(dbC, { emails: dm.emails, telefones: dm.telefones, jaTemConta: 'Você já está dentro da sua conta, então não precisa criar outra. 🙏' })
       reply = resC.texto
       if ((resC as any).humano) pediuHumano = true
     } else if (pediuVerificarAssinatura(reply) && !pediuLiberarExpress(reply)) {

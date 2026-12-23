@@ -26,8 +26,9 @@ import { eventosDaPessoa } from '@/lib/juniorEventos'
 import { passarPedidoParaBreno } from '@/lib/waReembolsoAuto'
 import { pedidoNaConversa, motivoNaResposta, reembolsoNaResposta, tirarFrasesDeReembolso, type FalaConversa } from '@/lib/juniorReembolso'
 import { REGRA_COMPRA_WHATSAPP, MENSAGEM_PRIMEIRO_ACESSO, pediuConsultarCompra, removerMarcaCompra, dadosDaMarcaCompra, consultarCompraPeloJunior } from '@/lib/juniorCompra'
-import { REGRA_CADASTRO_WHATSAPP, pediuLiberarCadastro, removerMarcaCadastro, emailDaMarcaCadastro, liberarCadastroPeloJunior, conversaDeProblemaDeAcesso, conversaDePlataformaExterna, respostaContaExterna, ultimoEmailDaPessoa, vezesQueLiberou, prometeuLiberarCadastro, pedeEmailDaCompra, emailNovoDaPessoa } from '@/lib/juniorCadastro'
-import { casoDeSenha, resolverContaJaExiste } from '@/lib/juniorSenha'
+import { REGRA_CADASTRO_WHATSAPP, pediuLiberarCadastro, removerMarcaCadastro, emailDaMarcaCadastro, liberarCadastroPeloJunior, conversaDeProblemaDeAcesso, conversaDePlataformaExterna, respostaContaExterna, respostaJaTemConta, ultimoEmailDaPessoa, vezesQueLiberou, prometeuLiberarCadastro, pedeEmailDaCompra, emailNovoDaPessoa } from '@/lib/juniorCadastro'
+import { casoDeSenha, resolverContaJaExiste, CONTA_PRONTA, PEDIDO_EMAIL_SENHA } from '@/lib/juniorSenha'
+import { mandaCriarConta, falaDeOutraPessoa, jaEntrouNaConta, INSTRUCAO_JA_TEM_CONTA } from '@/lib/juniorConta'
 import { ehDespedida } from '@/lib/waDespedida'
 import { REGRA_PIX, prepararRespostaPix, levaChavePix, processarPixDaConversa, SEPARADOR_PARTE, REGRA_BLACK_RECUPERACAO, MARCA_ESPERA } from '@/lib/juniorPix'
 import { REGRA_ASSINATURA_WHATSAPP, pediuVerificarAssinatura, removerMarcaAssinatura, emailsDaMarcaAssinatura, verificarAssinaturaPeloJunior } from '@/lib/juniorAssinatura'
@@ -715,6 +716,8 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     if (!conv.profile_id && contasNumero.length > 0 && contasNumero.some(function(c) { return Date.now() - new Date(c.criada).getTime() >= 7 * 86400000 })) esconderPlanos = false
     // Sem conta ligada a conversa: acha pelo telefone (senao a pergunta da Estrutura Express nunca era feita para essas pessoas)
     if (temExpress === null && !conv.profile_id) temExpress = await descobrirTemExpressPorTelefone(admin, waId)
+    // Ja entrou alguma vez na conta? (false = conta criada pelo sistema na compra e ela nunca entrou)
+    const entrou = conv.profile_id ? await jaEntrouNaConta(admin, conv.profile_id) : null
     const primeiro = nome.split(' ')[0] || 'voce'
     const canal = conv.connection_id ? 'recuperacao' : 'suporte'
     // Quem nao e aluna (sem cadastro e sem compra) nunca recebe orientacao nem link de aluno
@@ -782,7 +785,9 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     // Ficha do aluno (ordem do Breno, 15/12/2026): em que parte da jornada a pessoa esta, para conduzir ao proximo passo dela
     if (ehAluna && conv.profile_id) { const ficha = await fichaDoAluno(admin, conv.profile_id, { temExpress: temExpress }); if (ficha) system = system + '\n\n' + ficha }
     system = system + '\n\nEstrutura Express desta pessoa: ' + (temExpress === true ? 'JA TEM acesso liberado no sistema.' : temExpress === false ? 'o sistema NAO achou compra nem liberacao da Estrutura Express nesta conta.' : 'o sistema NAO sabe (conta nao identificada).')
-    system = system + '\n\nConta identificada: ' + (conv.profile_id ? 'SIM (o sistema ja sabe quem e a pessoa; nao peca e-mail).' : ehAluna ? 'NAO (peca o e-mail da plataforma antes de liberar).' : 'NAO, e ela ainda nao e aluna (nao peca e-mail para liberar nada; so pergunte o e-mail da compra se ela disser que ja comprou).')
+    system = system + '\n\nConta identificada: ' + (conv.profile_id && entrou === false
+      ? 'SIM. A conta dela JA ESTA CRIADA (o sistema criou), mas ela NUNCA ENTROU. PROIBIDO mandar criar conta ou fazer cadastro na plataforma. Se ela disser que nao recebeu, que ainda nao acessou, que nao sabe entrar ou pedir o link, responda so isto: "' + CONTA_PRONTA + '"'
+      : conv.profile_id ? 'SIM (o sistema ja sabe quem e a pessoa; nao peca e-mail).' + (entrou ? ' Ela JA TEM conta e ja entrou: PROIBIDO mandar criar conta ou fazer cadastro na plataforma (para entrar e so clicar em "Entrar").' : '') : ehAluna ? 'NAO (peca o e-mail da plataforma antes de liberar).' : 'NAO, e ela ainda nao e aluna (nao peca e-mail para liberar nada; so pergunte o e-mail da compra se ela disser que ja comprou).')
 
     // Pagamento do plano no Pix: comprovante (foto/PDF) depois que a chave foi enviada. Quem confere e libera e o sistema (lib/juniorPix.ts), nao o modelo.
     {
@@ -937,19 +942,27 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     // FISCAL (ordem do Breno, 22/12/2026, lib/juniorRevisor.ts): confere o rascunho com a conversa antes de seguir. Reprovou, o Junior escreve
     // de novo sabendo o erro (no maximo 2 vezes). Se o fiscal estiver fora do ar, a resposta segue: ele nunca deixa a pessoa sem resposta.
     const pediuReembolso = pessoaFalouDeReembolso(falasRecentesDaPessoa(linhas))
+    // "Crie a sua conta" para quem ja tem conta (caso Alexandre, 23/12/2026): quem nunca entrou recebe a resposta do sistema (mais abaixo);
+    // quem ja entrou, o Junior escreve de novo. Se ela fala da conta de outra pessoa, nao mexe.
+    const contaErrada = function(t: string): boolean { return !!conv.profile_id && !etapaDisparo && mandaCriarConta(t) && !(entrou !== false && falaDeOutraPessoa(falasRecentesDaPessoa(linhas))) }
+    let iaCriarConta = false
     if (!recuperacaoBlack && !etapaDisparo) {
       const falasF: FalaRevisor[] = linhas.filter(function(m: any) { return m.type !== 'system' && !String(m.body || '').startsWith('Olá! 👋 Nosso atendimento') }).slice(-30).map(function(m: any) {
         const corpoF = m.type === 'audio' ? '[áudio] ' + String(m.body || '') : (rotuloTipo(String(m.type || '')) + ' ' + String(m.body || '')).trim()
         return { quem: m.direction === 'in' ? 'PESSOA' : m.type === 'template' ? 'SISTEMA' : m.sent_by ? 'EQUIPE' : 'JUNIOR', texto: corpoF, em: m.created_at }
       })
-      const situacaoF = (nome ? 'Nome dela: ' + nome.split(/\s+/).slice(0, 2).join(' ') + '. ' : '') + (ehAluna ? 'ja e aluna da mentoria' + (temPlano ? ', com plano de IA ativo' : esconderPlanos ? ', sem plano de IA (o Junior NAO pode contar que existem planos: ele diz que novos recursos serao liberados em breve, e isso esta certo)' : ', sem plano de IA ativo') + (temExpress === true ? ', tem a Estrutura Express' : '') : 'o sistema nao achou compra nem conta neste numero (pode ser alguem que ainda nao comprou, ou aluna em outro numero)') + '. Agora: ' + new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) + '.' + (instrucaoDisparo ? ' Ela recebeu uma oferta em massa do Breno; falar dessa oferta e do link dela esta certo.' : '')
+      const situacaoF = (nome ? 'Nome dela: ' + nome.split(/\s+/).slice(0, 2).join(' ') + '. ' : '') + (ehAluna ? 'ja e aluna da mentoria' + (entrou === false ? ', a conta dela na plataforma ja esta criada mas ela nunca entrou' : entrou ? ', ja tem conta na plataforma e ja entrou nela' : '') + (temPlano ? ', com plano de IA ativo' : esconderPlanos ? ', sem plano de IA (o Junior NAO pode contar que existem planos: ele diz que novos recursos serao liberados em breve, e isso esta certo)' : ', sem plano de IA ativo') + (temExpress === true ? ', tem a Estrutura Express' : '') : 'o sistema nao achou compra nem conta neste numero (pode ser alguem que ainda nao comprou, ou aluna em outro numero)') + '. Agora: ' + new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) + '.' + (instrucaoDisparo ? ' Ela recebeu uma oferta em massa do Breno; falar dessa oferta e do link dela esta certo.' : '')
       for (let volta = 0; volta < 3 && Date.now() - inicioIA < 50000; volta++) {
         let correcao = ''
         if (reembolsoNaResposta(texto, !ehAluna) === 'pedido') {
           if (pediuReembolso) break // pedido de verdade: vai para o Breno (logo abaixo)
           correcao = INSTRUCAO_SEM_REEMBOLSO
+        } else if (contaErrada(texto)) {
+          if (entrou === false || volta === 2) { iaCriarConta = true; break }
+          correcao = INSTRUCAO_JA_TEM_CONTA
         } else {
           if (levaChavePix(texto) && !prometePagarPessoa(texto)) break
+          if (texto.indexOf(PEDIDO_EMAIL_SENHA) >= 0) break // texto do sistema: o e-mail que ela responder e conferido (lib/juniorSenha.ts)
           const rev = await revisarResposta({ falas: falasF, rascunho: texto, situacao: situacaoF, imagens: partes })
           if (rev.aprovado) break
           console.log('[wa-ia] fiscal reprovou:', rev.erro, convId)
@@ -1231,6 +1244,11 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     // Conversa sobre cadastro na Kiwify/Cakto: responde que ela ja tem conta la. Pessoa que ja tem conta aqui: manda entrar.
     if (pediuLiberarCadastro(texto) && conversaDePlataformaExterna(linhas)) {
       texto = respostaContaExterna(linhas)
+    } else if (conv.profile_id && !pediuLiberarCadastro(texto) && !casoDeSenha(linhas) && !passaParaHumano && (iaCriarConta || contaErrada(texto))) {
+      // Ia mandar criar conta para quem ja tem conta: o sistema responde (lib/juniorConta.ts)
+      const rc = await resolverContaJaExiste(admin, { profileId: conv.profile_id, waId, linhas, criarConta: true, entrou })
+      texto = rc.texto
+      if (rc.humano) passaParaHumano = true
     } else if ((pediuLiberarCadastro(texto) || casoDeSenha(linhas)) && conv.profile_id) {
       // Quem ja tem conta: o sistema confere o e-mail e manda o link da senha nova pelo WhatsApp (lib/juniorSenha.ts)
       const rc = await resolverContaJaExiste(admin, { profileId: conv.profile_id, waId, linhas })
@@ -1248,7 +1266,8 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     } else if (pediuConsultarCompra(texto)) {
       // Consulta nos relatorios de vendas (Hubla e Cakto) pelo e-mail/telefone informado e pelo numero desta conversa
       const dm = dadosDaMarcaCompra(texto)
-      const resC = await consultarCompraPeloJunior(admin, { emails: dm.emails, telefones: dm.telefones, waId })
+      const pc = conv.profile_id ? await admin.from('profiles').select('email').eq('id', conv.profile_id).maybeSingle() : null
+      const resC = await consultarCompraPeloJunior(admin, { emails: dm.emails, telefones: dm.telefones, waId, jaTemConta: conv.profile_id ? respostaJaTemConta(String((pc?.data as any)?.email || '')) : undefined })
       texto = resC.texto
     } else if (pediuVerificarAssinatura(texto) && !pediuLiberarExpress(texto)) {
       let contaEmail = ''
