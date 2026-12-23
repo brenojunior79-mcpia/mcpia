@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse, after } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { adminClient, graphFetch, postMessage, validSignature, waConfig } from '@/lib/whatsapp'
 import { abertoAgora, normalizar } from '@/lib/waHours'
 import { aplicaNome, casaPalavra } from '@/lib/waFlows'
@@ -6,19 +6,17 @@ import { primeiroNome } from '@/lib/waBroadcast'
 import { tratarIA, estadoAgendaIA, registrarDisparoNaConversa } from '@/lib/waIA'
 import { tratarMensagemSequencias } from '@/lib/waSeq'
 import { motivoDoPedido } from '@/lib/juniorReembolso'
-import { enviarReembolsoAutomatico, passarPedidoParaBreno } from '@/lib/waReembolsoAuto'
+import { passarPedidoParaBreno } from '@/lib/waReembolsoAuto'
 
-// Ordem do Breno (14/12 e 16/12/2026): pediu reembolso, comprou 2 vezes ou quer cancelar o plano mensal = manda sozinho a resposta
-// rapida "REEMBOLSO" e a conversa fica com o Breno (tudo depois de responder a Meta, com ou sem o assistente ligado).
-// A conversa passa para ele antes do envio: a resposta rapida pode ter pausas, e nesse meio tempo o Junior nao pode responder.
-function reembolsoAutomatico(admin: any, d: any, convId: string, waId: string, connectionId: string | null, nome: string | null) {
-  if (d.type !== 'text') return
+// Ordem do Breno (16/12 e 23/12/2026): pediu reembolso, comprou 2 vezes ou quer cancelar o plano mensal = a conversa so passa para ele.
+// Nada e enviado para a pessoa: nem a resposta rapida "REEMBOLSO" (desligada em 23/12/2026), nem o Junior, nem fluxo, nem aviso de horario.
+// Vale com ou sem o assistente ligado. Devolve true quando era um desses pedidos (o webhook nao faz mais nada com a mensagem).
+async function reembolsoParaBreno(admin: any, d: any, convId: string): Promise<boolean> {
+  if (d.type !== 'text') return false // audio: o Junior escuta e passa a conversa (lib/waIA.ts)
   const motivo = motivoDoPedido(String(d.body || ''))
-  if (!motivo) return
-  after(async function() {
-    await passarPedidoParaBreno(admin, convId, motivo)
-    await enviarReembolsoAutomatico(admin, { convId, waId, connectionId, nome })
-  })
+  if (!motivo) return false
+  await passarPedidoParaBreno(admin, convId, motivo)
+  return true
 }
 
 export const maxDuration = 120 // o Junior responde aqui dentro: IA principal + reserva + audio podem passar de 30 s (antes a funcao era cortada sem resposta e sem aviso)
@@ -197,7 +195,7 @@ export async function POST(req: NextRequest) {
               if (out?.conversation_id && out?.message_id) {
                 // A mensagem do disparo que a pessoa recebeu aparece na conversa (mesmo com o assistente desligado)
                 await registrarDisparoNaConversa(admin, out.conversation_id, String(m.from))
-                reembolsoAutomatico(admin, d, out.conversation_id, String(m.from), connId, name)
+                if (await reembolsoParaBreno(admin, d, out.conversation_id)) continue
                 // Fluxo do construtor iniciado por palavra: ele responde (o assistente nao responde esta mensagem)
                 const iniciou = await tratarMensagemSequencias(admin, { convId: out.conversation_id, waId: String(m.from), msgId: String(m.id), tipo: d.type, texto: d.type === 'text' ? String(d.body || '') : '', nome: name, connectionId: connId })
                 if (!iniciou) await tratarIA(admin, out.conversation_id, String(m.from), out.message_id, d.type, name)
@@ -250,7 +248,7 @@ export async function POST(req: NextRequest) {
           if (out?.conversation_id && out?.message_id) {
             // Assistente de IA ligado pelo admin nesta conversa: ele responde e substitui o aviso de horario e os fluxos
             await registrarDisparoNaConversa(admin, out.conversation_id, String(m.from))
-            reembolsoAutomatico(admin, d, out.conversation_id, String(m.from), null, name)
+            if (await reembolsoParaBreno(admin, d, out.conversation_id)) continue
             const iaLigada = await tratarIA(admin, out.conversation_id, String(m.from), out.message_id, d.type, name)
             const respondeu = iaLigada ? true : await respostaAutomatica(admin, out.conversation_id, String(m.from))
             if (!respondeu) await fluxosPersonalizados(admin, out.conversation_id, String(m.from), d.type === 'text' ? String(d.body || '') : '', name)

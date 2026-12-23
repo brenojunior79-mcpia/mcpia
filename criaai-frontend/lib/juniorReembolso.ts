@@ -1,7 +1,7 @@
 // Pedido de reembolso (ordem do Breno): o Junior NUNCA fala de reembolso. Nada de perguntar o motivo, tentar convencer,
 // "anotei o seu pedido", prazo ou sugerir reembolso. Quem cuida e o Breno, pessoalmente: o sistema passa a conversa para ele.
 // Ordem do Breno (16/12/2026): vale igual para quem COMPROU 2 VEZES (cobranca em dobro) e para quem quer CANCELAR O PLANO MENSAL de IA.
-// Nos tres casos o Junior so identifica: o sistema manda a resposta rapida "REEMBOLSO" e depois passa a conversa para o Breno
+// Nos tres casos o Junior so identifica: o sistema passa a conversa para o Breno e nao manda nada para a pessoa
 // (lib/waReembolsoAuto.ts), com uma nota dizendo qual e o caso. Nada de prazo, de confirmar reembolso ou cancelamento,
 // de "anotei o seu pedido" nem de explicar como cancelar.
 // Vale para o WhatsApp (lib/waIA.ts) e para o chat do site (app/api/chat e o robo app/api/chat/auto/run).
@@ -131,7 +131,7 @@ export function falouEmReembolso(texto: string): boolean {
 }
 
 // Marca que o Junior escreve quando percebe um desses pedidos e o sistema nao pegou (ex.: "quero meu repouso" no audio).
-// Ela nunca chega na pessoa: o sistema manda a resposta rapida e passa a conversa para o Breno.
+// Ela nunca chega na pessoa: o sistema so passa a conversa para o Breno.
 export const MARCA_REEMBOLSO = '[[REEMBOLSO]]'
 
 // O Junior esta CUIDANDO de um pedido (anotar, registrar, perguntar o motivo, encaminhar, processar...): isso ele nunca faz

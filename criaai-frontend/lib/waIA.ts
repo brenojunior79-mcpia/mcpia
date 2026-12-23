@@ -22,8 +22,8 @@ import { AVISO_ENCERRAR_INICIO, MIN_AVISO_NA_RESPOSTA, avisoEncerramento, avisou
 import { agoraNoFuso, abertoAgora as abertoAgoraEm, normalizar as normalizarHorario, DIAS as DIAS_SEMANA, linhaHorarioAtendimento, proximaAbertura, type Horario } from '@/lib/waHours'
 import { REGRA_EXPRESS_WHATSAPP, pediuLiberarExpress, removerMarcaExpress, liberarExpressPeloJunior, emailDaMarca, conversaDaExpress, emailsDaPessoa } from '@/lib/juniorExpress'
 import { eventosDaPessoa } from '@/lib/juniorEventos'
-import { enviarReembolsoAutomatico, passarPedidoParaBreno } from '@/lib/waReembolsoAuto'
-import { pedidoNaConversa, motivoNaResposta, reembolsoNaResposta, tirarFrasesDeReembolso, type FalaConversa, type MotivoPedido } from '@/lib/juniorReembolso'
+import { passarPedidoParaBreno } from '@/lib/waReembolsoAuto'
+import { pedidoNaConversa, motivoNaResposta, reembolsoNaResposta, tirarFrasesDeReembolso, type FalaConversa } from '@/lib/juniorReembolso'
 import { REGRA_COMPRA_WHATSAPP, MENSAGEM_PRIMEIRO_ACESSO, pediuConsultarCompra, removerMarcaCompra, dadosDaMarcaCompra, consultarCompraPeloJunior } from '@/lib/juniorCompra'
 import { REGRA_CADASTRO_WHATSAPP, pediuLiberarCadastro, removerMarcaCadastro, emailDaMarcaCadastro, liberarCadastroPeloJunior, conversaDeProblemaDeAcesso, conversaDePlataformaExterna, respostaContaExterna, ultimoEmailDaPessoa, vezesQueLiberou, prometeuLiberarCadastro, pedeEmailDaCompra, emailNovoDaPessoa } from '@/lib/juniorCadastro'
 import { casoDeSenha, resolverContaJaExiste } from '@/lib/juniorSenha'
@@ -228,18 +228,10 @@ async function avisarFalha(admin: any, convId: string, motivo: string): Promise<
   } catch (e) { /* aviso e so conforto */ }
 }
 
-// REEMBOLSO, COMPRA EM DOBRO E CANCELAMENTO DO PLANO (ordem do Breno, 16/12/2026): o Junior nao responde NADA sobre isso.
-// A conversa vai para o Breno (nota com o caso, assistente desligado nela, conversa atribuida a ele, respostas que ainda nao sairam
-// canceladas: lib/waReembolsoAuto.ts) e o sistema manda a resposta rapida "REEMBOLSO".
+// REEMBOLSO, COMPRA EM DOBRO E CANCELAMENTO DO PLANO (ordem do Breno, 16/12 e 23/12/2026): o Junior nao responde NADA sobre isso
+// e o sistema tambem nao manda nada. A conversa so vai para o Breno (nota com o caso, assistente desligado nela, conversa atribuida
+// a ele, respostas que ainda nao sairam canceladas: passarPedidoParaBreno, lib/waReembolsoAuto.ts).
 // Sem aviso no celular (ordem do Breno, 10/12/2026): ele confere quando entrar no Atendimento.
-async function passarReembolsoParaBreno(admin: any, convId: string, nome: string, motivo: MotivoPedido): Promise<void> {
-  await passarPedidoParaBreno(admin, convId, motivo)
-  // Manda a resposta rapida "REEMBOLSO" (no maximo uma vez a cada 7 dias; se o webhook ja mandou, nao repete)
-  try {
-    const cv = await admin.from('wa_conversations').select('wa_id, connection_id').eq('id', convId).maybeSingle()
-    if (cv.data) await enviarReembolsoAutomatico(admin, { convId, waId: String((cv.data as any).wa_id), connectionId: (cv.data as any).connection_id || null, nome })
-  } catch (e) { /* segue */ }
-}
 
 // Quando o assistente deve responder nesta conversa:
 //  - 'manual': o admin ligou nesta conversa (ia_ativa)
@@ -599,7 +591,7 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
       const desde = conv.ia_ativada_em ? new Date(conv.ia_ativada_em).getTime() : null
       const motivo = pedidoNaConversa(falas, { desde, aceitaGarantia: true })
       if (motivo) {
-        await passarReembolsoParaBreno(admin, convId, String(nomeContato || conv.name || ''), motivo)
+        await passarPedidoParaBreno(admin, convId, motivo)
         return true
       }
     }
@@ -1019,7 +1011,7 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
       let rr = reembolsoNaResposta(texto, !ehAluna)
       // Ninguem falou de reembolso, compra em dobro nem cancelamento: as mensagens de reembolso NAO saem; so tira essas frases da resposta
       if (rr === 'pedido' && !pediuReembolso && !recuperacaoBlack) { console.error('[wa-ia] reembolso sem pedido da pessoa: barrado', convId); texto = texto.split(MARCA_REEMBOLSO).join('').trim(); rr = 'citou' }
-      if (rr === 'pedido') { await passarReembolsoParaBreno(admin, convId, nome, motivoNaResposta(texto)); return true }
+      if (rr === 'pedido') { await passarPedidoParaBreno(admin, convId, motivoNaResposta(texto)); return true }
       if (rr === 'citou') {
         console.error('[wa-ia] resposta falava de reembolso: frases tiradas', convId)
         texto = tirarFrasesDeReembolso(texto)
