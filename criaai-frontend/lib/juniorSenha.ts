@@ -90,10 +90,14 @@ export async function resolverContaJaExiste(db: any, p: { profileId: string; waI
   let emailFinal = emailConta
   let situacao: 'igual' | 'corrigido' | 'outra' = 'igual'
   if (digitado && digitado !== emailConta) {
-    const outro = await db.from('profiles').select('id').ilike('email', digitado).limit(1)
+    const outro = await db.from('profiles').select('id, whatsapp').ilike('email', digitado).limit(1)
     const deOutra = outro.data && outro.data.length > 0 && outro.data[0].id !== conta.id
     const mesmoNumero = sohDigitos(conta.whatsapp).slice(-8) !== '' && sohDigitos(conta.whatsapp).slice(-8) === sohDigitos(p.waId).slice(-8)
-    if (deOutra) {
+    // Duas contas da mesma pessoa (o mesmo WhatsApp nas duas): vale a do e-mail que ela escreveu
+    const outraEhDela = deOutra && sohDigitos(outro.data[0].whatsapp).slice(-8) !== '' && sohDigitos(outro.data[0].whatsapp).slice(-8) === sohDigitos(p.waId).slice(-8)
+    if (outraEhDela) {
+      emailFinal = digitado
+    } else if (deOutra) {
       situacao = 'outra'
     } else if (mesmoNumero) {
       const up = await db.auth.admin.updateUserById(conta.id, { email: digitado, email_confirm: true })
@@ -124,5 +128,5 @@ export async function resolverContaJaExiste(db: any, p: { profileId: string; waI
   if (situacao === 'outra') {
     return { texto: 'Conferi aqui no sistema: a conta deste WhatsApp está com o e-mail ' + emailConta + ' ✅\n\nToque neste link e crie a sua senha nova:\n' + link + fim, humano: false }
   }
-  return { texto: 'Conferi aqui no sistema: o e-mail da sua conta é ' + emailConta + ' ✅\n\nPara você não depender do e-mail chegar, toque neste link e crie a sua senha nova agora:\n' + link + fim, humano: false }
+  return { texto: 'Conferi aqui no sistema: o e-mail da sua conta é ' + emailFinal + ' ✅\n\nPara você não depender do e-mail chegar, toque neste link e crie a sua senha nova agora:\n' + link + fim, humano: false }
 }
