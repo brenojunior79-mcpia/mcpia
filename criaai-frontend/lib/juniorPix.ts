@@ -2,6 +2,7 @@
 // O Junior manda a chave SOZINHA numa mensagem (para a pessoa copiar), pede o comprovante e o SISTEMA confere e libera o plano.
 // Quem libera e este arquivo (nunca a IA): le o comprovante, confere valor/destinatario/data, bloqueia comprovante repetido e guarda tudo em pix_comprovantes.
 
+import { MODELO_FORTE, MODELO_FORTE_RESERVA, limites } from '@/lib/modelosIA'
 import { createHash } from 'crypto'
 import { LINK_PLATAFORMA } from '@/lib/juniorAssinatura'
 import { avisarAdminUmaVez, montarAviso } from '@/lib/pushAdmin'
@@ -130,6 +131,7 @@ type Leitura = {
   id_transacao: string
   pagador_nome: string
   suspeita_edicao: boolean
+  motivo_suspeita?: string
 }
 
 const PROMPT_LEITURA = `Voce le comprovantes de Pix brasileiros (print ou PDF do app do banco). Responda SOMENTE um JSON com estes campos:
@@ -141,11 +143,12 @@ const PROMPT_LEITURA = `Voce le comprovantes de Pix brasileiros (print ou PDF do
  "destinatario_chave": chave Pix de quem recebeu como aparece (pode estar parcialmente oculta), ou "",
  "id_transacao": ID da transacao / codigo de autenticacao / E2E como aparece, ou "",
  "pagador_nome": nome de quem pagou, ou "",
- "suspeita_edicao": true se a imagem parece editada/montada (fontes diferentes, valores desalinhados, recorte estranho)}
+ "suspeita_edicao": true SOMENTE se ha sinal claro de montagem (valor, nome ou data com letra, cor ou alinhamento diferente do resto do comprovante). Foto da tela, recorte, print de print, imagem borrada, texto cortado ou modelo de comprovante que voce nao conhece NAO sao sinal de montagem: use false,
+ "motivo_suspeita": o sinal exato que voce viu, ou ""}
 Nao invente: se um campo nao aparece, use null ou "".`
 
 export async function lerComprovante(partes: any[]): Promise<Leitura | null> {
-  for (const modelo of ['gpt-4o', 'gpt-4o-mini']) {
+  for (const modelo of [MODELO_FORTE, MODELO_FORTE_RESERVA]) {
     try {
       const resp = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
@@ -153,8 +156,7 @@ export async function lerComprovante(partes: any[]): Promise<Leitura | null> {
         body: JSON.stringify({
           model: modelo,
           response_format: { type: 'json_object' },
-          temperature: 0,
-          max_tokens: 500,
+          ...limites(500),
           messages: [{ role: 'system', content: PROMPT_LEITURA }, { role: 'user', content: [{ type: 'text', text: 'Leia este comprovante.' }, ...partes] }],
         }),
         signal: AbortSignal.timeout(25000),
@@ -174,6 +176,7 @@ export async function lerComprovante(partes: any[]): Promise<Leitura | null> {
         id_transacao: String(o.id_transacao || '').trim(),
         pagador_nome: String(o.pagador_nome || ''),
         suspeita_edicao: o.suspeita_edicao === true,
+        motivo_suspeita: String(o.motivo_suspeita || '').slice(0, 200),
       }
     } catch (e) { /* tenta o proximo modelo */ }
   }

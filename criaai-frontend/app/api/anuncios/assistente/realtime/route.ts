@@ -7,7 +7,7 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 export const maxDuration = 30
 
-const MODELOS = [process.env.OPENAI_REALTIME_MODEL || 'gpt-realtime-2.1', 'gpt-realtime']
+const MODELOS = [process.env.OPENAI_REALTIME_MODEL || 'gpt-realtime-2.1', 'gpt-realtime-2.1-mini']
 
 function retomada(est: any, paginas: any[], pixels: any[]): string {
   const r = limparRascunho(est.rascunho, paginas, pixels, rascunhoVazio())

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase-server'
+import { gerarVoz } from '@/lib/vozIA'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -13,21 +14,11 @@ export async function POST(req: NextRequest) {
   try { const b = await req.json(); texto = String(b?.texto || '').trim() } catch (e) {}
   if (!texto || texto.length > 1200) return NextResponse.json({ error: 'Texto inválido.' }, { status: 400 })
   try {
-    const r = await fetch('https://api.openai.com/v1/audio/speech', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + process.env.OPENAI_API_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: 'gpt-4o-mini-tts',
-        voice: 'ash',
-        input: texto,
-        instructions: 'Fale em portugues do Brasil, como um rapaz brasileiro jovem, simpatico e acolhedor, mandando um audio de WhatsApp para um aluno. Tom natural de conversa, sem parecer leitura, ritmo tranquilo.',
-        response_format: 'mp3',
-      }),
-      signal: AbortSignal.timeout(45000),
+    const buf = await gerarVoz({
+      texto, voz: 'ash', timeoutMs: 27000,
+      estilo: 'Fale como um rapaz brasileiro jovem, simpatico e acolhedor, mandando um audio de WhatsApp para um aluno. Tom natural de conversa, sem parecer leitura, ritmo tranquilo.',
     })
-    if (!r.ok) { console.error('[chat-voz] falhou', r.status); return NextResponse.json({ error: 'Sem áudio agora.' }, { status: 502 }) }
-    const buf = await r.arrayBuffer()
-    return new NextResponse(buf, { headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store' } })
+    return new NextResponse(buf as any, { headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store' } })
   } catch (e) {
     console.error('[chat-voz] erro')
     return NextResponse.json({ error: 'Sem áudio agora.' }, { status: 500 })

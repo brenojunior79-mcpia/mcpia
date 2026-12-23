@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import OpenAI from 'openai'
 import { usuarioCriativo, msgBloqueioCriativo } from '@/lib/criativoAuth'
 import { createClient } from '@/lib/supabase-server'
+import { MODELO_TEXTO, limites } from '@/lib/modelosIA'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -73,9 +74,8 @@ export async function POST(req: NextRequest) {
     for (let t = 0; t < 2 && !j; t++) {
       try {
         const r = await openai.chat.completions.create({
-          model: 'gpt-4o-mini',
-          temperature: 0.85,
-          max_tokens: 1500,
+          model: MODELO_TEXTO,
+          ...limites(1500),
           response_format: { type: 'json_object' },
           messages: [{ role: 'system', content: sistema }, { role: 'user', content: usuario }],
         })

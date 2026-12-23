@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import OpenAI from 'openai'
 import { usuarioCriativo, msgBloqueioCriativo } from '@/lib/criativoAuth'
+import { MODELO_TEXTO, limites } from '@/lib/modelosIA'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -43,7 +44,7 @@ async function traduzirBusca(q: string): Promise<string> {
   try {
     const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
     const r = await openai.chat.completions.create({
-      model: 'gpt-4o-mini', temperature: 0, max_tokens: 40,
+      model: MODELO_TEXTO, ...limites(40, 'none'),
       messages: [
         { role: 'system', content: 'Traduza o termo de busca de videos para o ingles, curto (ate 5 palavras), sem aspas e sem explicacao. Se ja estiver em ingles, repita igual.' },
         { role: 'user', content: q },
@@ -60,7 +61,7 @@ async function traduzirTitulos(videos: Video[]): Promise<void> {
   try {
     const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
     const r = await openai.chat.completions.create({
-      model: 'gpt-4o-mini', temperature: 0, max_tokens: 900, response_format: { type: 'json_object' },
+      model: MODELO_TEXTO, ...limites(900, 'none'), response_format: { type: 'json_object' },
       messages: [
         { role: 'system', content: 'Voce transforma tags de videos (em ingles) em um titulo curto em portugues do Brasil (3 a 5 palavras, so a primeira letra maiuscula). Responda JSON: {"titulos": ["...", ...]} na mesma ordem e quantidade.' },
         { role: 'user', content: JSON.stringify(videos.map(function(v) { return v.titulo })) },

@@ -4,6 +4,7 @@ import { cookies } from 'next/headers'
 import OpenAI from 'openai'
 import { bloqueioAnuncios } from '@/lib/acessoAnunciosServidor'
 import { RESUMO_TRAFEGO_ANALISE } from '@/lib/juniorTrafego'
+import { MODELO_TEXTO, limites } from '@/lib/modelosIA'
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY! })
 
@@ -54,13 +55,12 @@ CAMPANHAS:
 ${campaignsSummary}`
 
     const response = await openai.chat.completions.create({
-      model: 'gpt-4o-mini',
+      model: MODELO_TEXTO,
       messages: [
         { role: 'system', content: RESUMO_TRAFEGO_ANALISE },
         { role: 'user', content: prompt },
       ],
-      temperature: 0.6,
-      max_tokens: 500,
+      ...limites(500),
     })
 
     const analysis = response.choices[0].message.content || 'Nao foi possivel gerar a analise.'

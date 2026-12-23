@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import OpenAI from 'openai'
 import { usuarioCriativo, msgBloqueioCriativo } from '@/lib/criativoAuth'
+import { gerarVoz } from '@/lib/vozIA'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -28,19 +28,8 @@ export async function POST(req: NextRequest) {
   if (texto.length < 5) return NextResponse.json({ error: 'Cole o texto que sera narrado.' }, { status: 400 })
   if (texto.length > 3000) return NextResponse.json({ error: 'O texto passa de 3000 caracteres. Reduza o roteiro.' }, { status: 400 })
 
-  const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
-  async function gerar(model: string) {
-    const params: any = { model, voice: voz, input: texto, response_format: 'mp3' }
-    if (model === 'gpt-4o-mini-tts') params.instructions = estilo
-    const r = await openai.audio.speech.create(params)
-    return Buffer.from(await r.arrayBuffer())
-  }
   try {
-    let audio: Buffer
-    try { audio = await gerar('gpt-4o-mini-tts') } catch (e: any) {
-      console.error('[criativo/narrar] gpt-4o-mini-tts falhou, tentando tts-1:', e?.message || e)
-      audio = await gerar('tts-1')
-    }
+    const audio = await gerarVoz({ texto, voz, estilo })
     return new NextResponse(audio as any, { status: 200, headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store' } })
   } catch (e: any) {
     console.error('[criativo/narrar]', e?.message || e)

@@ -3,6 +3,7 @@ export const maxDuration = 180
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import OpenAI from 'openai'
+import { MODELO_TEXTO, limites } from '@/lib/modelosIA'
 
 const HEYGEN_API_KEY = process.env.HEYGEN_API_KEY!
 const UNSPLASH_ACCESS_KEY = process.env.UNSPLASH_ACCESS_KEY!
@@ -61,13 +62,12 @@ async function generateScript(niche: string, tone: string, customPrompt: string)
   const extra = customPrompt && customPrompt.trim().length > 10 ? 'Instrucoes: ' + customPrompt : ''
 
   const response = await openai.chat.completions.create({
-    model: 'gpt-4o-mini',
+    model: MODELO_TEXTO,
     messages: [
       { role: 'system', content: 'Voce e especialista em criativos de vendas estilo UGC. Crie um roteiro em portugues brasileiro para um avatar de IA falar direto pra camera, em um unico bloco de fala natural e continua (nao separado em cartelas), com gancho, problema, beneficio e CTA emendados como uma fala real de 20 a 30 segundos. Retorne APENAS JSON com: text1 (hook, max 80 chars), text2 (problema, max 100 chars), text3 (beneficio, max 100 chars), text4 (CTA, max 80 chars). Sem markdown.' },
       { role: 'user', content: 'Produto: ' + niche + '. Tom: ' + toneDesc + '. ' + extra },
     ],
-    temperature: 0.8,
-    max_tokens: 300,
+    ...limites(300),
   })
 
   const content = response.choices[0].message.content || '{}'

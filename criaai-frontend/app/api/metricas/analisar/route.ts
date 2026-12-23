@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient as createAdmin } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase-server'
+import { MODELO_TEXTO, limites } from '@/lib/modelosIA'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -126,7 +127,7 @@ export async function POST(req: NextRequest) {
     const resp = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + process.env.OPENAI_API_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: 'gpt-4o-mini', messages: [{ role: 'system', content: METODO }, { role: 'user', content }], response_format: { type: 'json_object' }, max_tokens: 1400, temperature: 0.2 }),
+      body: JSON.stringify({ model: MODELO_TEXTO, messages: [{ role: 'system', content: METODO }, { role: 'user', content }], response_format: { type: 'json_object' }, ...limites(1400) }),
       signal: AbortSignal.timeout(50000),
     })
     const raw: any = await resp.json().catch(function() { return null })

@@ -4,6 +4,7 @@ import { createClient as createAdminClient } from '@supabase/supabase-js'
 import { cookies } from 'next/headers'
 import { renderSalesPage, safeAccent, safePixel, safeUrl, Section } from '@/lib/sales-page'
 import { gerarImagemOpenAI } from '@/lib/openaiImage'
+import { MODELO_FORTE, limites } from '@/lib/modelosIA'
 
 export const maxDuration = 180
 
@@ -79,9 +80,9 @@ async function generateCopy(f: any): Promise<any> {
     method: 'POST',
     headers: { 'Authorization': 'Bearer ' + process.env.OPENAI_API_KEY, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      model: process.env.PAGE_COPY_MODEL || 'gpt-4o',
+      model: process.env.PAGE_COPY_MODEL || MODELO_FORTE,
       messages: [{ role: 'system', content: COPY_RULES }, { role: 'user', content: user }],
-      max_tokens: 4000, temperature: 0.7, response_format: { type: 'json_object' },
+      ...limites(4000), response_format: { type: 'json_object' },
     }),
     signal: AbortSignal.timeout(120000),
   }).catch(function() { throw new Error('A IA demorou demais. Tente de novo.') })
