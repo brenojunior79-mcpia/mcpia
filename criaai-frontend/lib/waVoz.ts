@@ -7,7 +7,7 @@ import { promises as fs } from 'fs'
 import os from 'os'
 import path from 'path'
 
-function caminhoFfmpeg(): string | null {
+export function caminhoFfmpeg(): string | null {
   try {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const p = require('ffmpeg-static') as string | null

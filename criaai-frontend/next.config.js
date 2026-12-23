@@ -1,9 +1,10 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // ffmpeg do servidor: usado para mandar o audio gravado no painel como mensagem de voz do WhatsApp
+  // ffmpeg do servidor: usado para mandar o audio gravado no painel como mensagem de voz do WhatsApp e para as legendas dos criativos
   serverExternalPackages: ['ffmpeg-static'],
   outputFileTracingIncludes: {
     '/api/whatsapp/send': ['./node_modules/ffmpeg-static/ffmpeg', './node_modules/ffmpeg-static/ffmpeg.exe'],
+    '/api/criativo/legendas': ['./node_modules/ffmpeg-static/ffmpeg', './node_modules/ffmpeg-static/ffmpeg.exe'],
   },
   images: {
     remotePatterns: [

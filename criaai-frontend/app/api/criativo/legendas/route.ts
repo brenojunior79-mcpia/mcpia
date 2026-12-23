@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import OpenAI, { toFile } from 'openai'
 import { usuarioCriativo, msgBloqueioCriativo } from '@/lib/criativoAuth'
-import { alinharPalavras } from '@/lib/criativoAlinhar'
+import { temposDaNarracao } from '@/lib/legendaTempos'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -22,28 +21,10 @@ export async function POST(req: NextRequest) {
   const textoNarracao = String(fd.get('dica') || '').slice(0, 3500)
 
   try {
-    const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
-    const arquivo = await toFile(Buffer.from(await arq.arrayBuffer()), 'narracao.mp3', { type: 'audio/mpeg' })
-    const r: any = await openai.audio.transcriptions.create({
-      file: arquivo,
-      model: 'whisper-1',
-      language: 'pt',
-      response_format: 'verbose_json',
-      // Sem "prompt": mandar o texto como dica faz o Whisper pular ou cortar trechos da fala
-      timestamp_granularities: ['word', 'segment'],
-    } as any)
-    const medidas = (Array.isArray(r.words) ? r.words : []).map(function(w: any) {
-      return { word: String(w.word || ''), start: Number(w.start) || 0, end: Number(w.end) || 0 }
-    }).filter(function(w: any) { return w.word.trim() })
-    const segmentos: any[] = Array.isArray(r.segments) ? r.segments : []
-    const textoSegmentos = segmentos.map(function(sg: any) { return String(sg.text || '') }).join(' ')
-    if (!medidas.length && !textoNarracao.trim() && !textoSegmentos.trim()) return NextResponse.json({ error: 'Nao foi possivel identificar a fala no audio.' }, { status: 422 })
-    const duracao = Number(r.duration) || 0
-    const fimSegmentos = segmentos.length ? Number(segmentos[segmentos.length - 1].end) || 0 : 0
-    // Palavras finais: o texto completo (da narracao, ou o que o Whisper entendeu por segmentos) com os tempos medidos
-    const palavras = alinharPalavras(textoNarracao.trim() || textoSegmentos, medidas, duracao, fimSegmentos)
-    if (!palavras.length) return NextResponse.json({ error: 'Nao foi possivel identificar a fala no audio.' }, { status: 422 })
-    return NextResponse.json({ palavras, duracao: duracao || null })
+    const r = await temposDaNarracao(Buffer.from(await arq.arrayBuffer()), textoNarracao)
+    if (!r) return NextResponse.json({ error: 'Nao foi possivel criar as legendas agora. Tente de novo.' }, { status: 502 })
+    if (!r.palavras.length) return NextResponse.json({ error: 'Nao foi possivel identificar a fala no audio.' }, { status: 422 })
+    return NextResponse.json({ palavras: r.palavras, duracao: r.duracao || null })
   } catch (e: any) {
     console.error('[criativo/legendas]', e?.message || e)
     return NextResponse.json({ error: 'Nao foi possivel criar as legendas agora. Tente de novo.' }, { status: 502 })
