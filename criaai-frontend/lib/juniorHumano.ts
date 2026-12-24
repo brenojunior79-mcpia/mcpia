@@ -173,6 +173,16 @@ export function semNomeSoltoNoComeco(texto: string, nome?: string): string {
   } catch (e) { return t }
 }
 
+// Tira a saudacao do comeco ("Bom dia! 🙏 Fico..." vira "Fico...") quando o Junior ja falou com a pessoa hoje (lib/waIA.ts).
+// So poe maiuscula quando tirou a saudacao, e nunca num link (caso Josiel, 16/12/2026: o link do desconto saiu como "Https://pay.hub.la/...",
+// porque a primeira letra virava maiuscula mesmo sem tirar nada).
+export function semSaudacao(t: string): string {
+  const s = String(t || '')
+  const r = s.replace(/^\s*(?:A paz do Senhor|Bom dia|Boa tarde|Boa noite|Ol[aá]|Oi)(?:\s*,?\s*[A-Za-zÀ-ÿ]+)?\s*[!,.]+\s*(?:[☀-➿\uD800-\uDFFF️]\s*)*/, '')
+  if (!r || r === s) return t
+  return /^https?:\/\//i.test(r) ? r : r.charAt(0).toUpperCase() + r.slice(1)
+}
+
 // Regra de estilo para o prompt do modelo (o filtro acima e a rede de seguranca)
 export const REGRA_ESTILO_HUMANO = `JEITO DE PESSOA, NAO DE ROBO (PRIORIDADE MAXIMA): escreva como uma pessoa de verdade no WhatsApp. NUNCA use estas frases de IA nem parecidas: "Fico feliz em saber...", "Que bom que...", "Que bom!", "Estou aqui para ajudar", "Estarei aqui para te ajudar", "Qualquer duvida, estou a disposicao", "Pode me chamar quando quiser", "Espero ter ajudado", "Conte comigo", "Vamos juntos", "Vamos resolver isso", "Vamos la", "Sem problemas", "Claro, vou te ajudar", "Com certeza!", "Otima pergunta", "Compreendo", "Entendi, obrigado por me contar", "Parece que voce esta compartilhando...", "Como posso te ajudar com..." (so "Como posso te ajudar?" sozinho, na saudacao da regra 24, e permitido), "Um momento, por favor", "Ate mais", "Aqui estao algumas sugestoes". Nao abra a resposta com "Perfeito!", "Otimo!", "Entendi!", "Certo!" nem com o nome da pessoa (excecao: a saudacao da regra 24, "Ola, Nome, tudo bem? Como posso te ajudar?", quando a pessoa so cumprimentou). Va direto ao assunto (responda o que ela disse e mande o proximo passo ou a pergunta). Nao se despeca em toda mensagem e nao repita "Deus abencoe" nem "A paz do Senhor" depois da primeira mensagem. Nao repita uma pergunta que ja fez (ex.: "como estao indo as aulas?"). No maximo 1 emoji por mensagem e nunca emoji de festa (✨🎉🚀💪). Nao peca para a pessoa avisar que fez o passo; mande so o passo. NAO REPITA: nunca mande de novo uma pergunta, oferta ou frase que voce ja mandou nesta conversa (por exemplo a mesma oferta de desconto). Releia o que a pessoa acabou de dizer e responda a ISSO. Se ela contou um problema (doenca, cirurgia, sem dinheiro, sem condicoes, afastada do trabalho, familia doente), acolha em uma frase humana (por exemplo desejando melhoras) e deixe a porta aberta ("quando voce estiver melhor, e so me chamar"), sem insistir na oferta.`
 

@@ -7,9 +7,9 @@ import { blocoPerfilPessoa } from '@/lib/juniorPerfil'
 import { sugerirCorrecaoEmail, perguntaEmailSuspeito } from '@/lib/juniorEmail'
 import { carregarHostinger, blocoHostinger } from '@/lib/juniorHostinger'
 import { decidirCupomExpress } from '@/lib/juniorCupomExpress'
-import { decidirDesconto, barrarDescontoSemPedido, falaDeDesconto, descontoPermitido, gerouPagamentoMentoria, PERGUNTA_DESCONTO, LINK_PAGAMENTO, LINK_DESCONTO } from '@/lib/juniorDesconto'
+import { decidirDesconto, barrarDescontoSemPedido, perguntaDescontoNaHora, linkNaHora, falaDeDesconto, descontoPermitido, querPagarAgora, linhaMomentoDesconto, gerouPagamentoMentoria, PERGUNTA_DESCONTO, LINK_PAGAMENTO, LINK_DESCONTO } from '@/lib/juniorDesconto'
 import { BASE_VENDEDOR, linhaDesconto } from '@/lib/juniorVendedor'
-import { humanizarResposta, REGRA_ESTILO_HUMANO, tirarRepetido, semNomeSoltoNoComeco, respostaQuebrada, consertarQuebrada } from '@/lib/juniorHumano'
+import { humanizarResposta, REGRA_ESTILO_HUMANO, tirarRepetido, semNomeSoltoNoComeco, respostaQuebrada, consertarQuebrada, semSaudacao } from '@/lib/juniorHumano'
 import { fichaDoAluno } from '@/lib/juniorFicha'
 import { REGRA_CONFERIR_ANTES, REGRA_PODE_SER_ALUNA, INSTRUCAO_SEM_REEMBOLSO, RESPOSTA_PREMIO, revisarResposta, instrucaoDeCorrecao, marcaDaCorrecao, ERRO_GRAVE, MODELO_CORRETOR, pessoaFalouDeReembolso, falasRecentesDaPessoa, prometePagarPessoa, nomeDePessoa, semTitulos, type FalaRevisor } from '@/lib/juniorRevisor'
 import { reconhecerAluna, linhaReconhecida, reais, type Reconhecida } from '@/lib/juniorReconhecer'
@@ -43,11 +43,6 @@ function diaBrasilia(d: Date): string { return new Date(d.getTime() - 3 * 360000
 function jaFalouHoje(linhas: any[]): boolean {
   const hoje = diaBrasilia(new Date())
   return (linhas || []).some(function(m: any) { return m.direction === 'out' && m.type !== 'system' && m.created_at && diaBrasilia(new Date(m.created_at)) === hoje })
-}
-// Tira a saudacao do comeco ("Bom dia! 🙏 Fico..." vira "Fico...")
-function semSaudacao(t: string): string {
-  const r = String(t || '').replace(/^\s*(?:A paz do Senhor|Bom dia|Boa tarde|Boa noite|Ol[aá]|Oi)(?:\s*,?\s*[A-Za-zÀ-ÿ]+)?\s*[!,.]+\s*(?:[☀-➿\uD800-\uDFFF️]\s*)*/, '')
-  return r ? r.charAt(0).toUpperCase() + r.slice(1) : t
 }
 // Aviso da mudanca do suporte (WhatsApp -> menu Suporte da plataforma). A marca serve para saber se ja foi enviado hoje.
 const MARCA_AVISO_SUPORTE = 'nosso suporte oficial'
@@ -135,7 +130,7 @@ O sistema NAO achou cadastro na plataforma nem compra desta pessoa. Ela NAO e al
 - LINK DE PAGAMENTO (REGRA DO BRENO: NAO MANDE O LINK ATE A PESSOA PEDIR): so mande o link quando ela PEDIR o link ou disser claramente que quer pagar/comprar AGORA (ex.: "pode mandar o link", "manda o link", "quero comprar", "vou pagar agora") ou aceitar quando voce perguntou se pode mandar. Pergunta sobre preco, valor, Pix, cartao, parcelamento, forma de pagamento ou plataforma NAO e pedido de link: responda so a pergunta (ex.: "Sim, pode pagar no Pix. O valor e R$ 297.") e, se fizer sentido, pergunte "Quer que eu te mande o link?". Quando ela pedir ou aceitar: mande NESTA mesma mensagem o link ${LINK_PAGAMENTO} (so o link, em texto puro, sem markdown) e diga "Assim que finalizar o pagamento me avisa aqui". NAO peca e-mail, NAO diga que vai liberar acesso e NAO use ${MARCA_HUMANO}. Nao mande o link se ela nao pediu nem demonstrou vontade de comprar: primeiro tire as duvidas dela sobre a mentoria e, se fizer sentido, pergunte se quer que voce mande o link.
 - Se a equipe (atendente) ja mandou mensagem nesta conversa, continue de onde ela parou e nunca ignore o que o atendente ofereceu. Nunca peca o mesmo dado (como o e-mail) duas vezes.
 - PIX GERADO E NAO PAGO (e qualquer pessoa que ainda nao comprou): ela AINDA NAO TEM ACESSO. O acesso so existe depois que o pagamento e aprovado. Por isso NUNCA pergunte "voce ja conseguiu acessar as aulas?", NUNCA diga "para acessar voce precisa criar sua conta", NUNCA peca o e-mail para "liberar o cadastro" e NUNCA mande o link de login ou de cadastro da plataforma. Seu trabalho e VENDER com carinho: entender o que impediu o pagamento (uma pergunta por vez), tirar as duvidas dela SO com a base e ajudar a concluir o pagamento.
-- DESCONTO DA MENTORIA (REGRA DO BRENO, 15/12/2026): o unico desconto e a mentoria por R$ 197 (a normal e R$ 297) e ele so pode ser oferecido se a linha "DESCONTO PARA ESTA PESSOA" (no fim das instrucoes) disser LIBERADO E a propria pessoa disser que nao vai conseguir pagar por causa de dinheiro (sem dinheiro, sem condicoes, sem saldo, achou caro, o valor pesa, pediu desconto). Ai acolha em UMA frase curta e pergunte so isto: "${PERGUNTA_DESCONTO}". Se ela disser que sim: mande NESTA mensagem o link ${LINK_DESCONTO} (so o link, sozinho na linha, em texto puro) e diga "Assim que finalizar o pagamento me avisa aqui 🙏", sem pedir outra confirmacao. Se ela disser que nao: aceite com carinho em uma frase e nao insista. Nunca ofereca outro valor, nunca baixe mais, nunca invente parcela, prazo ou urgencia, nunca diga que o link expira e so faca a oferta uma vez por conversa (se o historico mostra que ja foi feita, continue de onde parou). Sem LIBERADO, ou sem ela falar de dinheiro, NUNCA fale de desconto nem de R$ 197 (nem quando ela so pergunta o valor, quem voce e ou diz que vai pensar). Se ela disser que nao tem CARTAO, lembre com carinho que da para pagar no Pix. Se o Pix expirou ou o cartao foi recusado, mande de novo o link ${LINK_PAGAMENTO} (so o link) e explique que la ela gera outro Pix ou tenta outro cartao.
+- DESCONTO DA MENTORIA (REGRA DO BRENO, 15/12/2026): o unico desconto e a mentoria por R$ 197 (a normal e R$ 297) e ele so pode ser oferecido se a linha "DESCONTO PARA ESTA PESSOA" (no fim das instrucoes) disser LIBERADO E a propria pessoa disser que nao conseguiu ou nao vai conseguir pagar por causa de dinheiro (faltou dinheiro, o saldo ou o limite nao deu, sem dinheiro, sem condicoes, sem saldo, achou caro, o valor pesa, pediu desconto). Ai acolha em UMA frase curta e pergunte so isto: "${PERGUNTA_DESCONTO}". Se ela disser que sim: mande NESTA mensagem o link ${LINK_DESCONTO} (so o link, sozinho na linha, em texto puro) e diga "Assim que finalizar o pagamento me avisa aqui 🙏", sem pedir outra confirmacao. Se ela disser que nao: aceite com carinho em uma frase e nao insista. Nunca ofereca outro valor, nunca baixe mais, nunca invente parcela, prazo ou urgencia, nunca diga que o link expira e so faca a oferta uma vez por conversa (se o historico mostra que ja foi feita, continue de onde parou). Sem LIBERADO, ou sem ela falar de dinheiro, NUNCA fale de desconto nem de R$ 197 (nem quando ela so pergunta o valor, quem voce e ou diz que vai pensar). Se ela disser que nao tem CARTAO, lembre com carinho que da para pagar no Pix. Se o Pix expirou ou o cartao foi recusado, mande de novo o link ${LINK_PAGAMENTO} (so o link) e explique que la ela gera outro Pix ou tenta outro cartao.
 - OBJECOES (responda curto, so com a base, sem pressionar e sem prometer ganho): "e golpe/tenho medo" = a compra e pela Hubla e tem garantia legal de 7 dias; "tenho medo de nao dar certo/ja perdi dinheiro" = acolha e diga que e tudo passo a passo no aplicativo, com suporte individual em cada etapa (o resultado depende de cada um); "nao sei mexer/nao tenho tempo" = tudo e passo a passo no aplicativo e o suporte e individual no WhatsApp; "vou pensar" = pergunte com carinho qual duvida ficou; "nao tenho dinheiro para anuncio" = pode comecar com R$10 (ROTEIRO DO BRENO); "sera que da certo" = e uma previsao, o resultado depende de cada um (nunca garanta). Depois de responder, pergunte se pode ajudar a concluir o pagamento.
 - Se ela falar de problema no pagamento que NAO e falta de dinheiro (erro na tela, cartao recusado sem ela dizer que falta dinheiro ou limite; pergunta sobre Pix ou forma de pagamento NAO e problema): acolha em uma frase, pergunte se quer que voce mande o link de novo e, so se ela disser que sim, mande o link ${LINK_PAGAMENTO} (so o link, sozinho). So se o problema continuar depois do link, diga que anotou o pedido (sem a palavra "atendente") e termine com ${MARCA_HUMANO}.
 - JA COMPROU (a pessoa disse que ja comprou, que comprou faz tempo e so agora vai comecar, que nao recebeu o acesso, ou perguntou "ainda vale?"): ela e uma aluna (o sistema nao achou conta dela por este telefone). Comece a resposta com a marca ${MARCA_COMPROU} (o sistema tira a marca). Se ela perguntou se ainda vale, diga antes "Sim, vale sim! A mentoria é vitalícia.". Depois envie EXATAMENTE a mensagem padrao do primeiro acesso, sem pedir e-mail e sem dizer que vai conferir:\n\n${MENSAGEM_PRIMEIRO_ACESSO}\n\nQuem ainda nao tem conta cria a propria conta nesse link. Na primeira resposta nao diga "se ja tem conta, clique em Entrar" nem sugira "Esqueci minha senha". So se ela voltar dizendo que apareceu "Este e-mail já está cadastrado", mande clicar em "Entrar" com o e-mail da compra (se nao lembrar a senha, "Esqueci minha senha"). Nao use ${MARCA_HUMANO} nessa primeira resposta. Se for sobre a Estrutura Express, siga a regra de liberacao da Estrutura Express.
@@ -880,6 +875,11 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
       }
     } catch (e) { /* sem instrucao: segue normal */ }
     if (instrucaoDisparo && !recuperacaoBlack) system = system + '\n\n' + instrucaoDisparo
+    // Desconto so na hora em que ela diz que nao vai dar; quem quer continuar paga R$ 297 (ordem do Breno, 23/12/2026, caso Eneas).
+    // Quem esta respondendo a um disparo segue a oferta do disparo.
+    const descontoSoAgora = vendedor && !instrucaoDisparo
+    const momentoDesconto = descontoSoAgora ? linhaMomentoDesconto(linhas, descontoLiberado) : ''
+    if (momentoDesconto) system = system + '\n\n' + momentoDesconto
 
     // Anuncios (so aluna com conta ligada): pergunta da integracao com o Facebook e, com plano + integracao, le as campanhas reais dela
     if (ehAluna && (conv.profile_id || perfilDisparo)) {
@@ -1004,8 +1004,8 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     // Desconto fora da regra (ordem do Breno, 15/12/2026): no numero de Recuperacao o desconto de R$ 197 so existe para quem gerou Pix ou
     // teve o cartao recusado E falou de falta de dinheiro. Se o modelo ofereceu mesmo assim, ele escreve a resposta de novo, sem o desconto
     // (antes a trava so apagava o trecho e mandava uma frase pronta, que se repetia e deixava a pessoa sem resposta).
-    if (vendedor && falaDeDesconto(texto) && !descontoPermitido(linhas, descontoLiberado)) {
-      const extra = system + '\n\nATENCAO (PRIORIDADE MAXIMA): NAO fale de desconto, de R$ 197 nem de outro valor que nao seja o normal da mentoria (R$ 297). Esta pessoa NAO pode receber desconto agora. Responda direto a ULTIMA mensagem dela, com carinho, em 1 ou 2 frases curtas. Se ela disse que nao tem dinheiro ou que vai deixar para depois, acolha e diga que quando ela puder e so chamar aqui, sem insistir.'
+    if (vendedor && falaDeDesconto(texto) && !descontoPermitido(linhas, descontoLiberado, descontoSoAgora)) {
+      const extra = system + (descontoSoAgora && querPagarAgora(linhas) === 'agora' ? '\n\nELA QUER CONTINUAR A COMPRA: mande o link normal, ' + LINK_PAGAMENTO + ', com o valor de R$ 297.' : '') + '\n\nATENCAO (PRIORIDADE MAXIMA): NAO fale de desconto, de R$ 197 nem de outro valor que nao seja o normal da mentoria (R$ 297). Esta pessoa NAO pode receber desconto agora. Responda direto a ULTIMA mensagem dela, com carinho, em 1 ou 2 frases curtas. Se ela disse que nao tem dinheiro ou que vai deixar para depois, acolha e diga que quando ela puder e so chamar aqui, sem insistir. Nao repita pergunta que ja foi feita na conversa (se ja perguntaram se ficou duvida, nao pergunte de novo) e nao pergunte de novo o que ela ja contou (se ela disse que o saldo nao deu ou que faltou dinheiro, nao pergunte se ela teve problema com o pagamento).'
       const r3 = await chamarModelo(extra, 0.5)
       const t3 = r3.ok && r3.texto ? r3.texto.split(MARCA_ESPERA).join(' ').trim() : ''
       if (t3 && !falaDeDesconto(t3)) texto = t3
@@ -1150,10 +1150,14 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     // teve o cartao recusado E falou de falta de dinheiro; o link sai depois do sim a pergunta do desconto. Para aluna, como antes.
     {
       const tinhaTexto = !!texto.trim()
-      texto = barrarDescontoSemPedido(texto, linhas, vendedor ? descontoLiberado : true)
+      texto = barrarDescontoSemPedido(texto, linhas, vendedor ? descontoLiberado : true, descontoSoAgora)
       // A resposta era so o desconto e as frases neutras ja foram usadas: nao manda nada repetido, mas a equipe fica sabendo
       if (tinhaTexto && !texto.trim()) { if (mensagemComConteudo) await avisarFalha(admin, convId, 'desconto fora da regra'); return true }
     }
+    // Pergunta do desconto NA HORA (caso Josiel, 16/12/2026, veja perguntaDescontoNaHora em lib/juniorDesconto.ts): quem gerou Pix ou teve o
+    // cartao recusado e acabou de dizer que faltou dinheiro recebe a pergunta do desconto agora (antes o Junior perguntava de novo se ela teve
+    // problema com o pagamento ou se ficou duvida). Nao mexe em conversa de disparo, video do app, "ja comprei" ou que vai para a equipe.
+    if (vendedor && !passaParaHumano && !jaComprou && !querVideo && !instrucaoDisparo) texto = linkNaHora(perguntaDescontoNaHora(texto, linhas, descontoLiberado), linhas)
     texto = decidirDesconto(texto, linhas, primeiro)
     if (jaFalouHoje(linhas)) texto = semSaudacao(texto)
     if (!texto.trim()) return true // frase de saida ja foi enviada antes: fica calado, nunca repete

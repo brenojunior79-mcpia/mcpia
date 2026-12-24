@@ -49,7 +49,7 @@ function limpar(texto: string): string {
 // "Sim" a pergunta do desconto. "Nao consigo pagar" / "nao tenho dinheiro nem pra isso" NAO e sim (o "pagar" fazia parecer pedido do link).
 function disseSimAoDesconto(txt: string): boolean {
   if (!txt) return false
-  if (NAO.test(txt) && FALTA_DINHEIRO.test(txt)) return false
+  if (NAO.test(txt) && falaDeDinheiro(txt)) return false
   return aceitou(txt)
 }
 
@@ -120,9 +120,98 @@ function semLinkNemRepeticao(texto: string, primeiro: string, linhasAsc: any[]):
 // "sem" e "nao" so contam como palavra inteira ("semana que vem tenho dinheiro" nao e falta de dinheiro); "cara" so como "ta cara", "achei cara".
 const FALTA_DINHEIRO = /(?:^|[^a-zà-ÿ])(sem|n[aã]o\s+(tenho|tem|t[oô]|estou|to|consigo|posso|dou|vou\s+conseguir|vou\s+ter)|falta|faltando|zerad\w*|quebrad\w*|dif[ií]cil)\s+[^.?!\n]{0,28}(dinheiro|grana|valor|condi[cç]|pagar|bolso|din|saldo|limite)|dinheiro\s+(t[aá]|est[aá]|anda|ta)\s+(curto|apertad\w*|escasso)|\b(caro|pesa|pesado|apertad[oa]|barato|baratinho|desconto|promo[cç][aã]o|abater|abaixar|diminuir|reduzir|valor total|mais em conta|desempregad[oa]|sem emprego|sem trabalho|quando (eu )?receber)\b|(?:^|\s)(t[aá]|est[aá]|muito|meio|bem|[eé]|achei|ficou|fica)\s+(muito\s+)?cara\b/i
 
+// Falta de dinheiro DITA COM CLAREZA (caso Josiel, 16/12/2026): "fui pagar meu saudo nao deu" e "Sim faltou dinheiro" nao contavam,
+// entao a trava segurou o desconto e mandou "Posso te ajudar com alguma duvida sobre a mentoria?", repetindo a pergunta do fluxo.
+// Conferida com as mensagens reais do numero de Recuperacao (45 dias). Conta: faltou dinheiro, o saldo/limite nao deu, sem dinheiro/saldo/
+// limite/condicoes, nao tenho o valor/como pagar, saldo insuficiente, limite estourado, apertado(a), grana curta, dificuldade/problema
+// financeiro, desempregado(a), dividas, esperando receber o salario, "ta caro" e pedido de desconto.
+// NAO conta: "nao deu certo", "agora nao da" (pode ser falta de tempo), pedido de dinheiro de volta, "perdi/gastei dinheiro", "ganhar
+// dinheiro", "falta alguma coisa", "nao tenho cartao", "mudar minha realidade financeira", "meu caro", pergunta ("e caro?", "nao tem o
+// valor?"), "sem dinheiro pra anuncio", "sem saldo no celular", "limite de portfolio", "estou com o celular quebrado".
+// Serve para liberar o desconto (junto com FALTA_DINHEIRO) e para mandar a pergunta do desconto na hora (perguntaDescontoNaHora).
+const PARTES_DINHEIRO_CLARO: RegExp[] = [
+  // sem dinheiro / saldo / limite / condicoes / o valor (sem dinheiro "pra anuncio", sem saldo "no celular", sem condicoes "de estudar" nao contam)
+  /(?:^|[^a-zà-ÿ0-9])sem\s+(?:o\s+|a\s+|esse\s+|essa\s+|este\s+|esta\s+|todo\s+o\s+|toda\s+a\s+|meu\s+|minha\s+|nenhum\s+|nenhuma\s+|muito\s+|mais\s+)?(?:dinheiro|grana|saldo|limite|condi[cç](?:[aã]o|[oõ]es)|recursos?|cr[eé]dito\s+no\s+cart[aã]o|valor|money)(?![a-zà-ÿ])(?!\s+(?:no|do|de|da|pra|para|p\/)\s+(?:o\s+|os\s+|a\s+|meu\s+|minha\s+|investir\s+(?:em|no|nos|na)\s+)?(?:celular|telefone|chip|internet|dados|an[uú]nci|tr[aá]fego|impulsion|sa[uú]de|estudar|assistir|aprender|mexer))/,
+  // nao tenho / tinha / tive / estou com ... dinheiro, saldo, limite, o valor, condicoes, como pagar ("nao tenho como pagar no pix" e duvida de forma de pagamento)
+  /(?:^|[^a-zà-ÿ0-9])(?:n[aã]o|n)\s+(?:tenho|t[oô]|to|tava|tinha|tive|estou|estava|teria|terei|ter|vou\s+ter|estou\s+tendo|t[oô]\s+tendo|estou\s+com|t[oô]\s+com|to\s+com|estava\s+com|estou\s+em|t[oô]\s+em)\s+(?:(?:o|a|esse|essa|este|esta|todo|toda|nem|mais|nenhum|nenhuma|muito|muita|um|uma|meu|minha|ainda|agora|hoje)\s+){0,3}(?:dinheiro|grana|saldo|limite|valor|condi[cç](?:[aã]o|[oõ]es)|recursos?|money|como\s+(?:pagar|comprar)(?!\s+(?:com|no|na|pelo|pela|via|por|em)\s))(?![a-zà-ÿ])(?!\s+(?:no|do|de|da|pra|para|p\/)\s+(?:o\s+|os\s+|a\s+|meu\s+|minha\s+|investir\s+(?:em|no|nos|na)\s+)?(?:celular|telefone|chip|internet|dados|an[uú]nci|tr[aá]fego|impulsion|sa[uú]de|estudar|assistir|aprender|mexer))/,
+  // "nao tem dinheiro / saldo" (sem "o valor": "nao tem o valor?" e pergunta do preco)
+  /(?:^|[^a-zà-ÿ0-9])(?:n[aã]o|n)\s+(?:tem|t[eê]m)\s+(?:(?:o|a|nem|mais|nenhum|nenhuma|muito|muita|um|uma|ainda|agora|hoje)\s+){0,3}(?:dinheiro|grana|saldo|limite|condi[cç](?:[aã]o|[oõ]es)|recursos?|money)(?![a-zà-ÿ])(?!\s+(?:no|do|de|da|pra|para|p\/)\s+(?:o\s+|os\s+|a\s+|meu\s+|minha\s+|investir\s+(?:em|no|nos|na)\s+)?(?:celular|telefone|chip|internet|dados|an[uú]nci|tr[aá]fego|impulsion|sa[uú]de|estudar|assistir|aprender|mexer))/,
+  /(?:^|[^a-zà-ÿ0-9])(?:esse|este|o|todo\s+o|todo\s+esse)\s+(?:valor|dinheiro)\s+(?:eu\s+)?(?:n[aã]o|n)\s+(?:tenho|tinha|vou\s+ter)(?![a-zà-ÿ])(?!\s+(?:certeza|ideia|id[eé]ia|no[cç][aã]o))/,
+  /(?:^|[^a-zà-ÿ0-9])(?:s[oó]\s+tenho|tenho\s+s[oó]|(?:o\s+)?valor\s+que\s+(?:eu\s+)?tenho\s+(?:[eé]\s+)?s[oó])\s+(?:uns\s+|umas\s+)?(?:R\$\s*\d|\d+,\d{2}|\d+\s*(?:reais|real|conto|pila)(?![a-zà-ÿ]))/,
+  // "nao tenho cartao nem dinheiro"
+  /(?:^|[^a-zà-ÿ0-9])nem\s+(?:de\s+)?(?:o\s+)?(?:dinheiro|grana|saldo|limite)(?![a-zà-ÿ])/,
+  // "nao consegui o valor", "nao consigo dinheiro" ("nao consigo o dinheiro de volta" nao conta)
+  /(?:^|[^a-zà-ÿ0-9])(?:n[aã]o|n)\s+(?:consegui|conseguir|consigo|vou\s+conseguir)\s+(?:(?:o|esse|este|todo\s+o)\s+)?(?:valor|dinheiro)(?![a-zà-ÿ])(?!\s+de\s+volta)/,
+  // faltou dinheiro, falta de grana/recursos, "me falta o financeiro", "faltou 50 reais" ("o que falta pra ganhar dinheiro" nao conta)
+  /(?:^|[^a-zà-ÿ0-9])falt[a-z]*\s+(?:(?!ganh|fazer|faz\s|investir|aplicar|gastar)[^\s.?!,;]+\s+){0,3}?(?:dinheiro|grana|saldo|limite|money|recursos?|financeir[a-z]*|capital|reais)(?![a-zà-ÿ])/,
+  /(?:^|[^a-zà-ÿ0-9])falt[a-z]*\s+(?:s[oó]\s+|uns\s+|umas\s+|apenas\s+|mais\s+)?(?:R\$\s*\d|\d+(?:[.,]\d+)?\s*(?:reais|real|conto|pila)(?![a-zà-ÿ]))/,
+  // o saldo (o "saudo") / limite / dinheiro nao deu, nao da, nao cobriu ("nao deu certo" nao conta)
+  /(?:^|[^a-zà-ÿ0-9])(?:dinheiro|grana|saldo|sa[uú]do|limite|sal[aá]rio|condi[cç](?:[aã]o|[oõ]es))\s+(?:[^\s.?!,;]+\s+){0,3}?(?:n[aã]o|n)\s+(?:deu|d[aá]|dava|daria|vai\s+dar|cobriu|cobre|alcan[cç]ou|alcan[cç]a|bateu|foi\s+suficiente|[eé]\s+suficiente|vai\s+sobr[a-z]*|sobrou|passou)(?![a-zà-ÿ])(?!\s+(?:certo|em\s+nada|resultado))/,
+  /(?:^|[^a-zà-ÿ0-9])valor\s+(?:[^\s.?!,;]+\s+){0,2}?(?:n[aã]o|n)\s+(?:deu|d[aá]|dava|vai\s+dar|cabe|coube)(?![a-zà-ÿ])(?!\s+(?:certo|em\s+nada|resultado|pra\s+(?:parcelar|dividir)|para\s+(?:parcelar|dividir)))/,
+  /(?:^|[^a-zà-ÿ0-9])n[aã]o\s+(?:deu|d[aá]|dava|vai\s+dar)\s+(?:o\s+|a\s+|meu\s+|minha\s+){0,2}(?:dinheiro|grana|saldo|limite)(?![a-zà-ÿ])/,
+  /(?:^|[^a-zà-ÿ0-9])(?:dinheiro|grana|saldo)\s+(?:desse|der)(?![a-zà-ÿ])/,
+  /(?:saldo|limite|fundos?|dinheiro|cr[eé]dito)\s+(?:[^\s.?!,;]+\s+)?insuficientes?/,
+  // acabou o dinheiro, estourei o limite, limite do cartao estourado, salario comprometido, usei todo o limite, cartao no limite
+  /(?:^|[^a-zà-ÿ0-9])(?:acab(?:ou|ei|aram|ando)|estour(?:ou|ei|ado|ada)|zer(?:ou|ei))\s+(?:o\s+|a\s+|meu\s+|minha\s+|todo\s+o\s+|toda\s+a\s+){0,2}(?:dinheiro|grana|saldo|limite|reserva|sal[aá]rio)(?![a-zà-ÿ])/,
+  /(?:^|[^a-zà-ÿ0-9])(?:dinheiro|grana|saldo|limite|reserva|sal[aá]rio)\s+(?:[^\s.?!,;]+\s+){0,4}?(?:acabou|acabando|estourou|estourad[oa]|zerou|zerad[oa]|comprometid[oa]|no\s+vermelho)(?![a-zà-ÿ])/,
+  /(?:^|[^a-zà-ÿ0-9])(?:us(?:ei|ou)|gastei)\s+(?:todo\s+|toda\s+)?(?:o\s+|a\s+|meu\s+|minha\s+)?limite(?![a-zà-ÿ])/,
+  /(?:^|[^a-zà-ÿ0-9])(?:cart[aã]o|conta)\s+(?:[^\s.?!,;]+\s+){0,2}?(?:est[aá]|t[aá]|ta)\s+no\s+limite(?![a-zà-ÿ])/,
+  /(?:^|[^a-zà-ÿ0-9])(?:estou|t[oô]|to|fiquei|estamos|t[aá]|est[aá])\s+(?:no\s+vermelho|negativad[oa]s?)/,
+  // to apertado(a), quebrado, zerado, liso, duro ("apertado de tempo" e "estou com o celular quebrado" nao contam)
+  /(?:^|[^a-zà-ÿ0-9])(?:t[oô]|to|tou|estou|ando|fiquei|estamos|tamo|tamos)\s+(?:(?!com\s|de\s)[^\s.?!,;]+\s+){0,2}?(?:apertad[oa]s?|quebrad[oa]s?|zerad[oa]s?|lis[oa]s?|dur[oa]s?|garrad[oa]s?|agarrad[oa]s?)(?![a-zà-ÿ])(?!\s+(?:de|com|no|na|em)\s+(?:o\s+|a\s+|os\s+|as\s+|meu\s+|minha\s+)?(?:tempo|hor[aá]rio|servi[cç]o|trabalho|prazo|cansa|sono|dor))/,
+  /(?:^|[^a-zà-ÿ0-9])(?:dinheiro|grana)\s+(?:[^\s.?!,;]+\s+)?(?:curt[oa]|apertad[oa]|escass[oa]|apert(?:ou|ando)|apetou|pouc[oa])(?![a-zà-ÿ])/,
+  /(?:^|[^a-zà-ÿ0-9])(?:tenho|t[oô]\s+com|to\s+com|estou\s+com|ando\s+com|fiquei\s+com|sobrou|sobra)\s+(?:muito\s+|bem\s+|s[oó]\s+)?(?:pouco\s+dinheiro|pouca\s+grana|pouco\s+saldo)/,
+  /(?:^|[^a-zà-ÿ0-9])(?:estou|t[oô]|to|fiquei|ficamos|estamos)\s+(?:no\s+|a\s+)?zero(?=\s*(?:$|[.!,;]|no\s+banco|na\s+conta|de\s+dinheiro|de\s+grana))/,
+  // dificuldade / problema / crise / aperto / questao / motivo financeiro ("liberdade/realidade/vida financeira" nao conta)
+  /(?:^|[^a-zà-ÿ0-9])(?:dificuldades?|problemas?|crises?|apertos?|apertad[oa]s?|quest(?:[aã]o|[oõ]es)|motivos?|raz(?:[aã]o|[oõ]es)|imprevistos?|complica[cç](?:[aã]o|[oõ]es))\s+(?:[^\s.?!,;]+\s+)?financeir[a-z]*/,
+  /(?:^|[^a-zà-ÿ0-9])n[aã]o\s+(?:estou|t[oô]|to|ando|estamos)\s+(?:(?:muito|nada|t[aã]o|bem)\s+){0,2}(?:bem|legal|boa|bom)\s+(?:no\s+|de\s+|com\s+o\s+|na\s+parte\s+)?financeir[a-z]*/,
+  /(?:^|[^a-zà-ÿ0-9])(?:por|de)\s+(?:condi[cç](?:[aã]o|[oõ]es)|quest(?:[aã]o|[oõ]es))\s+financeir/,
+  /financeir[a-z]*\s+(?:[^\s.?!,;]+\s+)?(?:dif[ií]cil|complicad[oa]|apertad[oa]|ruim|p[eé]ssim[oa]|abalad[oa]|fraco)(?![a-zà-ÿ])/,
+  /dif[ií]cil[\s,]+(?:[^\s.?!,;]+\s+)?financeir/,
+  /(?:^|[.!?\n])\s*(?:a\s+|minha\s+|pela\s+|por\s+|[eé]\s+)?situa[cç][aã]o\s+financeira\s*(?:[.!]|\n|$)/,
+  /situa[cç][aã]o\s+financeira\s+(?:[^\s.?!,;]+\s+)?(?:dif[ií]cil|complicad[oa]|apertad[oa]|ruim|delicad[oa]|p[eé]ssima)(?![a-zà-ÿ])/,
+  /situa[cç][aã]o\s+financeira\s+(?:[^\s.?!,;]+\s+)?n[aã]o\s+(?:est[aá]|t[aá]|anda|[eé])\s+(?:muito\s+|nada\s+)?(?:boa|bem|legal|f[aá]cil)(?![a-zà-ÿ])/,
+  // desempregado(a), dividas
+  /(?:^|[^a-zà-ÿ0-9])(?:desempregad[oa]s?|sem\s+emprego|sem\s+trabalh(?:o|ar)|perdi\s+(?:o\s+|meu\s+)?emprego|fui\s+demitid[oa]|desmonetizad[oa])/,
+  /(?:^|[^a-zà-ÿ0-9])(?:(?:super)?endividad[oa]s?|(?:super)?individad[oa]s?|d[ií]vidas?\s+(?:pendentes?|atrasad[oa]s?|acumulad[oa]s?)|(?:cheio|cheia|atolad[oa])\s+de\s+d[ií]vidas?|com\s+(?:muitas\s+|umas\s+|v[aá]rias\s+)?d[ií]vidas)/,
+  // esperando receber / o salario / entrar dinheiro; "quando eu receber" (receber o link, o acesso, a comissao... nao conta)
+  /(?:^|[^a-zà-ÿ0-9])(?:esperando|aguardando|esperar|aguardar|espero|aguardo)\s+(?:(?:pra|para|o|a|meu|minha|eu)\s+){0,3}(?:receber(?!\s+(?:o\s+|a\s+|os\s+|as\s+|meu\s+|minha\s+|seu\s+|sua\s+)?(?:link|acesso|produto|material|e-?mail|c[oó]digo|aula|v[ií]deo|mensagem|comiss|login|senha|resposta|retorno|reembolso|estorno|devolu|confirma|pedido|compra|livro|e-?book|kit|encomenda|certificado|b[oô]nus))|recebimento|sal[aá]rio|dinheiro|d[eé]cimo|entrar\s+(?:o\s+|um\s+)?dinheiro|aparecer\s+(?:o\s+|um\s+)?dinheiro|cair\s+(?:o\s+|meu\s+)?(?:sal[aá]rio|dinheiro))/,
+  /(?:^|[^a-zà-ÿ0-9])quando\s+(?:eu\s+)?receber(?!\s+(?:o\s+|a\s+|os\s+|as\s+|meu\s+|minha\s+|seu\s+|sua\s+)?(?:link|acesso|produto|material|e-?mail|c[oó]digo|aula|v[ií]deo|mensagem|comiss|login|senha|resposta|retorno|reembolso|estorno|devolu|venda|confirma|pedido|compra|livro|e-?book|kit|encomenda|certificado|b[oô]nus))/,
+  /(?:^|[^a-zà-ÿ0-9])recebo\s+(?:s[oó]\s+)?amanh[aã](?![a-zà-ÿ])/,
+  /(?:^|[^a-zà-ÿ0-9])recebo\s+(?:s[oó]\s+)?(?:(?:no|dia|na|semana|m[eê]s|o)\s+){1,2}(?:\d|que\s+vem|pr[oó]xim|segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado|domingo|dia)/,
+  /(?:^|[^a-zà-ÿ0-9])(?:vou|vai)\s+receb(?:er|e)\s+(?:s[oó]\s+)?(?:(?:no|na|dia|semana|m[eê]s|o)\s+){1,2}(?:\d|que\s+vem|pr[oó]xim|segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado|domingo|dia)/,
+  /(?:^|[^a-zà-ÿ0-9])s[oó]\s+(?:[^\s.?!,;]+\s+){0,4}?(?:vou\s+ter|terei|tenho|recebo|vai\s+cair|cai)\s+(?:o\s+)?(?:dinheiro|grana|sal[aá]rio)(?![a-zà-ÿ])/,
+  /(?:^|[^a-zà-ÿ0-9])(?:n[aã]o|ainda\s+n[aã]o)\s+(?:entrou|caiu|recebi)\s+(?:o\s+|meu\s+|minha\s+){0,2}sal[aá]rio/,
+  /(?:^|[^a-zà-ÿ0-9])nem\s+(?:entrou|caiu)\s+(?:o\s+|meu\s+|minha\s+){0,2}(?:sal[aá]rio|dinheiro|grana)(?![a-zà-ÿ])/,
+  /(?:^|[^a-zà-ÿ0-9])sal[aá]rio\s+(?:[^\s.?!,;]+\s+){0,3}?n[aã]o\s+(?:caiu|entrou|saiu)(?![a-zà-ÿ])/,
+  /achei\s+que\s+(?:eu\s+)?(?:tinha|tivesse)\s+(?:o\s+|todo\s+o\s+)?(?:dinheiro|saldo|limite|valor)/,
+  // ta caro / achei caro / valor alto ("meu caro", "cara de golpe" e a pergunta "e caro?" nao contam)
+  /(?:^|[^a-zà-ÿ0-9])(?:t[aá]|ta|est[aá]|muito|meio|bem|[eé]|achei|acho|ficou|fica|ficando|pouco|t[aã]o|bastante)\s+(?:muito\s+|bem\s+|meio\s+|um\s+pouco\s+)?car[oa]s?(?![a-zà-ÿ])(?!\s+de\s)(?!\s*\?)/,
+  /(?:^|[^a-zà-ÿ0-9])(?:valor|pre[cç]o)\s+(?:(?:t[aá]|ta|est[aá]|[eé]|ficou|fica|muito|bem|meio|bastante|t[aã]o|um\s+pouco|pra\s+mim|para\s+mim)\s+){1,2}(?:alto|salgado|pesad[oa]|puxad[oa])(?![a-zà-ÿ])(?!\s*\?)/,
+  /(?:^|[^a-zà-ÿ0-9])(?:valor|pre[cç]o)\s+(?:(?:t[aá]|ta|est[aá]|[eé]|muito)\s+)?(?:pesa|pesando)(?![a-zà-ÿ])(?!\s*\?)/,
+  /(?:^|[^a-zà-ÿ0-9])(?:pesa|pesou|pesando)\s+(?:no|pro|pra|para\s+o)\s+(?:meu\s+)?bolso/,
+]
+const DINHEIRO_CLARO = new RegExp(PARTES_DINHEIRO_CLARO.map(function(r) { return r.source }).join('|'), 'i')
+// Pedido de desconto ou de preco menor ("faz um desconto", "consegue valor menor?", "baixa o valor"). Conta como falar de dinheiro; sozinho, so
+// manda a pergunta do desconto na hora se a mensagem for curta (numa mensagem longa pode ser outro assunto, como o desconto de um plano).
+const DESCONTO_PEDIDO = /(?:^|[^a-zà-ÿ0-9])(?:desconto|abaixar\s+(?:o\s+|um\s+pouco\s+o\s+)?(?:valor|pre[cç]o)|(?:baixa|abaixa)\s+(?:o\s+)?(?:valor|pre[cç]o)|abater|diminuir\s+o\s+(?:valor|pre[cç]o)|mais\s+barat[oa]|baratinh[oa]|fazer\s+por\s+menos|faz\s+por\s+menos|(?:pre[cç]o|valor)\s+(?:um\s+pouco\s+|mais\s+)?(?:menor|melhor|especial|mais\s+baixo)|menor\s+(?:valor|pre[cç]o))/i
+
+// Tira do texto o que parece falta de dinheiro mas nao e: "limite de portfolio/gastos" (so "limite do cartao/de credito/do pix" conta),
+// "condicao especial", "nao e caro", "o valor nao e alto".
+function paraDinheiro(texto: string): string {
+  return String(texto || '')
+    .replace(/limite\s+d[eoa]s?\s+(?!(?:(?:meu|minha|seu|sua)\s+)?(?:cr[eé]dito|cart|pix))(?:(?:meu|minha|seu|sua)\s+)?[a-zà-ÿ]+/gi, ' ')
+    .replace(/condi[cç](?:[aã]o|[oõ]es)\s+especia[a-zà-ÿ]*/gi, ' ')
+    .replace(/n[aã]o\s+(?:[eé]|t[aá]|ta|est[aá]|acho|achei|ficou|fica|seria|era)\s+(?:t[aã]o\s+|muito\s+|nada\s+)?(?:car[oa]s?|alto|salgado|pesad[oa]|puxad[oa])(?![a-zà-ÿ])/gi, ' ')
+}
+
+// A pessoa disse com clareza que falta dinheiro (exportada para os testes)
+export function faltaDinheiroClara(texto: string): boolean { const t = paraDinheiro(texto); return DINHEIRO_CLARO.test(t) || DESCONTO_PEDIDO.test(t) }
+function falaDeDinheiro(texto: string): boolean { const t = String(texto || ''); return FALTA_DINHEIRO.test(t) || faltaDinheiroClara(t) }
+
 export function falouDeDinheiro(linhasAsc: any[]): boolean {
   return (linhasAsc || []).some(function(m: any) {
-    return m && m.direction === 'in' && m.type !== 'system' && FALTA_DINHEIRO.test(corpo(m))
+    return m && m.direction === 'in' && m.type !== 'system' && falaDeDinheiro(corpo(m))
   })
 }
 
@@ -133,27 +222,145 @@ function jaOfereceuDesconto(linhasAsc: any[]): boolean {
 // A resposta fala de desconto (ou do valor/link do desconto)?
 export function falaDeDesconto(texto: string): boolean { return /desconto|R\$\s?197|icnB8VD8AfKqIV1SHX3h/i.test(texto || '') }
 
-// O desconto pode aparecer nesta conversa? Sim se a oferta ja foi feita antes (continua de onde parou) ou se a pessoa pode receber
-// o desconto (liberado = gerou Pix ou teve o cartao recusado na mentoria) E falou de falta de dinheiro.
-export function descontoPermitido(linhasAsc: any[], liberado: boolean): boolean {
-  return jaOfereceuDesconto(linhasAsc) || (liberado && falouDeDinheiro(linhasAsc))
-}
+// ---------- HORA CERTA DO DESCONTO (ordem do Breno, 23/12/2026, caso Eneas) ----------
+// Ele disse "no momento nao tem condicoes" (era a hora do desconto e o Junior so se despediu). Duas horas depois voltou, gerou outro Pix e disse
+// "Quero continuar": ia pagar os R$ 297 e o Junior ofereceu os R$ 197 por causa da frase antiga. Agora, no vendedor, o desconto so sai em resposta
+// a mensagem em que a pessoa diz que nao vai dar por causa de dinheiro. Quem diz que quer continuar ou pagar segue com os R$ 297.
+const NEGA_PAGAR = /(?:^|[^a-zà-ÿ])(?:n[aã]o|n|nem|nunca)\s+(?:(?:eu|vou|quero|posso|consigo|pretendo|consegui|conseguir|tenho|tinha|como|mais|estou|t[oô]|to|d[aá]|deu)\s+)*(?:continuar|prosseguir|seguir|finalizar|concluir|terminar|pagar|comprar|entrar|participar|fechar|adquirir|fazer|quero|vou|posso|consigo|pretendo|consegui|recebi|caiu|entrou|tenho|d[aá])[^.,;!?\n]*/gi
+const QUER_PAGAR = /(?:^|[^a-zà-ÿ])(?:(?:quero|vou|vamos|pretendo|desejo|gostaria\s+de|decidi|resolvi)\s+(?:(?:sim|mesmo|muito|agora|j[aá]|poder|querer|ent[aã]o|hoje)\s+){0,2}(?:continuar(?!\s+(?:pensando|tentando|procurando|olhando|vendo|orando|esperando|estudando|assistindo|aprendendo|perguntando|trabalhando|(?:o\s+)?meu\s+curso|(?:as|minhas)\s+aulas))|prosseguir|seguir\s+(?:em\s+frente|com)|dar\s+continuidade|finalizar|concluir|terminar|pagar|comprar|entrar(?!\s+(?:no|na|nos|nas|em|ao|pelo|pela)\s+(?:meu\s+|minha\s+|seu\s+|site|grupo|aplicativo|app|plataforma|conta|cakto|kiwify|face|insta|e-?mail|aula|live|link|zoom|painel))|participar|fechar|garantir|adquirir|me\s+inscrever|fazer\s+(?:(?:o|a|minha|meu|esse|essa)\s+)?(?:pagamento|pix|inscri[cç][aã]o|compra|mentoria))|como\s+(?:eu\s+)?(?:fa[cç]o|fasso)\s+(?:o|esse|meu)\s+(?:pagamento|pix)|como\s+(?:eu\s+)?(?:fa[cç]o|fasso)\s+(?:pra|para|p)\s+(?:pagar|comprar|continuar|finalizar|concluir|entrar(?!\s+(?:no|na|nos|nas|em|ao|pelo|pela)\s+(?:meu\s+|minha\s+|seu\s+|site|grupo|aplicativo|app|plataforma|conta|cakto|kiwify|face|insta|e-?mail|aula|live|link|zoom|painel))|participar)|(?:manda|mande|mandar|envia|envie|enviar|me\s+passa|me\s+passe)\s+(?:(?:o|a|aqui|esse|novamente|de\s+novo)\s+){0,2}(?:link|pix|chave)(?!\s+(?:do|da|pra|para|de)\s+(?:[^\s.?!,;]+\s+){0,4}?(?:grupo|aplicativo|app|plataforma|aulas?|live|acess[a-z]*|senha|p[aá]gina|site)))(?![a-zà-ÿ])/i
+// Fala de outra compra (Estrutura Express, plano, anuncio) ou de parcela ja combinada: nao e a compra da mentoria
+const OUTRA_COMPRA = /estrutura|express|(?:^|\s)planos?(?![a-zà-ÿ])|an[uú]nci|parcela|cr[eé]ditos/i
+const PEDE_LINK_DEPOIS = /(?:depois|amanh[aã]|mais\s+tarde)\s+(?:(?:voc[eê]|vc|me)\s+){0,2}(?:manda|mande|envia|envie|passa)/i
+const CONSEGUIU_DINHEIRO = /(?:^|[^a-zà-ÿ])(?:(?:consegui|arrumei|juntei|recebi|caiu|entrou|j[aá]\s+tenho|agora\s+(?:eu\s+)?tenho)\s+(?:(?:o|a|meu|todo|esse|as)\s+){0,2}(?:dinheiro|grana|valor|sal[aá]rio|condi[cç][oõ]es)|agora\s+(?:eu\s+)?(?:d[aá]|vai\s+dar|posso|consigo)(?:\s+(?:pra|para))?(?:\s+eu)?\s+(?:pagar|comprar|continuar|fazer|entrar))(?![a-zà-ÿ])/i
+const PAGA_DEPOIS = /amanh[aã]|depois|mais\s+tarde|(?:semana|m[eê]s|ano)\s+que\s+vem|pr[oó]xim[oa]|(?:^|\s)dia\s+\d|quando|assim\s+que|segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado|domingo/i
 
-// Tira da resposta qualquer parte de desconto quando o desconto nao e permitido. Se a conversa ja estava no meio da oferta, nao mexe.
-// (O WhatsApp pede antes outra resposta ao modelo; isto e so a ultima trava.) Se nada sobrar, uma frase neutra que nao repete a conversa:
-// antes era sempre "Posso te ajudar com alguma duvida sobre a mentoria?", que se repetia e deixava a pessoa sem resposta.
-export function barrarDescontoSemPedido(texto: string, linhasAsc: any[], liberado: boolean = false): string {
-  if (!texto) return texto
-  if (!falaDeDesconto(texto)) return texto
-  if (descontoPermitido(linhasAsc, liberado)) return texto
-  const sobra = limpar(texto)
-  if (sobra) return sobra
-  const ja = function(re: RegExp) { return (linhasAsc || []).some(function(m: any) { return m && m.direction !== 'in' && re.test(corpo(m)) }) }
-  if (!ja(/Posso te ajudar com alguma d[uú]vida sobre a mentoria/i)) return 'Posso te ajudar com alguma dúvida sobre a mentoria? 🙏'
-  if (!ja(/o que ficou de d[uú]vida pra voc/i)) return 'Me conta o que ficou de dúvida pra você, que eu te explico 🙏'
+// Quer continuar a compra ou pagar? Pergunta ("posso pagar no Pix?") e duvida, nao decisao; "como faco para pagar?" e decisao.
+function querPagar(texto: string): boolean {
+  if (OUTRA_COMPRA.test(String(texto || ''))) return false
+  const t = String(texto || '').replace(NEGA_PAGAR, ' ')
+  const semPergunta = t.replace(/[^.?!\n]*\?/g, function(q) { return /como\s+(?:eu\s+)?(?:fa[cç]o|fasso)|link|chave/i.test(q) ? q : ' ' })
+  return QUER_PAGAR.test(semPergunta) || CONSEGUIU_DINHEIRO.test(semPergunta)
+}
+// A pessoa disse AGORA (desde a nossa ultima mensagem) que nao vai dar por causa de dinheiro, e nao decidiu pagar logo depois?
+export function dinheiroAgora(linhasAsc: any[]): boolean {
+  const f = falasAtuais(linhasAsc)
+  let i = -1
+  f.forEach(function(t, k) { if (falaDeDinheiro(t) && !CONSEGUIU_DINHEIRO.test(t.replace(NEGA_PAGAR, ' '))) i = k })
+  return i >= 0 && !f.slice(i + 1).some(querPagar)
+}
+// A pessoa disse AGORA que quer continuar a compra ou pagar ('depois' = marcou para outro dia)?
+export function querPagarAgora(linhasAsc: any[]): '' | 'agora' | 'depois' {
+  if (dinheiroAgora(linhasAsc)) return ''
+  const f = falasAtuais(linhasAsc).filter(querPagar)
+  if (!f.length) return ''
+  const pedeLink = f.some(function(t) { return /(?:manda|mande|mandar|envia|envie|enviar|passa|passe)[^.?!\n]{0,20}(?:link|pix|chave)/i.test(t) && !PEDE_LINK_DEPOIS.test(t) })
+  return !pedeLink && f.some(function(t) { return PAGA_DEPOIS.test(t) }) ? 'depois' : 'agora'
+}
+// A equipe ofereceu outro valor ou cupom nesta conversa (ex.: "cupom de 97 reais")? Ai o link de R$ 297 nao sai sozinho.
+function temOutraOferta(linhasAsc: any[]): boolean {
+  return (linhasAsc || []).some(function(m: any) { return m && m.direction !== 'in' && m.type !== 'system' && /cupo[mn]|(?:^|\s)por\s+(?:s[oó]\s+|apenas\s+)?R\$\s*(?!(?:197|297)(?![0-9]))\d{2,4}(?![0-9])/i.test(corpo(m)) })
+}
+// Para quem quer continuar: o valor normal e o link normal
+export const MENSAGEM_LINK_NORMAL = 'O valor da mentoria é R$ 297, no Pix ou no cartão. É só concluir por aqui:\n\n' + LINK_PAGAMENTO + '\n\nAssim que finalizar o pagamento me avisa aqui 🙏'
+
+// Linha das instrucoes do vendedor com o momento da conversa (a frase de agora vale mais que a de antes)
+export function linhaMomentoDesconto(linhasAsc: any[], liberado: boolean): string {
+  if (jaOfereceuDesconto(linhasAsc) || temOutraOferta(linhasAsc)) return ''
+  const q = querPagarAgora(linhasAsc)
+  if (q === 'agora') return 'MOMENTO DA CONVERSA (PRIORIDADE MAXIMA): ela acabou de dizer que quer continuar a compra ou pagar. O valor e o normal, R$ 297: NAO fale de desconto nem de R$ 197, mesmo que antes ela tenha dito que estava sem dinheiro. Mande nesta mensagem o link ' + LINK_PAGAMENTO + ' (so o link, sozinho na linha) e diga "Assim que finalizar o pagamento me avisa aqui 🙏". Se ela tambem fez uma pergunta, responda antes em uma frase. (So se ela estiver falando de outra coisa, como entrar no aplicativo, no grupo ou nas aulas, ou disser que ja pagou, siga as outras regras.)'
+  if (q === 'depois') return 'MOMENTO DA CONVERSA (PRIORIDADE MAXIMA): ela disse que vai pagar em outro momento. O valor e o normal, R$ 297: NAO fale de desconto nem de R$ 197. Aceite com carinho em uma frase, sem insistir.'
+  if (liberado && !dinheiroAgora(linhasAsc) && falouDeDinheiro(linhasAsc)) return 'MOMENTO DA CONVERSA (PRIORIDADE MAXIMA): ela falou de falta de dinheiro antes, mas nao agora. NAO ofereca desconto nesta mensagem: responda so o que ela disse agora. O desconto so entra se ela disser de novo que nao vai dar para pagar.'
   return ''
 }
 
+// O desconto pode aparecer nesta conversa? Sim se a oferta ja foi feita antes (continua de onde parou) ou se a pessoa pode receber
+// o desconto (liberado = gerou Pix ou teve o cartao recusado na mentoria) E falou de falta de dinheiro. soAgora (vendedor): a falta de
+// dinheiro tem que estar no que ela disse agora, nao numa mensagem antiga.
+export function descontoPermitido(linhasAsc: any[], liberado: boolean, soAgora: boolean = false): boolean {
+  return jaOfereceuDesconto(linhasAsc) || (liberado && (soAgora ? dinheiroAgora(linhasAsc) : falouDeDinheiro(linhasAsc)))
+}
+
+// "Duvida nenhuma", "nao tenho duvida", "nao e duvida": a pessoa ja disse que nao tem duvida
+const SEM_DUVIDA = /d[uú]vida\s+nenhuma|nenhuma\s+d[uú]vida|sem\s+d[uú]vidas?|n[aã]o\s+(?:tenho|tem|ficou|tive)\s+(?:nenhuma\s+)?d[uú]vidas?|n[aã]o\s+[eé]\s+d[uú]vida/i
+
+// Tira da resposta qualquer parte de desconto quando o desconto nao e permitido. Se a conversa ja estava no meio da oferta, nao mexe.
+// (O WhatsApp pede antes outra resposta ao modelo; isto e so a ultima trava.) Se nada sobrar, uma frase que nao repete a conversa:
+//  - a pessoa quer continuar ou pagar (soAgora, vendedor): o valor normal e o link normal;
+//  - a pessoa falou de dinheiro (mas o desconto nao e para ela): acolhe e deixa a porta aberta, uma vez so;
+//  - "Posso te ajudar com alguma duvida sobre a mentoria?" so se nenhuma mensagem nossa ja falou de duvida (caso Josiel: o fluxo ja tinha
+//    perguntado "Ficou alguma duvida?") e a pessoa nao disse que nao tem duvida;
+//  - senao, nada (a equipe fica sabendo).
+export function barrarDescontoSemPedido(texto: string, linhasAsc: any[], liberado: boolean = false, soAgora: boolean = false): string {
+  if (!texto) return texto
+  if (!falaDeDesconto(texto)) return texto
+  if (descontoPermitido(linhasAsc, liberado, soAgora)) return texto
+  if (soAgora && querPagarAgora(linhasAsc) === 'agora' && !temOutraOferta(linhasAsc)) return MENSAGEM_LINK_NORMAL
+  const sobra = limpar(texto)
+  if (sobra) return sobra
+  const ja = function(re: RegExp) { return (linhasAsc || []).some(function(m: any) { return m && m.direction !== 'in' && re.test(corpo(m)) }) }
+  if (falouDeDinheiro(linhasAsc)) return ja(/Quando fizer sentido pra voc/i) ? '' : 'Entendo. Quando fizer sentido pra você, é só me chamar aqui 🙏'
+  const disseSemDuvida = (linhasAsc || []).some(function(m: any) { return m && m.direction === 'in' && SEM_DUVIDA.test(corpo(m)) })
+  if (!ja(/d[uú]vida/i) && !disseSemDuvida) return 'Posso te ajudar com alguma dúvida sobre a mentoria? 🙏'
+  return ''
+}
+
+// ---------- Pergunta do desconto NA HORA (caso Josiel, 16/12/2026) ----------
+// Quem pode receber o desconto (gerou Pix ou teve o cartao recusado) e ACABOU de dizer que faltou dinheiro recebe a pergunta do desconto
+// nesta resposta, em vez de o Junior perguntar de novo se teve problema no pagamento ou se ficou duvida. Nao vale quando: o modelo ja
+// falou de desconto (ou a oferta ja foi feita), a resposta tem marca de acao ou outro link (o link normal da mentoria pode), a pessoa pediu
+// o link, falou de reembolso ou cancelamento, citou outra oferta (o cupom de 97 de um disparo, "desconto de 200") ou fez outra pergunta
+// que o modelo precisa responder ("aceita boleto?").
+const FALA_DE_DEVOLUCAO = /reembols|estorn|devolu|devolv|dinheiro\s+de\s+volta|de\s+volta\s+(?:o\s+|meu\s+)?dinheiro|cancel/i
+const OUTRA_OFERTA = /cupo[mn]|culpom|(?:desconto|valor|pre[cç]o|oferta|promo[cç][aã]o)\s+(?:[^\s.?!,;]+\s+){0,3}?(?:R\$\s*|\$\s*)?(?!(?:197|297)(?![0-9]))\d{2,4}(?![0-9])|(?:^|[^a-zà-ÿ])por\s+(?:s[oó]\s+|apenas\s+)?(?:R\$\s*|\$\s*)?(?!(?:197|297)(?![0-9]))\d{2,4}(?![0-9])/i
+const PEDIU_O_LINK = /(?:^|[^a-zà-ÿ])(?:link|me\s+manda|mande|me\s+envia|envie|reenvia|manda\s+de\s+novo)(?![a-zà-ÿ])/i
+const PERGUNTA_DE_PRECO = /desconto|valor|pre[cç]o|car[oa]|barat|abaix|quanto|promo|R\$/i
+
+// Mensagens da pessoa depois da nossa ultima mensagem (o "agora" dela). Aviso do sistema nao conta como mensagem nossa.
+function falasAtuais(linhasAsc: any[]): string[] {
+  const l = (linhasAsc || []).filter(function(m: any) { return m && m.type !== 'system' })
+  const out: string[] = []
+  for (let k = l.length - 1; k >= 0; k--) {
+    if (l[k].direction !== 'in') break
+    const t = corpo(l[k]).replace(/^\[audio transcrito\]\s*/i, '')
+    if (t) out.unshift(t)
+  }
+  return out
+}
+
+// Toda pergunta ("?") precisa ser curta e sobre desconto, valor ou preco. Outra pergunta ("aceita boleto?") o modelo responde.
+function soPerguntaDePreco(texto: string): boolean {
+  const perguntas = String(texto || '').match(/[^.?!\n]*\?/g) || []
+  return perguntas.every(function(q) { const t = q.trim(); return t.length <= 60 && PERGUNTA_DE_PRECO.test(t) })
+}
+
+export function perguntaDescontoNaHora(texto: string, linhasAsc: any[], liberado: boolean): string {
+  if (!liberado) return texto
+  const t = String(texto || '')
+  if (falaDeDesconto(t) || /\[\[(?!(?:FIM|PARTE)\]\])/i.test(t) || /https?:\/\//i.test(t.split(LINK_PAGAMENTO).join(''))) return texto
+  if (jaOfereceuDesconto(linhasAsc)) return texto
+  const atuais = falasAtuais(linhasAsc)
+  if (!atuais.length || !dinheiroAgora(linhasAsc)) return texto
+  const juntas = atuais.join('\n')
+  const limpo = paraDinheiro(juntas)
+  if (!DINHEIRO_CLARO.test(limpo) && !(DESCONTO_PEDIDO.test(limpo) && juntas.length <= 60)) return texto
+  if (FALA_DE_DEVOLUCAO.test(juntas) || OUTRA_OFERTA.test(juntas) || PEDIU_O_LINK.test(juntas)) return texto
+  if (!soPerguntaDePreco(juntas)) return texto
+  return PERGUNTA_DESCONTO
+}
+
+
+// Quem perguntou como paga ou disse que quer continuar recebe o link nesta mensagem: o modelo as vezes so perguntava
+// "Quer que eu te mande o link?" para quem ja tinha pedido para pagar (23/12/2026). So troca essa pergunta; o resto da resposta fica.
+const PERGUNTA_DO_LINK = /[^.!?\n]*(?:quer|posso|gostaria|deseja|prefere)[^.!?\n]*(?:mand|envi|pass)[^.!?\n]*link[^.!?\n]*\?/i
+export function linkNaHora(texto: string, linhasAsc: any[]): string {
+  const t = String(texto || '')
+  if (!PERGUNTA_DO_LINK.test(t) || /https?:\/\//i.test(t) || /\[\[(?!(?:FIM|PARTE)\]\])/i.test(t)) return texto
+  if (querPagarAgora(linhasAsc) !== 'agora' || jaOfereceuDesconto(linhasAsc) || temOutraOferta(linhasAsc)) return texto
+  const p = t.match(PERGUNTA_DO_LINK) as RegExpMatchArray
+  const antes = t.slice(0, p.index).replace(/ +$/, ''), depois = t.slice(Number(p.index) + p[0].length)
+  const espaco = antes && !antes.endsWith('\n') && !p[0].startsWith('\n') ? ' ' : ''
+  return (antes + espaco + 'É só concluir por aqui:\n\n' + LINK_PAGAMENTO + '\n\nAssim que finalizar o pagamento me avisa aqui 🙏' + depois).trim()
+}
 
 // ---------- Quem pode receber o desconto (ordem do Breno, 15/12/2026) ----------
 // So quem GEROU um Pix (ou boleto) ou teve o CARTAO RECUSADO na compra da MENTORIA. Carrinho abandonado sozinho (so preencheu os
