@@ -6,6 +6,7 @@ import { primeiroNome } from '@/lib/waBroadcast'
 import { tratarIA, estadoAgendaIA, registrarDisparoNaConversa } from '@/lib/waIA'
 import { pararFluxosPorAtendente, tratarMensagemSequencias } from '@/lib/waSeq'
 import { motivoDoPedido } from '@/lib/juniorReembolso'
+import { ehNaoMostra, textoNaoMostra, PREVIA_NAO_MOSTRA } from '@/lib/waNaoMostra'
 import { passarPedidoParaBreno } from '@/lib/waReembolsoAuto'
 
 // Ordem do Breno (16/12 e 23/12/2026): pediu reembolso, comprou 2 vezes ou quer cancelar o plano mensal = a conversa so passa para ele.
@@ -47,7 +48,17 @@ function describe(m: any): { type: string; body: string | null; preview: string;
     case 'button': return { type: 'text', body: m.button?.text || '', preview: m.button?.text || '', mediaId: null, mime: null }
     case 'interactive': { const x = m.interactive?.button_reply?.title || m.interactive?.list_reply?.title || ''; return { type: 'text', body: x, preview: x, mediaId: null, mime: null } }
     case 'reaction': return null
-    default: return { type: 'text', body: '[Tipo de mensagem não suportado: ' + t + ']', preview: '[mensagem não suportada]', mediaId: null, mime: null }
+    case 'contacts': {
+      // Cartao de contato: nome e telefone de cada um
+      const lista = (Array.isArray(m.contacts) ? m.contacts : []).slice(0, 10).map(function(c: any) {
+        const fones = (Array.isArray(c?.phones) ? c.phones : []).map(function(f: any) { return String(f?.phone || f?.wa_id || '').trim() }).filter(Boolean).join(' / ')
+        return '👤 Contato: ' + [String(c?.name?.formatted_name || c?.name?.first_name || '').trim(), fones].filter(Boolean).join(', ')
+      })
+      const txt = lista.join('\n') || '👤 Contato'
+      return { type: 'text', body: txt, preview: lista[0] || txt, mediaId: null, mime: null }
+    }
+    // A Meta avisa que chegou algo, mas nao manda o conteudo (lib/waNaoMostra.ts)
+    default: return { type: 'text', body: textoNaoMostra(m), preview: PREVIA_NAO_MOSTRA, mediaId: null, mime: null }
   }
 }
 
@@ -198,7 +209,7 @@ export async function POST(req: NextRequest) {
                 // Foi para o Breno: o fluxo que ainda ia mandar mensagem para ela tambem para (nada e enviado, e o Junior nao volta sozinho)
                 if (await reembolsoParaBreno(admin, d, out.conversation_id)) { await pararFluxosPorAtendente(admin, { waId: String(m.from), connectionId: connId }); continue }
                 // Fluxo do construtor iniciado por palavra: ele responde (o assistente nao responde esta mensagem)
-                const iniciou = await tratarMensagemSequencias(admin, { convId: out.conversation_id, waId: String(m.from), msgId: String(m.id), tipo: d.type, texto: d.type === 'text' ? String(d.body || '') : '', legenda: d.type === 'image' ? String(d.body || '') : '', nome: name, connectionId: connId })
+                const iniciou = await tratarMensagemSequencias(admin, { convId: out.conversation_id, waId: String(m.from), msgId: String(m.id), tipo: d.type, texto: d.type === 'text' && !ehNaoMostra(d.body) ? String(d.body || '') : '', legenda: d.type === 'image' ? String(d.body || '') : '', nome: name, connectionId: connId })
                 if (!iniciou) await tratarIA(admin, out.conversation_id, String(m.from), out.message_id, d.type, name)
               }
             }
@@ -252,7 +263,7 @@ export async function POST(req: NextRequest) {
             if (await reembolsoParaBreno(admin, d, out.conversation_id)) continue
             const iaLigada = await tratarIA(admin, out.conversation_id, String(m.from), out.message_id, d.type, name)
             const respondeu = iaLigada ? true : await respostaAutomatica(admin, out.conversation_id, String(m.from))
-            if (!respondeu) await fluxosPersonalizados(admin, out.conversation_id, String(m.from), d.type === 'text' ? String(d.body || '') : '', name)
+            if (!respondeu) await fluxosPersonalizados(admin, out.conversation_id, String(m.from), d.type === 'text' && !ehNaoMostra(d.body) ? String(d.body || '') : '', name)
           }
         }
 

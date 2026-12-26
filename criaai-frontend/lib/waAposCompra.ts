@@ -7,6 +7,7 @@
 // - so "Sim", "Ok", "Obrigado", "Ja paguei" ou o comprovante: continua esperando o fluxo, como antes.
 // Aqui ficam so as contas (sem banco); quem usa e lib/waSeq.ts e lib/waIA.ts.
 import { ehEnvio, type PassoSeq } from '@/lib/waSeqTipos'
+import { ehNaoMostra } from '@/lib/waNaoMostra'
 
 export type FalaAposCompra = 'duvida' | 'saudacao' | 'simples'
 // O que o Junior precisa saber quando assume depois das boas-vindas adiantadas
@@ -31,9 +32,9 @@ function limpar(s: string): string {
 // texto = o que ela escreveu (na foto, a legenda; o nome do arquivo de um documento nao conta)
 export function falaAposCompra(tipo: string, texto: string): FalaAposCompra {
   if (tipo === 'audio' || tipo === 'video') return 'duvida'
+  if (ehNaoMostra(texto)) return 'simples' // o WhatsApp nao mostra essa mensagem (lib/waNaoMostra.ts)
   let t = limpar(texto).trim()
   if (tipo !== 'text' && !t) return 'simples' // comprovante, foto sem texto, figurinha
-  if (t.indexOf('[tipo de mensagem nao suportado') === 0) return 'simples'
   // "Bom dia, tudo bem?" e cumprimento, nao pergunta
   t = t.replace(/(?<!\b(?:deu|foi|ta|esta|estou|com) )\b(?:tudo (?:bem|bom|certo|joia|na paz)|como (?:vai|vc esta|voce esta|esta|vao))(?:\s+(?:com (?:voce|vc)|voce|vc|o senhor|irmao|breno))?\s*\?*/g, ' bom ')
   if (/\?|@/.test(t) || /\be agora\b/.test(t)) return 'duvida'

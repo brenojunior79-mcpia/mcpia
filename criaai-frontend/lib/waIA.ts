@@ -3,6 +3,7 @@
 import { responderJunior } from '@/lib/iaJunior'
 import { boasVindasAntes, ehDoFluxoAdiantado, regraAposCompra, soPerguntaADuvida, type AposCompra } from '@/lib/waAposCompra'
 import { transcrever } from '@/lib/transcricao'
+import { ehNaoMostra, sobraDeFotos, oQueFazer, paraIA, AVISO_IA_PERDIDA, PEDE_TEXTO, PEDE_PRINT } from '@/lib/waNaoMostra'
 import { blocoAnunciosDoAluno } from '@/lib/juniorCampanhas'
 import { blocoPerfilPessoa } from '@/lib/juniorPerfil'
 import { sugerirCorrecaoEmail, perguntaEmailSuspeito } from '@/lib/juniorEmail'
@@ -562,9 +563,21 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
 
     await registrarDisparoNaConversa(admin, convId, waId)
     const recuperacaoBlack = await emRecuperacaoBlack(admin, waId)
-    const hist = await admin.from('wa_messages').select('id, wa_message_id, direction, type, body, created_at, media_path, mime, sent_by').eq('conversation_id', convId).order('created_at', { ascending: false }).limit(300)
-    let linhas: any[] = (hist.data || []).slice().reverse()
+    const lerLinhas = async function(): Promise<any[]> {
+      const hist = await admin.from('wa_messages').select('id, wa_message_id, direction, type, body, created_at, media_path, mime, sent_by').eq('conversation_id', convId).order('created_at', { ascending: false }).limit(300)
+      return (hist.data || []).slice().reverse()
+    }
+    let linhas: any[] = await lerLinhas()
+    // MENSAGEM QUE O WHATSAPP NAO MOSTRA (lib/waNaoMostra.ts). Quase sempre e so a sobra de varias fotos mandadas juntas, que chegam logo depois:
+    // espera 10 segundos e le a conversa de novo antes de decidir.
+    const oculta = linhas.find(function(m) { return String(m.id) === String(msgId) && ehNaoMostra(m.body) })
+    if (oculta && !sobraDeFotos(linhas, oculta) && Date.now() - new Date(oculta.created_at).getTime() < 60000) {
+      await new Promise(function(r) { setTimeout(r, 10000) })
+      linhas = await lerLinhas()
+    }
     if (aposCompra) linhas = boasVindasAntes(linhas, aposCompra.desde)
+    const perdida = oculta && !sobraDeFotos(linhas, oculta) ? oQueFazer(linhas, oculta, Date.now()) : null
+    linhas = paraIA(linhas)
     if (linhas.length === 0) return true
     // Se ja chegou mensagem mais nova, ela mesma sera respondida (com a conversa completa)
     const ultimaIn = [...linhas].reverse().find(function(m) { return m.direction === 'in' })
@@ -626,6 +639,13 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
       return true
     }
 
+    // So chegou a mensagem que nao aparece: pede para escrever de novo (na segunda vez, um print). Com a equipe na conversa, fica quieto.
+    if (perdida && perdida !== 'normal') {
+      if (perdida === 'texto' || perdida === 'print') await enfileirar(perdida === 'texto' ? PEDE_TEXTO : PEDE_PRINT, false, false)
+      else if (perdida === 'equipe') await avisarFalha(admin, convId, 'mensagem que o WhatsApp nao mostra')
+      return true
+    }
+
     const msgs: { role: 'user' | 'assistant'; content: any }[] = []
     for (const m of linhas) {
       // Avisos internos do sistema (ex.: "O assistente nao conseguiu responder", "Conversa atribuida a...") nao sao fala de ninguem: ficam fora da conversa que o assistente le
@@ -645,6 +665,7 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     if (tipo === 'video' && typeof msgs[msgs.length - 1].content === 'string') {
       msgs[msgs.length - 1].content += '\n[AVISO DO SISTEMA, nao e fala da pessoa: ela mandou um VIDEO, e voce nao consegue ver videos. Responda primeiro ao que ela escreveu antes (se escreveu algo). Depois, com carinho e em uma frase, peca que mande um PRINT (foto da tela) no lugar do video. Se ela disser que nao consegue tirar print/foto no computador, explique simples: no computador, aperte as teclas Windows + Shift + S e escolha a area (ou a tecla Print Screen), ou tire uma foto da tela com o celular. Nao diga que o video foi assistido.]'
     }
+    if (perdida === 'normal' && typeof msgs[msgs.length - 1].content === 'string') msgs[msgs.length - 1].content += '\n' + AVISO_IA_PERDIDA
     // QUEBRA DO VAI E VEM DE CORTESIAS (ordem do Breno): a pessoa manda so "Amem", "Boa noite", "obrigado"... e o assistente ja tinha respondido
     // com uma cortesia curta ("Amem!", "Boa noite!") nas ultimas 12h: nao responde de novo (senao os dois ficam repetindo para sempre).
     if (tipo === 'text' && !aposCompra) {

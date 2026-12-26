@@ -18,6 +18,7 @@ function iconeRapida(itens?: ItemRapidaTela[]): string {
 import { paraMp3 } from '@/lib/audioMp3'
 import { gravacaoParaOgg } from '@/lib/webmParaOgg'
 import { classificar } from '@/lib/waMedia'
+import { corpoVisivel, semSobras } from '@/lib/waNaoMostra'
 const Modelos = dynamic(() => import('@/components/whatsapp/Modelos'), { ssr: false })
 const Fluxos = dynamic(() => import('@/components/whatsapp/Fluxos'), { ssr: false })
 const Produtos = dynamic(() => import('@/components/whatsapp/Produtos'), { ssr: false })
@@ -599,7 +600,7 @@ export default function AtendimentoPage() {
     return function() { window.removeEventListener('keydown', k) }
   }, [foto])
   useEffect(function() { setRespondendo(null) }, [sel])
-  const resumo = function(m: Msg): string { return m.body ? m.body : m.type === 'image' ? '📷 Foto' : m.type === 'audio' ? '🎤 Áudio' : m.type === 'video' ? '🎬 Vídeo' : m.type === 'document' ? '📎 Arquivo' : '[' + m.type + ']' }
+  const resumo = function(m: Msg): string { return m.body ? corpoVisivel(m.body) : m.type === 'image' ? '📷 Foto' : m.type === 'audio' ? '🎤 Áudio' : m.type === 'video' ? '🎬 Vídeo' : m.type === 'document' ? '📎 Arquivo' : '[' + m.type + ']' }
   const [info, setInfo] = useState<{ plano: string | null; cadastro_em: string | null; reembolso_em: string | null } | null>(null)
   const [compra, setCompra] = useState<{ comprou_em: string | null; produto: string | null; cat: string | null; por: string | null } | null>(null)
   const perfilAtual = atual ? atual.profile_id || '' : ''
@@ -1219,14 +1220,15 @@ export default function AtendimentoPage() {
   }, [lista, sel, modoSel, marcadas, buscaAtiva, trechos, isAdmin, nomes, pessoas, iaGeral, iaRecup, canal])
   const msgsJSX = useMemo(function() {
     if (!atual) return null
-    return msgs.map(function(m, i) {
-                  const novoDia = i === 0 || new Date(msgs[i - 1].created_at).toDateString() !== new Date(m.created_at).toDateString()
+    const vis = semSobras(msgs) // sem o aviso que sobra quando chegam varias fotos juntas
+    return vis.map(function(m, i) {
+                  const novoDia = i === 0 || new Date(vis[i - 1].created_at).toDateString() !== new Date(m.created_at).toDateString()
                   const meu = m.direction === 'out'
-                  const primeiroGrupo = novoDia || i === 0 || msgs[i - 1].direction !== m.direction || msgs[i - 1].type === 'system'
+                  const primeiroGrupo = novoDia || i === 0 || vis[i - 1].direction !== m.direction || vis[i - 1].type === 'system'
                   // Foto que faz parte de um album ja mostrado na primeira foto: nao aparece sozinha
-                  if (i > 0 && mesmoAlbum(msgs[i - 1], m)) return null
+                  if (i > 0 && mesmoAlbum(vis[i - 1], m)) return null
                   const album: Msg[] = [m]
-                  while (i + album.length < msgs.length && mesmoAlbum(album[album.length - 1], msgs[i + album.length])) album.push(msgs[i + album.length])
+                  while (i + album.length < vis.length && mesmoAlbum(album[album.length - 1], vis[i + album.length])) album.push(vis[i + album.length])
                   const ultimaDoAlbum = album[album.length - 1]
                   if (m.type === 'system') return <div key={m.id} className="at-sys" style={{ alignSelf: 'center', textAlign: 'center', fontSize: 12.5, margin: '8px 0', maxWidth: '85%' }}>{m.body}</div>
                   return (
@@ -1248,7 +1250,7 @@ export default function AtendimentoPage() {
                         {album.length > 1
                           ? <Album fotos={album} aberto={!!albunsAbertos[m.id]} onAbrir={function() { setAlbunsAbertos(function(a) { return { ...a, [m.id]: true } }) }} onFoto={setFoto} />
                           : <Midia m={m} onFoto={setFoto} />}
-                        {m.type !== 'audio' && m.body && <div><Texto t={m.body} /></div>}
+                        {m.type !== 'audio' && m.body && <div><Texto t={corpoVisivel(m.body)} /></div>}
                         {m.type === 'template' && m.template && m.template.name && (function() {
                           // O botão do modelo não vem na mensagem salva: busca na lista de modelos e mostra igual ao WhatsApp
                           const mt = (tplsDaConversa || []).find(function(x) { return x.name === m.template!.name })
