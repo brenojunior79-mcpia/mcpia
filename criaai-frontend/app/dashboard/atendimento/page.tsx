@@ -19,6 +19,7 @@ import { paraMp3 } from '@/lib/audioMp3'
 import { gravacaoParaOgg } from '@/lib/webmParaOgg'
 import { classificar } from '@/lib/waMedia'
 import { corpoVisivel, semSobras } from '@/lib/waNaoMostra'
+import BarraLargura from '@/components/whatsapp/BarraLargura'
 const Modelos = dynamic(() => import('@/components/whatsapp/Modelos'), { ssr: false })
 const Fluxos = dynamic(() => import('@/components/whatsapp/Fluxos'), { ssr: false })
 const Produtos = dynamic(() => import('@/components/whatsapp/Produtos'), { ssr: false })
@@ -1353,8 +1354,21 @@ export default function AtendimentoPage() {
       <style>{`
         .at-wrap { flex: 1; min-height: 0; display: flex; }
         .at-list { width: 340px; flex-shrink: 0; border-right: 1px solid var(--border); display: flex; flex-direction: column; background: var(--surface); }
-        /* Lista mais larga no computador (pedido do Breno, 26/12/2026); em tela menor fica como era, para nao apertar a conversa */
-        @media (min-width: 1200px) { .at-list { width: 400px; } }
+        /* Computador: a largura da lista e a que a pessoa escolheu arrastando a barrinha (--at-larg, components/whatsapp/BarraLargura.tsx).
+           Sem escolha: 400px (340px em tela menor). A lista nunca fica com menos de 340px, e arrastando a conversa nunca fica com menos de 480px. */
+        .at-wrap { --at-padrao: 340px; }
+        .at-puxa { display: none; }
+        @media (min-width: 1200px) { .at-wrap { --at-padrao: 400px; } }
+        @media (min-width: 761px) {
+          .at-list { width: clamp(340px, var(--at-larg, var(--at-padrao)), max(340px, calc(100% - 480px))); }
+          .at-puxa { display: block; position: relative; z-index: 6; flex: 0 0 12px; margin: 0 -10px 0 -2px; cursor: col-resize; touch-action: none; outline: none; }
+          .at-puxa::before { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 3px; background: #16a34a; opacity: 0; transition: opacity .12s; }
+          .at-puxa span { position: absolute; top: 50%; left: 1.5px; transform: translate(-50%, -50%); width: 5px; height: 40px; border-radius: 12px; background: var(--border2); color: #fff; display: flex; align-items: center; justify-content: center; overflow: hidden; transition: width .12s, background .12s; }
+          .at-puxa svg { flex: 0 0 16px; opacity: 0; }
+          .at-puxa:hover::before, .at-puxa:focus-visible::before, .at-puxa.on::before { opacity: 1; }
+          .at-puxa:hover span, .at-puxa:focus-visible span, .at-puxa.on span { width: 24px; background: #16a34a; }
+          .at-puxa:hover svg, .at-puxa:focus-visible svg, .at-puxa.on svg { opacity: 1; }
+        }
         .at-chat { flex: 1; min-width: 0; display: flex; flex-direction: column; }
         .at-back { display: none; }
         .at-head { padding: 10px 14px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -1363,8 +1377,8 @@ export default function AtendimentoPage() {
         .at-head-acoes > * { flex: 0 0 auto; }
         /* Computador: botoes sempre inteiros e lado a lado, sem barra de arrastar (pedido do Breno, 16/12/2026).
            Ficam logo depois do nome (nao colados na borda direita, que cortava o Finalizar). Se nao couberem, descem juntos para a linha de baixo. */
-        @media (min-width: 761px) { .at-head-info { flex: 0 1 auto; max-width: 380px; } }
-        @media (min-width: 1400px) and (max-width: 1535px) { .at-head-info { max-width: 300px; } }
+        /* O nome cede espaco (ate 230px) para os botoes ficarem na mesma linha; se a conversa for estreita demais para isso, volta a 380px e eles descem. */
+        @media (min-width: 761px) { .at-head-info { flex: 0 1 auto; max-width: min(380px, max(calc(100% - 476px), calc((706px - 100%) * 999))); } }
         .at-head-sub { font-size: 12px; color: var(--muted2); line-height: 1.45; }
         @media (max-width: 760px) { .at-head-acoes { flex: 1 1 100%; padding-left: 0; } .at-head-acoes > * { flex: 0 0 auto; } }
         .at-item:hover { background: var(--surface2); }
@@ -1398,6 +1412,9 @@ export default function AtendimentoPage() {
         .at-seg { display: flex; gap: 2px; padding: 3px; background: var(--surface2); border-radius: 11px; }
         .at-seg button { flex: 1; min-width: 0; cursor: pointer; border: 0; background: transparent; color: var(--muted2); border-radius: 8px; padding: 7px 6px; font-weight: 700; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-family: inherit; transition: background .15s, color .15s; }
         .at-seg button:hover { color: var(--text); }
+        /* Abas da lista: se a coluna for estreita, a ultima desce em vez de uma cobrir a outra */
+        .at-abas { flex-wrap: wrap; }
+        .at-abas button { min-width: max-content; }
         .at-seg button.at-arq { flex: 0 1 auto; opacity: .75; padding: 7px 8px; font-size: 11.5px; }
         .at-seg button.at-arq.on { opacity: 1; }
         .at-seg button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
@@ -1659,7 +1676,7 @@ export default function AtendimentoPage() {
               )
             })()}
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <div className="at-seg" style={{ flex: 1, minWidth: 0 }}>
+              <div className="at-seg at-abas" style={{ flex: 1, minWidth: 0 }}>
               {(['abertas', 'naolidas', 'resolvidas'] as const).map(function(a) {
                 const on = aba === a
                 const qtdNaoLidas = convs.filter(function(c) { return canalDaConv(c) === canal && c.status !== 'resolvida' && !c.arquivada && c.unread > 0 }).length
@@ -1732,6 +1749,8 @@ export default function AtendimentoPage() {
             {listaJSX}
           </div>
         </div>
+
+        <BarraLargura />
 
         {/* Conversa */}
         <div className="at-chat" style={{ position: 'relative' }}
