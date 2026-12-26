@@ -18,7 +18,8 @@ export async function passarPedidoParaBreno(admin: any, convId: string, motivo: 
       if (m.direction === 'out' && m.sent_by) break
     }
     if (!jaTem) await admin.from('wa_messages').insert({ conversation_id: convId, direction: 'out', type: 'system', body: avisoDoPedido(motivo), status: 'sent', sent_by: null, created_at: agoraIso })
-    const upd: any = { ia_ativa: false, ia_humano: true }
+    // Ordem do Breno (26/12/2026): conversa de reembolso (e compra em dobro / cancelar plano) vai para a aba Arquivadas, onde ele confere
+    const upd: any = { ia_ativa: false, ia_humano: true, arquivada: true }
     const atual = await admin.from('wa_conversations').select('assigned_to').eq('id', convId).maybeSingle()
     if (atual.data && !(atual.data as any).assigned_to) {
       const dono = await admin.from('profiles').select('id').eq('is_admin', true).order('created_at', { ascending: true }).limit(1).maybeSingle()

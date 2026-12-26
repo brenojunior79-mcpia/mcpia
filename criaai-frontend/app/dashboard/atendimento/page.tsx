@@ -34,7 +34,7 @@ const GerenciarRapidas = dynamic(() => import('@/components/whatsapp/GerenciarRa
 type Pessoa = { id: string; nome: string; email: string; admin: boolean; escopo?: string }
 // Quem atende aquele chat (admin e 'todos' atendem os dois)
 function atendeCanal(p: Pessoa, rec: boolean): boolean { return p.admin || p.escopo === 'todos' || (p.escopo === 'recuperacao') === rec }
-type Conv = { profile_id?: string | null; connection_id: string | null; id: string; assigned_to: string | null; wa_id: string; name: string | null; profile_label: string | null; status: string; unread: number; last_text: string | null; last_message_at: string; last_inbound_at: string | null; ia_ativa?: boolean; ia_humano?: boolean }
+type Conv = { profile_id?: string | null; connection_id: string | null; id: string; assigned_to: string | null; wa_id: string; name: string | null; profile_label: string | null; status: string; unread: number; last_text: string | null; last_message_at: string; last_inbound_at: string | null; ia_ativa?: boolean; ia_humano?: boolean; arquivada?: boolean }
 type Msg = { wa_message_id?: string | null; reply_to_wa_id?: string | null; id: string; conversation_id: string; direction: 'in' | 'out'; sent_by?: string | null; type: string; body: string | null; media_path: string | null; mime: string | null; status: string; error: string | null; created_at: string; template?: { name: string; language: string; params: string[] } | null; reacao_in?: string | null; reacao_out?: string | null }
 type Canal = 'suporte' | 'recuperacao' | 'assistente'
 type Status = { connected: boolean; missing?: string[]; webhookUrl?: string; number?: string; name?: string; quality?: string; error?: string }
@@ -295,7 +295,7 @@ export default function AtendimentoPage() {
   const [convs, setConvs] = useState<Conv[]>([])
   const [sel, setSel] = useState<string | null>(null)
   const [msgs, setMsgs] = useState<Msg[]>([])
-  const [aba, setAba] = useState<'abertas' | 'naolidas' | 'resolvidas'>('abertas')
+  const [aba, setAba] = useState<'abertas' | 'naolidas' | 'resolvidas' | 'arquivadas'>('abertas')
   const [busca, setBusca] = useState('')
   const [reagindo, setReagindo] = useState<string | null>(null) // mensagem com a lista de emojis aberta
   const [novaConv, setNovaConv] = useState<{ numero: string; nome: string; conn: string; erro: string; abrindo: boolean } | null>(null)
@@ -348,6 +348,10 @@ export default function AtendimentoPage() {
   const [menuAberto, setMenuAberto] = useState(false)
   const fim = useRef<HTMLDivElement>(null)
   const filaEnvio = useRef<Promise<void>>(Promise.resolve())
+  // Arquivar (clique direito ou toque longo numa conversa): sai das abas normais e fica em "Arquivadas"
+  const [menuCtx, setMenuCtx] = useState<{ x: number; y: number; id: string; arq: boolean } | null>(null)
+  const lpTimer = useRef<any>(null)
+  const lpFeito = useRef(false)
   const [modoSel, setModoSel] = useState(false)
   const [marcadas, setMarcadas] = useState<Record<string, boolean>>({})
   const [destino, setDestino] = useState('__')
@@ -1068,12 +1072,33 @@ export default function AtendimentoPage() {
     } catch (e) { setErro('Sem conexão. Tente de novo.'); await carregarConvs() }
   }
   // Acoes em massa: vale so para as conversas que estao na lista (e marcadas) neste momento
-  async function acaoMassa(tipo: 'finalizar' | 'reabrir' | 'transferir') {
+  async function arquivarConversas(ids: string[], valor: boolean) {
+    if (!ids.length) return
+    setMenuCtx(null)
+    // Na tela ja some/aparece na hora; se o servidor recusar, volta como estava
+    setConvs(function(l) { return l.map(function(c) { return ids.indexOf(c.id) >= 0 ? { ...c, arquivada: valor } : c }) })
+    if (valor && sel && ids.indexOf(sel) >= 0) setSel(null)
+    const r = await supabase.rpc('wa_set_arquivada_many', { p_convs: ids, p_val: valor })
+    if (r.error) { setErro('Não foi possível ' + (valor ? 'arquivar' : 'tirar dos arquivados') + ': ' + r.error.message); await carregarConvs() }
+  }
+  function abrirMenuConv(x: number, y: number, c: Conv) {
+    const w = typeof window !== 'undefined' ? window.innerWidth : 400
+    const h = typeof window !== 'undefined' ? window.innerHeight : 800
+    setMenuCtx({ x: Math.max(8, Math.min(x, w - 220)), y: Math.max(8, Math.min(y, h - 70)), id: c.id, arq: !!c.arquivada })
+  }
+
+  async function acaoMassa(tipo: 'finalizar' | 'reabrir' | 'transferir' | 'arquivar' | 'desarquivar') {
     const ids = lista.filter(function(c) { return marcadas[c.id] }).map(function(c) { return c.id })
     if (ids.length === 0 || acaoRodando) return
     const n = ids.length
     const plural = n === 1 ? 'conversa' : 'conversas'
     let pergunta = ''
+    if (tipo === 'arquivar' || tipo === 'desarquivar') {
+      if (!window.confirm((tipo === 'arquivar' ? 'Arquivar ' : 'Tirar dos arquivados ') + n + ' ' + plural + '?')) return
+      await arquivarConversas(ids, tipo === 'arquivar')
+      setMarcadas({}); setModoSel(false)
+      return
+    }
     if (tipo === 'finalizar') pergunta = 'Finalizar ' + n + ' ' + plural + '?'
     else if (tipo === 'reabrir') pergunta = 'Reabrir ' + n + ' ' + plural + '?'
     else {
@@ -1165,7 +1190,11 @@ export default function AtendimentoPage() {
   const lista = useMemo(function() {
     return buscaAtiva ? achadas.map(function(a) { return convs.find(function(c) { return c.id === a.id }) || a }) : convs.filter(function(c) {
       if (canalDaConv(c) !== canal) return false
-      if (aba === 'naolidas') {
+      // Arquivadas ficam so na aba Arquivadas (finalizadas ou nao); nas outras abas nao aparecem
+      if ((aba === 'arquivadas') !== !!c.arquivada) return false
+      if (aba === 'arquivadas') {
+        // sem mais filtros
+      } else if (aba === 'naolidas') {
         // Nao lidas: todas as conversas abertas com mensagem nova, de qualquer atendente (que voce pode ver)
         if (c.status === 'resolvida' || !(c.unread > 0)) return false
       } else {
@@ -1178,20 +1207,26 @@ export default function AtendimentoPage() {
       return nomeDe(c).toLowerCase().indexOf(q) >= 0 || c.wa_id.indexOf(q.replace(/\D/g, '') || '§') >= 0 || (c.profile_label || '').toLowerCase().indexOf(q) >= 0
     })
   }, [buscaAtiva, achadas, convs, canal, aba, filtro, busca, iaGeral, iaRecup])
-  const naoLidasCanal = function(k: Canal) { return convs.reduce(function(n, c) { return n + (canalDaConv(c) === k && c.status !== 'resolvida' ? c.unread : 0) }, 0) }
-  const abertasCanal = function(k: Canal) { return convs.filter(function(c) { return canalDaConv(c) === k && c.status !== 'resolvida' }).length }
-  const totalNaoLidas = convs.reduce(function(n, c) { return n + (c.status !== 'resolvida' ? c.unread : 0) }, 0)
+  const naoLidasCanal = function(k: Canal) { return convs.reduce(function(n, c) { return n + (canalDaConv(c) === k && c.status !== 'resolvida' && !c.arquivada ? c.unread : 0) }, 0) }
+  const abertasCanal = function(k: Canal) { return convs.filter(function(c) { return canalDaConv(c) === k && c.status !== 'resolvida' && !c.arquivada }).length }
+  const totalNaoLidas = convs.reduce(function(n, c) { return n + (c.status !== 'resolvida' && !c.arquivada ? c.unread : 0) }, 0)
 
   // ===== Velocidade no celular =====
   // Digitar uma letra refaz a tela inteira. Para a lista de conversas e as mensagens nao serem redesenhadas a cada letra,
   // elas ficam guardadas (useMemo) e so se refazem quando os dados delas mudam. Os botoes chamam as funcoes mais novas por aqui.
   const hnd = useRef<any>({})
-  hnd.current = { abrir: abrir, marcarNaoLida: marcarNaoLida, reagir: reagir, reenviar: reenviar }
+  hnd.current = { abrir: abrir, marcarNaoLida: marcarNaoLida, reagir: reagir, reenviar: reenviar, abrirMenuConv: abrirMenuConv }
   const listaJSX = useMemo(function() {
     return lista.map(function(c) {
               const on = c.id === sel
               return (
-                <div key={c.id} className={'at-item' + (on ? ' at-on' : '')} onClick={function() { if (modoSel) setMarcadas(function(m) { const n = { ...m }; if (n[c.id]) delete n[c.id]; else n[c.id] = true; return n }); else { if (buscaAtiva && canalDaConv(c) !== canal) setCanal(canalDaConv(c)); hnd.current.abrir(c) } }} style={{ display: 'flex', gap: 12, padding: '12px 14px', cursor: 'pointer', borderBottom: '1px solid var(--border)', background: modoSel && marcadas[c.id] ? 'rgba(22,163,74,0.10)' : undefined, alignItems: modoSel ? 'center' : undefined }}>
+                <div key={c.id} className={'at-item' + (on ? ' at-on' : '')}
+                  onContextMenu={function(e) { e.preventDefault(); hnd.current.abrirMenuConv(e.clientX, e.clientY, c) }}
+                  onTouchStart={function(e) { lpFeito.current = false; const t = e.touches[0]; const x = t.clientX, y = t.clientY; clearTimeout(lpTimer.current); lpTimer.current = setTimeout(function() { lpFeito.current = true; hnd.current.abrirMenuConv(x, y, c) }, 550) }}
+                  onTouchMove={function() { clearTimeout(lpTimer.current) }}
+                  onTouchEnd={function() { clearTimeout(lpTimer.current) }}
+                  onTouchCancel={function() { clearTimeout(lpTimer.current) }}
+                  onClick={function() { if (lpFeito.current) { lpFeito.current = false; return } if (modoSel) setMarcadas(function(m) { const n = { ...m }; if (n[c.id]) delete n[c.id]; else n[c.id] = true; return n }); else { if (buscaAtiva && canalDaConv(c) !== canal) setCanal(canalDaConv(c)); hnd.current.abrir(c) } }} style={{ display: 'flex', gap: 12, padding: '12px 14px', cursor: 'pointer', borderBottom: '1px solid var(--border)', background: modoSel && marcadas[c.id] ? 'rgba(22,163,74,0.10)' : undefined, alignItems: modoSel ? 'center' : undefined }}>
                   {modoSel && <input type="checkbox" readOnly checked={!!marcadas[c.id]} style={{ width: 18, height: 18, flexShrink: 0, pointerEvents: 'none' }} />}
                   <Avatar c={c} size={44} />
                   <div style={{ flex: 1, minWidth: 0 }}>
@@ -1306,6 +1341,15 @@ export default function AtendimentoPage() {
           <img src={foto} alt="Imagem" onClick={function(e) { e.stopPropagation() }} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: 8 }} />
         </div>
       )}
+      {menuCtx && (
+        <div onClick={function() { setMenuCtx(null) }} onContextMenu={function(e) { e.preventDefault(); setMenuCtx(null) }} style={{ position: 'fixed', inset: 0, zIndex: 9999 }}>
+          <div onClick={function(e) { e.stopPropagation() }} style={{ position: 'fixed', left: menuCtx.x, top: menuCtx.y, minWidth: 200, background: 'var(--surface)', border: '1px solid var(--border2)', borderRadius: 12, boxShadow: '0 10px 30px rgba(0,0,0,0.25)', padding: 6 }}>
+            <button onClick={function() { arquivarConversas([menuCtx.id], !menuCtx.arq) }} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', cursor: 'pointer', border: 0, background: 'transparent', color: 'var(--text)', fontWeight: 700, fontSize: 14, padding: '11px 12px', borderRadius: 8, textAlign: 'left' }}>
+              <span style={{ fontSize: 17 }}>📦</span>{menuCtx.arq ? 'Tirar dos arquivados' : 'Arquivar'}
+            </button>
+          </div>
+        </div>
+      )}
       <style>{`
         .at-wrap { flex: 1; min-height: 0; display: flex; }
         .at-list { width: 340px; flex-shrink: 0; border-right: 1px solid var(--border); display: flex; flex-direction: column; background: var(--surface); }
@@ -1351,6 +1395,8 @@ export default function AtendimentoPage() {
         .at-seg { display: flex; gap: 2px; padding: 3px; background: var(--surface2); border-radius: 11px; }
         .at-seg button { flex: 1; min-width: 0; cursor: pointer; border: 0; background: transparent; color: var(--muted2); border-radius: 8px; padding: 7px 6px; font-weight: 700; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-family: inherit; transition: background .15s, color .15s; }
         .at-seg button:hover { color: var(--text); }
+        .at-seg button.at-arq { flex: 0 0 auto; opacity: .75; padding: 7px 9px; }
+        .at-seg button.at-arq.on { flex: 1; opacity: 1; }
         .at-seg button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
         .at-seg .ti { font-size: 15px; }
         .at-n { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; font-size: 11px; font-weight: 800; background: #ef4444; color: #fff; box-sizing: border-box; }
@@ -1394,7 +1440,7 @@ export default function AtendimentoPage() {
         [data-theme='dark'] .at-dia { background: #182229; color: #8696a0; }
         .at-sys { background: #fff5c4; color: #54656f; border-radius: 8px; padding: 6px 12px; box-shadow: 0 1px 1px rgba(11,20,26,0.13); }
         [data-theme='dark'] .at-sys { background: #1f2c34; color: #ffd279; }
-        .at-item { transition: background .15s; content-visibility: auto; contain-intrinsic-size: auto 84px; }
+        .at-item { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; transition: background .15s; content-visibility: auto; contain-intrinsic-size: auto 84px; }
         .at-item.at-on { background: rgba(22,163,74,0.10); }
         .at-item.at-on:hover { background: rgba(22,163,74,0.14); }
         .at-input { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border2); background: var(--surface2); color: var(--text); font-size: 14px; outline: none; font-family: inherit; transition: border-color .15s, box-shadow .15s; caret-color: #16a34a; }
@@ -1580,7 +1626,7 @@ export default function AtendimentoPage() {
             )}
             {(function() {
               // Estilo Unnichat: dois botoes fixos (Em espera / Minhas) + menu com as demais visoes (so admin)
-              const cont = function(k: string) { return convs.filter(function(c) { return canalDaConv(c) === canal && c.status !== 'resolvida' && (k === 'todas' ? true : k === 'sem' ? !c.assigned_to : c.assigned_to === k) }).length }
+              const cont = function(k: string) { return convs.filter(function(c) { return canalDaConv(c) === canal && c.status !== 'resolvida' && !c.arquivada && (k === 'todas' ? true : k === 'sem' ? !c.assigned_to : c.assigned_to === k) }).length }
               const nomeFiltro = function(k: string) { return k === 'todas' ? 'Todas' : k === meuId ? 'Minhas' : primeiroNome(k) }
               const emEspera = filtro === 'sem'
               const botao = function(on: boolean): React.CSSProperties { return { cursor: 'pointer', border: '1px solid ' + (on ? '#16a34a' : 'var(--border2)'), borderRadius: 10, padding: '8px 6px', fontWeight: 700, fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', background: on ? 'rgba(22,163,74,0.10)' : 'var(--surface)', color: on ? '#15803d' : 'var(--muted2)', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 } }
@@ -1613,12 +1659,17 @@ export default function AtendimentoPage() {
               <div className="at-seg" style={{ flex: 1 }}>
               {(['abertas', 'naolidas', 'resolvidas'] as const).map(function(a) {
                 const on = aba === a
-                const qtdNaoLidas = convs.filter(function(c) { return canalDaConv(c) === canal && c.status !== 'resolvida' && c.unread > 0 }).length
+                const qtdNaoLidas = convs.filter(function(c) { return canalDaConv(c) === canal && c.status !== 'resolvida' && !c.arquivada && c.unread > 0 }).length
                 return <button key={a} className={on ? 'on' : ''} onClick={function() { setAba(a) }}>
                   {a === 'abertas' ? 'Abertas' : a === 'resolvidas' ? 'Finalizadas' : 'Não lidas'}
                   {a === 'naolidas' && qtdNaoLidas > 0 && <span className="at-n">{qtdNaoLidas}</span>}
                 </button>
               })}
+              {/* Arquivadas: discreta, ao lado de Finalizadas. Mostra so o icone; ao abrir mostra o nome. */}
+              <button className={'at-arq' + (aba === 'arquivadas' ? ' on' : '')} title="Arquivadas" aria-label="Arquivadas" onClick={function() { setAba('arquivadas') }}>
+                📦{aba === 'arquivadas' ? ' Arquivadas' : ''}
+                {aba !== 'arquivadas' && (function() { const q = convs.filter(function(c) { return canalDaConv(c) === canal && c.arquivada && c.unread > 0 }).length; return q > 0 ? <span className="at-n">{q}</span> : null })()}
+              </button>
               </div>
               {lista.length > 0 && (function() {
                 const n = lista.filter(function(c) { return marcadas[c.id] }).length
@@ -1647,6 +1698,7 @@ export default function AtendimentoPage() {
                     {aba === 'resolvidas'
                       ? <button disabled={off} onClick={function() { acaoMassa('reabrir') }} style={btn('#1f7a5a', off)}>↩ Reabrir</button>
                       : <button disabled={off} onClick={function() { acaoMassa('finalizar') }} style={btn('#16a34a', off)}>✓ Finalizar</button>}
+                    <button disabled={off} onClick={function() { acaoMassa(aba === 'arquivadas' ? 'desarquivar' : 'arquivar') }} style={btn('#64748b', off)}>{aba === 'arquivadas' ? '📦 Desarquivar' : '📦 Arquivar'}</button>
                   </div>
                   {isAdmin && (
                     <div style={{ display: 'flex', gap: 6 }}>
