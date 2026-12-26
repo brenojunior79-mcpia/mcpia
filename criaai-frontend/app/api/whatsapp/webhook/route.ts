@@ -4,7 +4,7 @@ import { abertoAgora, normalizar } from '@/lib/waHours'
 import { aplicaNome, casaPalavra } from '@/lib/waFlows'
 import { primeiroNome } from '@/lib/waBroadcast'
 import { tratarIA, estadoAgendaIA, registrarDisparoNaConversa } from '@/lib/waIA'
-import { tratarMensagemSequencias } from '@/lib/waSeq'
+import { pararFluxosPorAtendente, tratarMensagemSequencias } from '@/lib/waSeq'
 import { motivoDoPedido } from '@/lib/juniorReembolso'
 import { passarPedidoParaBreno } from '@/lib/waReembolsoAuto'
 
@@ -195,9 +195,10 @@ export async function POST(req: NextRequest) {
               if (out?.conversation_id && out?.message_id) {
                 // A mensagem do disparo que a pessoa recebeu aparece na conversa (mesmo com o assistente desligado)
                 await registrarDisparoNaConversa(admin, out.conversation_id, String(m.from))
-                if (await reembolsoParaBreno(admin, d, out.conversation_id)) continue
+                // Foi para o Breno: o fluxo que ainda ia mandar mensagem para ela tambem para (nada e enviado, e o Junior nao volta sozinho)
+                if (await reembolsoParaBreno(admin, d, out.conversation_id)) { await pararFluxosPorAtendente(admin, { waId: String(m.from), connectionId: connId }); continue }
                 // Fluxo do construtor iniciado por palavra: ele responde (o assistente nao responde esta mensagem)
-                const iniciou = await tratarMensagemSequencias(admin, { convId: out.conversation_id, waId: String(m.from), msgId: String(m.id), tipo: d.type, texto: d.type === 'text' ? String(d.body || '') : '', nome: name, connectionId: connId })
+                const iniciou = await tratarMensagemSequencias(admin, { convId: out.conversation_id, waId: String(m.from), msgId: String(m.id), tipo: d.type, texto: d.type === 'text' ? String(d.body || '') : '', legenda: d.type === 'image' ? String(d.body || '') : '', nome: name, connectionId: connId })
                 if (!iniciou) await tratarIA(admin, out.conversation_id, String(m.from), out.message_id, d.type, name)
               }
             }

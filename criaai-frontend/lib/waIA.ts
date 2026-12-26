@@ -1,6 +1,7 @@
 // Assistente de IA (Junior) dentro das conversas do WhatsApp (suporte e recuperacao).
 // So responde nas conversas em que o ADMIN ligou o assistente (wa_conversations.ia_ativa) ou quando ele ligou para todas (wa_ia_config.geral).
 import { responderJunior } from '@/lib/iaJunior'
+import { boasVindasAntes, ehDoFluxoAdiantado, regraAposCompra, soPerguntaADuvida, type AposCompra } from '@/lib/waAposCompra'
 import { transcrever } from '@/lib/transcricao'
 import { blocoAnunciosDoAluno } from '@/lib/juniorCampanhas'
 import { blocoPerfilPessoa } from '@/lib/juniorPerfil'
@@ -527,7 +528,8 @@ async function emRecuperacaoBlack(admin: any, waId: string): Promise<boolean> {
   } catch (e) { return false }
 }
 
-export async function tratarIA(admin: any, convId: string, waId: string, msgId: string, tipo: string, nomeContato: string | null): Promise<boolean> {
+// aposCompra: a pessoa acabou de comprar, escreveu antes do fluxo e a boas-vindas dele acabou de sair (lib/waAposCompra.ts)
+export async function tratarIA(admin: any, convId: string, waId: string, msgId: string, tipo: string, nomeContato: string | null, aposCompra?: AposCompra): Promise<boolean> {
   try {
     const cv = await admin.from('wa_conversations').select('id, ia_ativa, ia_humano, ia_ativada_em, connection_id, profile_id, name').eq('id', convId).maybeSingle()
     const conv: any = cv.data
@@ -561,7 +563,8 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     await registrarDisparoNaConversa(admin, convId, waId)
     const recuperacaoBlack = await emRecuperacaoBlack(admin, waId)
     const hist = await admin.from('wa_messages').select('id, wa_message_id, direction, type, body, created_at, media_path, mime, sent_by').eq('conversation_id', convId).order('created_at', { ascending: false }).limit(300)
-    const linhas: any[] = (hist.data || []).slice().reverse()
+    let linhas: any[] = (hist.data || []).slice().reverse()
+    if (aposCompra) linhas = boasVindasAntes(linhas, aposCompra.desde)
     if (linhas.length === 0) return true
     // Se ja chegou mensagem mais nova, ela mesma sera respondida (com a conversa completa)
     const ultimaIn = [...linhas].reverse().find(function(m) { return m.direction === 'in' })
@@ -644,7 +647,7 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     }
     // QUEBRA DO VAI E VEM DE CORTESIAS (ordem do Breno): a pessoa manda so "Amem", "Boa noite", "obrigado"... e o assistente ja tinha respondido
     // com uma cortesia curta ("Amem!", "Boa noite!") nas ultimas 12h: nao responde de novo (senao os dois ficam repetindo para sempre).
-    if (tipo === 'text') {
+    if (tipo === 'text' && !aposCompra) {
       const corpoC = String((ultimaIn as any).body || '')
       if (soAgradecimento(corpoC) || soSaudacao(corpoC)) {
         const ultC = [...linhas].reverse().find(function(m) { return m.direction === 'out' && m.type !== 'system' && m.type !== 'template' && String(m.body || '').trim() })
@@ -652,7 +655,7 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
       }
     }
     // So agradeceu/se despediu e o assistente ja tinha encerrado (a ultima mensagem dele nao era uma pergunta): nao responde de novo
-    if (tipo === 'text' && soAgradecimento(String((ultimaIn as any).body || ''))) {
+    if (tipo === 'text' && !aposCompra && soAgradecimento(String((ultimaIn as any).body || ''))) {
       // (avisos do sistema, como "O fluxo passou a conversa para o Junior", nao contam como fala do assistente)
       const ultimaOut = [...linhas].reverse().find(function(m) { return m.direction === 'out' && m.type !== 'system' && m.type !== 'template' && !String(m.body || '').startsWith('Olá! 👋 Nosso atendimento') && String(m.body || '').trim() })
       // Exceto quando a pergunta final da Estrutura Express ainda nao saiu nesta conversa e o assistente ainda nao se despediu:
@@ -898,6 +901,7 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
       for (let i = linhas.length - 1; i >= 0; i--) { if (linhas[i].type === 'system' && String(linhas[i].body || '') === MARCA_FLUXO_IA) { iMarca = i; break } }
       if (iMarca >= 0 && !linhas.slice(iMarca + 1).some(function(m) { return m.direction === 'out' && m.type !== 'system' })) system = system + '\n\n' + REGRA_SEM_SAUDACAO
     }
+    if (aposCompra) system = system + '\n\n' + regraAposCompra(aposCompra)
     // Ja falamos com a pessoa hoje (equipe ou Junior): nada de nova saudacao
     if (jaFalouHoje(linhas)) system = system + '\n\n# JA CONVERSAMOS HOJE\nA equipe ou voce ja mandou mensagem para esta pessoa HOJE. NAO cumprimente de novo (nada de "Bom dia", "Boa tarde", "Oi", "A paz do Senhor"). Responda direto ao que ela disse.'
 
@@ -1305,6 +1309,8 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
       if (!texto) { await avisarFalha(admin, convId, 'texto vazio apos marca express'); return true }
     }
 
+    // Acabou de comprar, pediu ajuda e nunca entrou na conta: o que falta e entrar (nada de "qual e a sua duvida?")
+    if (aposCompra && conv.profile_id && entrou === false && !passaParaHumano && soPerguntaADuvida(texto)) texto = CONTA_PRONTA
     texto = prepararRespostaPix(texto, ehAluna || recuperacaoBlack)
     if (jaFalou) texto = tirarNomeDaResposta(texto, primeiro)
     else texto = colocarNomeNaPrimeira(texto, primeiro)
@@ -1375,19 +1381,20 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
 
 // Quando o admin LIGA o assistente numa conversa: responde a ultima mensagem da pessoa, se ela ainda esta sem resposta
 // (a ultima mensagem da conversa e dela) e a janela de 24h do WhatsApp ainda esta aberta. Devolve true se pediu a resposta.
-export async function responderUltimaPendente(admin: any, convId: string): Promise<boolean> {
+// aposCompra: as boas-vindas que o fluxo mandou depois de ela escrever nao contam como resposta.
+export async function responderUltimaPendente(admin: any, convId: string, aposCompra?: AposCompra): Promise<boolean> {
   try {
     const [cv, ult] = await Promise.all([
       admin.from('wa_conversations').select('id, wa_id, name').eq('id', convId).maybeSingle(),
-      admin.from('wa_messages').select('id, direction, type, body, created_at').eq('conversation_id', convId).neq('type', 'system').order('created_at', { ascending: false }).limit(6),
+      admin.from('wa_messages').select('id, direction, type, body, created_at, sent_by').eq('conversation_id', convId).neq('type', 'system').order('created_at', { ascending: false }).limit(aposCompra ? 20 : 6),
     ])
     const c: any = cv.data
-    const m: any = ((ult.data || []) as any[]).filter(function(x: any) { return !(x.direction === 'out' && String(x.body || '').startsWith('Olá! 👋 Nosso atendimento')) })[0]
+    const m: any = ((ult.data || []) as any[]).filter(function(x: any) { return !(x.direction === 'out' && String(x.body || '').startsWith('Olá! 👋 Nosso atendimento')) && !(aposCompra && ehDoFluxoAdiantado(x, aposCompra.desde)) })[0]
     // (avisos do sistema, como "O fluxo passou a conversa para o Junior", nao contam: a ultima mensagem de verdade e que importa)
     if (!c || !c.wa_id || !m || m.direction !== 'in') return false
     // Fora da janela de 24h o WhatsApp nao deixa mandar texto livre
     if (Date.now() - new Date(m.created_at).getTime() > 23.5 * 3600 * 1000) return false
-    await tratarIA(admin, convId, String(c.wa_id), String(m.id), String(m.type || 'text'), c.name || null)
+    await tratarIA(admin, convId, String(c.wa_id), String(m.id), String(m.type || 'text'), c.name || null, aposCompra)
     return true
   } catch (e) {
     console.error('[wa-ia] responderUltimaPendente:', e)

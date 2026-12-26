@@ -6,6 +6,7 @@ import { casaPalavra, aplicaNome } from '@/lib/waFlows'
 import { classificar } from '@/lib/waMedia'
 import { EVENTOS, type Metodo } from '@/lib/waAutoTipos'
 import { responderUltimaPendente, MARCA_FLUXO_IA } from '@/lib/waIA'
+import { ESPERA_JUNTAR_MS, falaAposCompra, passoDaAbertura, passoDepoisDaAbertura } from '@/lib/waAposCompra'
 import { COMPRA, LIMITE, lerEvento, passaFiltro, enviar, textoDoModelo, jaPagou } from '@/lib/waAuto'
 import { MAX_ATRASO_S, MAX_ITENS, MAX_PAUSA_S, ehEnvio, expandirPassos, lePos, segundosDoAtraso, type ItemMsg, type PassoSeq, type Sequencia, type Unidade } from '@/lib/waSeqTipos'
 
@@ -228,27 +229,74 @@ export async function retomarPorResposta(admin: any, p: { waId: string; connecti
 // Enquanto a pessoa esta dentro de um fluxo que ainda vai chegar nesse bloco (esperas, textos de boas-vindas...), o Junior NAO responde
 // (senao a boas-vindas sai repetida: uma dele e outra do fluxo). Vale mesmo com o assistente ligado para todas as conversas.
 // Fluxo parado ha mais de 6 horas nao segura o Junior (para nunca deixar a pessoa sem resposta).
-async function fluxoVaiPassarParaIA(admin: any, p: { waId: string; connectionId: string | null }): Promise<boolean> {
+// Excecao: quem ACABOU DE COMPRAR e escreve antes de o fluxo falar nao espera (adiantarAposCompra, logo abaixo).
+type FluxoAteIA = { run: any; passos: PassoSeq[] }
+async function fluxosQueVaoPassarParaIA(admin: any, p: { waId: string; connectionId: string | null }): Promise<FluxoAteIA[]> {
+  const out: FluxoAteIA[] = []
   try {
-    if (!p.connectionId) return false
+    if (!p.connectionId) return out
     const sq = await admin.from('wa_sequencias').select('id, steps').eq('connection_id', p.connectionId).limit(100)
     const lista: any[] = sq.data || []
-    if (lista.length === 0) return false
-    const porId: Record<string, any[]> = {}
+    if (lista.length === 0) return out
+    const porId: Record<string, PassoSeq[]> = {}
     for (const x of lista) porId[x.id] = expandirPassos(Array.isArray(x.steps) ? x.steps : [])
-    const q = await admin.from('wa_seq_runs').select('seq_id, step_index, data').in('seq_id', Object.keys(porId)).in('wa_id', variantes(p.waId)).eq('status', 'ativo').eq('is_test', false).gte('created_at', new Date(Date.now() - 6 * 3600 * 1000).toISOString()).limit(20)
+    const q = await admin.from('wa_seq_runs').select('id, seq_id, step_index, event_type, data').in('seq_id', Object.keys(porId)).in('wa_id', variantes(p.waId)).eq('status', 'ativo').eq('is_test', false).gte('created_at', new Date(Date.now() - 6 * 3600 * 1000).toISOString()).limit(20)
     for (const r of (q.data || []) as any[]) {
       const passos = porId[r.seq_id] || []
-      if (passos.slice(Number(r.step_index) || 0).some(function(s: any) { return s && s.tipo === 'ia' })) return true
+      if (passos.slice(Number(r.step_index) || 0).some(function(s) { return s && s.tipo === 'ia' })) out.push({ run: r, passos })
     }
   } catch (e) { console.error('[wa-seq] fluxo ate a IA:', e) }
-  return false
+  return out
+}
+
+// Quem acabou de comprar escreveu enquanto o fluxo da compra ainda esperava para falar (lib/waAposCompra.ts): as boas-vindas saem na hora,
+// sem o "Esta ai?", e a duvida dela e respondida pelo Junior. "Sim", "Ok" e comprovante continuam esperando o fluxo.
+// Nao adianta se alguem da equipe esta cuidando da conversa (o assistente esta desligado nela ou um atendente escreveu nas ultimas 2 horas).
+async function adiantarAposCompra(admin: any, p: { convId: string; tipo: string; texto: string }, f: FluxoAteIA): Promise<void> {
+  try {
+    if (COMPRA.indexOf(String(f.run.event_type)) < 0) return
+    const fala = falaAposCompra(p.tipo, p.texto)
+    if (fala === 'simples') return
+    const duvida = fala === 'duvida'
+    // O motor pode estar mexendo neste fluxo bem agora (claimed_at): tenta de novo em seguida
+    for (let vez = 0; vez < 4; vez++) {
+      if (vez > 0) await new Promise(function(ok) { setTimeout(ok, 1500) })
+      const q = await admin.from('wa_seq_runs').select('step_index, data').eq('id', f.run.id).eq('status', 'ativo').maybeSingle()
+      const r: any = q.data
+      if (!r) return
+      const d: any = r.data || {}
+      if (d.adiantado_em) {
+        // Ja adiantado por outra mensagem dela: se agora veio uma duvida, o Junior precisa responder
+        if (duvida && d.duvida !== true) await admin.from('wa_seq_runs').update({ data: { ...d, duvida: true } }).eq('id', f.run.id).eq('status', 'ativo')
+        return
+      }
+      const abertura = passoDaAbertura(f.passos, Number(r.step_index) || 0)
+      if (abertura === null) return
+      if (vez === 0) {
+        const [cv, eq] = await Promise.all([
+          admin.from('wa_conversations').select('ia_humano').eq('id', p.convId).maybeSingle(),
+          admin.from('wa_messages').select('id').eq('conversation_id', p.convId).eq('direction', 'out').not('sent_by', 'is', null).gte('created_at', new Date(Date.now() - 2 * 3600 * 1000).toISOString()).limit(1),
+        ])
+        if ((cv.data as any)?.ia_humano || (eq.data || []).length > 0) return
+      }
+      const agora = Date.now()
+      const u = await admin.from('wa_seq_runs').update({
+        data: { ...d, adiantado_em: new Date(agora).toISOString(), abertura, duvida }, step_index: abertura,
+        next_run_at: new Date(agora + ESPERA_JUNTAR_MS).toISOString(), updated_at: new Date(agora).toISOString(),
+      }).eq('id', f.run.id).eq('status', 'ativo').is('claimed_at', null).is('data->>adiantado_em', null).select('id')
+      if (u.data && u.data.length > 0) return
+    }
+  } catch (e) { console.error('[wa-seq] adiantar apos a compra:', e) }
 }
 
 // Mensagem recebida: primeiro retoma quem esperava a resposta; senao, ve se a palavra inicia um fluxo. true = o fluxo cuida desta mensagem (o assistente nao responde).
-export async function tratarMensagemSequencias(admin: any, p: { convId: string; waId: string; msgId: string; tipo: string; texto: string; nome: string | null; connectionId: string | null }): Promise<boolean> {
+export async function tratarMensagemSequencias(admin: any, p: { convId: string; waId: string; msgId: string; tipo: string; texto: string; legenda?: string; nome: string | null; connectionId: string | null }): Promise<boolean> {
   if ((await retomarPorResposta(admin, { waId: p.waId, connectionId: p.connectionId })) > 0) return true
-  if (await fluxoVaiPassarParaIA(admin, { waId: p.waId, connectionId: p.connectionId })) return true
+  const ateIA = await fluxosQueVaoPassarParaIA(admin, { waId: p.waId, connectionId: p.connectionId })
+  if (ateIA.length > 0) {
+    for (const f of ateIA) await adiantarAposCompra(admin, { convId: p.convId, tipo: p.tipo, texto: p.texto || p.legenda || '' }, f)
+    return true
+  }
   if (p.tipo !== 'text') return false
   return iniciarPorPalavra(admin, { convId: p.convId, waId: p.waId, msgId: p.msgId, texto: p.texto, nome: p.nome, connectionId: p.connectionId })
 }
@@ -437,12 +485,20 @@ export async function processarSequencias(admin: any, token: string): Promise<{ 
     const steps: PassoSeq[] = expandirPassos(Array.isArray(run.data?.steps_override) ? run.data.steps_override : (Array.isArray(sq.steps) ? sq.steps : []))
     let idx: number = run.step_index
     let parou = false
+    let naoSairam: string[] = [] // textos pulados porque a pessoa acabou de comprar e ja perguntou algo (lib/waAposCompra.ts)
     while (idx < steps.length) {
       const s = steps[idx]
       // Antes de cada envio: se um atendente parou o fluxo nesse meio-tempo, nao manda mais nada
       if (s.tipo !== 'atraso' && s.tipo !== 'resposta' && !run.is_test) {
-        const vivo = await admin.from('wa_seq_runs').select('status').eq('id', run.id).maybeSingle()
+        const vivo = await admin.from('wa_seq_runs').select('status, data').eq('id', run.id).maybeSingle()
         if (!vivo.data || (vivo.data as any).status !== 'ativo') { parou = true; break }
+        run.data = (vivo.data as any).data || run.data // ela pode ter escrito uma duvida neste meio-tempo
+      }
+      const pulo = passoDepoisDaAbertura(steps, idx, run.data)
+      if (pulo !== idx) {
+        naoSairam = steps.slice(idx, pulo).map(function(x) { return x.tipo === 'texto' ? aplicaNome(x.texto, primeiroNome(run.name)).trim() : '' }).filter(Boolean)
+        idx = pulo
+        continue
       }
       if (s.tipo === 'atraso') {
         const seg = Math.max(1, segundosDoAtraso(s))
@@ -464,7 +520,9 @@ export async function processarSequencias(admin: any, token: string): Promise<{ 
         try {
           await admin.from('wa_conversations').update({ ia_ativa: true, ia_humano: false }).eq('id', conv.id)
           await admin.from('wa_messages').insert({ conversation_id: conv.id, direction: 'out', type: 'system', body: MARCA_FLUXO_IA, status: 'sent', sent_by: null, created_at: new Date().toISOString() })
-          await responderUltimaPendente(admin, conv.id)
+          // O fluxo ja deixou de segurar o Junior: o que ela escrever enquanto ele pensa e respondido (antes essa mensagem se perdia)
+          await admin.from('wa_seq_runs').update({ step_index: idx + 1 }).eq('id', run.id).eq('status', 'ativo')
+          await responderUltimaPendente(admin, conv.id, run.data?.adiantado_em && run.data?.duvida === true ? { desde: String(run.data.adiantado_em), naoSairam } : undefined)
         } catch (e) { console.error('[wa-seq] transferir para IA:', e) }
         await fim('concluido', null, { step_index: idx + 1 })
         parou = true
