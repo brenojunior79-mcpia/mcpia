@@ -1353,6 +1353,8 @@ export default function AtendimentoPage() {
       <style>{`
         .at-wrap { flex: 1; min-height: 0; display: flex; }
         .at-list { width: 340px; flex-shrink: 0; border-right: 1px solid var(--border); display: flex; flex-direction: column; background: var(--surface); }
+        /* Lista mais larga no computador (pedido do Breno, 26/12/2026); em tela menor fica como era, para nao apertar a conversa */
+        @media (min-width: 1200px) { .at-list { width: 400px; } }
         .at-chat { flex: 1; min-width: 0; display: flex; flex-direction: column; }
         .at-back { display: none; }
         .at-head { padding: 10px 14px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -1361,7 +1363,8 @@ export default function AtendimentoPage() {
         .at-head-acoes > * { flex: 0 0 auto; }
         /* Computador: botoes sempre inteiros e lado a lado, sem barra de arrastar (pedido do Breno, 16/12/2026).
            Ficam logo depois do nome (nao colados na borda direita, que cortava o Finalizar). Se nao couberem, descem juntos para a linha de baixo. */
-        @media (min-width: 761px) { .at-head-info { flex: 0 1 auto; max-width: 420px; } }
+        @media (min-width: 761px) { .at-head-info { flex: 0 1 auto; max-width: 380px; } }
+        @media (min-width: 1400px) and (max-width: 1535px) { .at-head-info { max-width: 300px; } }
         .at-head-sub { font-size: 12px; color: var(--muted2); line-height: 1.45; }
         @media (max-width: 760px) { .at-head-acoes { flex: 1 1 100%; padding-left: 0; } .at-head-acoes > * { flex: 0 0 auto; } }
         .at-item:hover { background: var(--surface2); }
