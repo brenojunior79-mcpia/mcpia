@@ -404,7 +404,7 @@ export default function VendasAutoPage() {
           <div>
             <div style={{ fontWeight: 700, fontSize: 14, color: '#4ade80', marginBottom: 4 }}>Dica do MCP.IA</div>
             <p style={{ fontSize: 13, color: 'var(--muted2)', margin: 0, lineHeight: 1.6 }}>
-              Use o <strong style={{ color: 'var(--text)' }}>Criador de Criativos</strong> para gerar videos prontos para anunciar e o <strong style={{ color: 'var(--text)' }}>Criador de Site</strong> para criar sua pagina de captura. Tudo integrado!
+              Use a <strong style={{ color: 'var(--text)' }}>IA que gera Criativos</strong> para gerar videos prontos para anunciar e a <strong style={{ color: 'var(--text)' }}>IA que gera Site</strong> para criar sua pagina de captura. Tudo integrado!
             </p>
           </div>
         </div>

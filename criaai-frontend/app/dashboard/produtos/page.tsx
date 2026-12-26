@@ -437,7 +437,7 @@ export default function ProdutosAltaPage() {
           <div>
             <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>Dica importante</div>
             <p style={{ fontSize: 13, color: 'var(--muted2)', margin: 0, lineHeight: 1.6 }}>
-              Use o Criador de Criativos e o Gerador de Ebook do MCP.IA para criar seu material de divulgacao e vender muito mais rapido!
+              Use a IA que gera Criativos e a IA que gera Ebook da plataforma para criar seu material de divulgacao e vender muito mais rapido!
             </p>
           </div>
         </div>

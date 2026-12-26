@@ -203,7 +203,7 @@ export default function PaginasPage() {
 
   async function gerar() {
     if (!hasSubscription) {
-      if (novoSemPlano) { alert('O Gerador de Site está em atualização. Volte em breve.'); return }
+      if (novoSemPlano) { alert('A IA que gera Site está em atualização. Volte em breve.'); return }
       window.location.href = '/dashboard/planos'
       return
     }
@@ -240,7 +240,7 @@ export default function PaginasPage() {
         alert('Demorou mais que o normal. Veja em "Meus sites" se ele já apareceu antes de tentar de novo.')
         loadPages()
       } else if (data.requiresPlan) {
-        if (novoSemPlano) alert('O Gerador de Site está em atualização. Volte em breve.')
+        if (novoSemPlano) alert('A IA que gera Site está em atualização. Volte em breve.')
         else window.location.href = '/dashboard/planos'
       } else if (data.url) {
         setResult(data)
@@ -262,7 +262,7 @@ export default function PaginasPage() {
   return (
     <div className={styles.page}>
       <div className={styles.topbar}>
-        <div className={styles.title}>Criador de site</div>
+        <div className={styles.title}>IA que gera Site</div>
         <div className={styles.sub}>Crie paginas de alta conversao com IA em segundos</div>
       </div>
       <div style={{ margin: '0 24px 20px' }}>
@@ -270,7 +270,7 @@ export default function PaginasPage() {
           <div style={{ fontSize: 26, flexShrink: 0, lineHeight: 1 }}>🌐</div>
           <div>
             <div style={{ fontWeight: 800, fontSize: 15, color: 'var(--text)', marginBottom: 4 }}>Próximo passo: o seu site</div>
-            <div style={{ fontSize: 13.5, color: 'var(--muted2)', lineHeight: 1.6 }}>Depois de gerar o seu produto no <b>Gerador de Ebook</b>, agora você precisa gerar o <b>site</b> dele. É a página de vendas: o lugar onde a pessoa conhece o seu produto e compra. A IA monta tudo para você em poucos segundos.</div>
+            <div style={{ fontSize: 13.5, color: 'var(--muted2)', lineHeight: 1.6 }}>Depois de gerar o seu produto na <b>IA que gera Ebook</b>, agora você precisa gerar o <b>site</b> dele. É a página de vendas: o lugar onde a pessoa conhece o seu produto e compra. A IA monta tudo para você em poucos segundos.</div>
           </div>
         </div>
       </div>
@@ -303,7 +303,7 @@ export default function PaginasPage() {
       </div>
 
       {hasSubscription === false && novoSemPlano && (
-        <div style={{ margin: '0 24px 16px', padding: 16, borderRadius: 12, background: 'var(--surface2)', border: '1px solid var(--border)', fontSize: 14 }}>🔧 O Gerador de Site está em atualização. Volte em breve.</div>
+        <div style={{ margin: '0 24px 16px', padding: 16, borderRadius: 12, background: 'var(--surface2)', border: '1px solid var(--border)', fontSize: 14 }}>🔧 A IA que gera Site está em atualização. Volte em breve.</div>
       )}
       {hasSubscription === false && !novoSemPlano && (
         <div style={{ margin: '0 24px 16px', display: 'flex', gap: 12, padding: 16, borderRadius: 12, background: 'rgba(124,92,252,0.08)', border: '1px solid rgba(124,92,252,0.25)' }}>

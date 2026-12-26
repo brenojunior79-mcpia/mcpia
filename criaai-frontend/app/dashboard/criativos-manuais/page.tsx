@@ -202,7 +202,7 @@ export default function CriativosManuaisPage() {
               </div>
               <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 14, padding: '14px 16px', marginBottom: 10 }}>
                 <div style={{ flex: 'none', width: 30, height: 30, borderRadius: '50%', background: '#7c5cfc', color: '#fff', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>3</div>
-                <div><div style={{ fontWeight: 800, fontSize: 15, marginBottom: 2 }}>Deixe a IA fazer por você</div><div style={{ fontSize: 13.5, color: 'var(--muted2)', lineHeight: 1.45 }}>No <a href="/dashboard/criativo" style={{ color: '#7c5cfc', fontWeight: 700 }}>Gerador de Criativos</a> você gera vários criativos em minutos.</div></div>
+                <div><div style={{ fontWeight: 800, fontSize: 15, marginBottom: 2 }}>Deixe a IA fazer por você</div><div style={{ fontSize: 13.5, color: 'var(--muted2)', lineHeight: 1.45 }}>Na <a href="/dashboard/criativo" style={{ color: '#7c5cfc', fontWeight: 700 }}>IA que gera Criativos</a> você gera vários criativos em minutos.</div></div>
               </div>
               </div>
               <div style={{ position: 'relative', width: 260, maxWidth: '70%', margin: '0 auto' }}>

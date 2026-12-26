@@ -165,7 +165,7 @@ export async function POST(req: NextRequest) {
 
     const isAdmin = (profileData as any)?.is_admin === true
 
-    // O Gerador de Criativos esta temporariamente bloqueado so para admin.
+    // A IA que gera Criativos esta temporariamente bloqueada so para admin.
     // Quando for reaberto pros alunos, remova esse bloco e descomente a checagem de plano/creditos abaixo.
     if (!isAdmin) {
       return NextResponse.json({ error: 'Este recurso esta em atualizacao no momento.', moduleLocked: true }, { status: 403 })

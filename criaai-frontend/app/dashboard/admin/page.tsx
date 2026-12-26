@@ -209,7 +209,7 @@ export default function AdminPage() {
     if (!path) return 'Painel'
     const map: Record<string, string> = {
       '/dashboard': 'Painel', '/dashboard/chat': 'Assistente IA', '/dashboard/plataformas': 'Plataformas', '/dashboard/produtos': 'Produtos em Alta', '/dashboard/sazonais': 'Produtos Sazonais',
-      '/dashboard/ebook': 'Gerador de Ebook', '/dashboard/paginas': 'Gerador de Site', '/dashboard/criativo': 'Gerador de Criativos',
+      '/dashboard/ebook': 'IA que gera Ebook', '/dashboard/paginas': 'IA que gera Site', '/dashboard/criativo': 'IA que gera Criativos',
       '/dashboard/criativos-manuais': 'Criativos Manuais', '/dashboard/vendas': 'Vendendo no Automático', '/dashboard/anuncios': 'Gerenciador de Anúncios',
       '/dashboard/suporte': 'WhatsApp de Suporte', '/dashboard/aulas': 'Aulas ao Vivo', '/dashboard/planos': 'Planos', '/dashboard/creditos': 'Créditos',
     }

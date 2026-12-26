@@ -29,8 +29,8 @@ const AULAS: Record<string, Aula> = {
   '1155004367': { menu: 'Vendendo no Automatico', aula: 'aula 14 - Solicitando analise (restricao)', ordem: 51 },
   '1133467724': { menu: 'Vendendo no Automatico', aula: 'aula 15 - Entendendo as metricas', ordem: 52 },
   '1133467607': { menu: 'Vendendo no Automatico', aula: 'aula 16 - Colunas de metricas', ordem: 53 },
-  '1137788982': { menu: 'Gerador de Ebook / Estrutura Express', aula: 'cadastrar o produto na Kiwify', ordem: 70 },
-  '1137784536': { menu: 'Gerador de Site', aula: 'apos gerar o site, criar o video e colocar no site', ordem: 71 },
+  '1137788982': { menu: 'IA que gera Ebook / Estrutura Express', aula: 'cadastrar o produto na Kiwify', ordem: 70 },
+  '1137784536': { menu: 'IA que gera Site', aula: 'apos gerar o site, criar o video e colocar no site', ordem: 71 },
 }
 
 // Ordem do Passo 3 (Vendendo no Automatico) para achar a proxima aula
@@ -92,9 +92,9 @@ export async function fichaDoAluno(db: any, profileId: string, opts?: { temExpre
     // O que ja gerou na plataforma
     const nEb = Number(eb.count || 0); const nSp = Number(sp.count || 0); const nCg = Number(cg.count || 0)
     const ger: string[] = []
-    if (nEb) ger.push(nEb + ' e-book(s) no Gerador de Ebook (ultimo: "' + String((eb.data as any)?.[0]?.title || '').slice(0, 60) + '", ' + quando((eb.data as any)?.[0]?.created_at) + ')')
-    if (nSp) ger.push(nSp + ' site(s) no Gerador de Site (ultimo: "' + String((sp.data as any)?.[0]?.product_name || '').slice(0, 60) + '", ' + quando((sp.data as any)?.[0]?.created_at) + ')')
-    if (nCg) ger.push(nCg + ' video(s) no Gerador de Criativos (ultimo ' + quando((cg.data as any)?.[0]?.created_at) + ')')
+    if (nEb) ger.push(nEb + ' e-book(s) na IA que gera Ebook (ultimo: "' + String((eb.data as any)?.[0]?.title || '').slice(0, 60) + '", ' + quando((eb.data as any)?.[0]?.created_at) + ')')
+    if (nSp) ger.push(nSp + ' site(s) na IA que gera Site (ultimo: "' + String((sp.data as any)?.[0]?.product_name || '').slice(0, 60) + '", ' + quando((sp.data as any)?.[0]?.created_at) + ')')
+    if (nCg) ger.push(nCg + ' video(s) na IA que gera Criativos (ultimo ' + quando((cg.data as any)?.[0]?.created_at) + ')')
     linhas.push(ger.length ? '- Ja gerou: ' + ger.join('; ') + '.' : '- Ainda nao gerou e-book, site nem criativo com IA na plataforma.')
 
     // Facebook conectado no menu "Gerenciando seus anuncios"

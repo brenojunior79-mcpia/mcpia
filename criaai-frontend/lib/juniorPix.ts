@@ -419,7 +419,7 @@ export async function processarPixDaConversa(db: any, p: {
   const tipo = String(p.ultimaEntrada?.type || '')
   const corpo = String(p.ultimaEntrada?.body || '')
   // A venda deste Pix ja fechou (o plano foi liberado aqui depois da ultima chave): dai em diante a conversa segue normal com o Junior.
-  // Caso Elilde (16/12/2026): depois de liberar, o print da tela do Gerador de Criativos foi tratado como comprovante.
+  // Caso Elilde (16/12/2026): depois de liberar, o print da tela da IA que gera Criativos foi tratado como comprovante.
   const fechada = await vendaFechadaDesde(db, p.convId, ultimaChaveEm(p.linhas))
 
   // Caso 2: ja recebi um comprovante valido e estava esperando o e-mail da conta
@@ -460,7 +460,7 @@ export async function processarPixDaConversa(db: any, p: {
   }
   // Nao e comprovante (print de outra tela, foto, documento): quem responde e o Junior, olhando a imagem e a conversa, com o aviso
   // de que o sistema nao reconheceu comprovante nenhum. Casos Gusttavo (13/12/2026, print do Gerenciador) e Elilde (16/12/2026,
-  // print do Gerador de Criativos): os dois ouviram "Não consegui ler isso como um comprovante de Pix" sem ter mandado comprovante.
+  // print da IA que gera Criativos): os dois ouviram "Não consegui ler isso como um comprovante de Pix" sem ter mandado comprovante.
   if (!leitura.eh_comprovante) {
     await registrar(db, { conversation_id: p.convId, wa_id: p.waId, profile_id: p.perfilId, resultado: 'recusado', motivo: 'nao parece comprovante', valor: leitura.valor, id_transacao: null, hash_arquivo: null, dados: leitura as any })
     return { dicaJunior: fechada ? DICA_NAO_COMPROVANTE + '\n\n' + dicaVendaFechada(!!p.black) : DICA_NAO_COMPROVANTE }

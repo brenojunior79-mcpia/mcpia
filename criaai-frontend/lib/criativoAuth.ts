@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase-server'
 import { createClient as createAdminClient } from '@supabase/supabase-js'
 
-// Gerador de Criativos liberado para os alunos. Cada criativo pronto gasta 1 credito do plano
+// IA que gera Criativos liberada para os alunos. Cada criativo pronto gasta 1 credito do plano
 // (mesmos creditos mostrados em Planos / Conta). Admin nao gasta. Para fechar de novo, volte para false.
 export const LIBERADO_ALUNOS = true
 
@@ -55,10 +55,10 @@ export async function usuarioCriativo(): Promise<{ id: string; admin: boolean } 
 // Mensagem de quando usuarioCriativo() nega o acesso
 export async function msgBloqueioCriativo(): Promise<string> {
   const s = await saldoCriativo()
-  if (!s) return 'Entre na sua conta para usar o Gerador de Criativos.'
+  if (!s) return 'Entre na sua conta para usar a IA que gera Criativos.'
   if (!LIBERADO_ALUNOS && !s.admin) return 'Este recurso esta em atualizacao no momento.'
   // Aluno novo nunca fica sabendo de plano: depois dos 2 criativos de teste aparece "em atualizacao"
   if (s.novo) return 'Este recurso esta em atualizacao no momento.'
-  if (!s.temPlano && s.limite <= 0) return 'Assine um plano para usar o Gerador de Criativos.'
+  if (!s.temPlano && s.limite <= 0) return 'Assine um plano para usar a IA que gera Criativos.'
   return 'Seus creditos de criativo acabaram. Veja em Planos como conseguir mais.'
 }

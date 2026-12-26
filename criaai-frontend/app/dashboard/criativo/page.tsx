@@ -121,7 +121,7 @@ export default function CriativoPage() {
     <div className={styles.page}>
       <div className={styles.topbar}>
         <div>
-          <div className={styles.pageTitle}>Gerador de Criativos</div>
+          <div className={styles.pageTitle}>IA que gera Criativos</div>
           <div className={styles.pageSub}>Do roteiro ao vídeo pronto, em 4 passos</div>
         </div>
       </div>

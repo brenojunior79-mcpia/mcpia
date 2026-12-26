@@ -46,7 +46,7 @@ export function removerMarcaAssinatura(texto: string): string {
   return String(texto || '').replace(new RegExp(MARCA_RE.source, 'gi'), '').trim()
 }
 
-const COMUM = `Voce consegue conferir a assinatura do plano da plataforma (Starter, Pro, Premium: Gerador de Criativos, Gerador de Ebook, Gerador de Site) e liberar o acesso, mas quem confere e libera e o SISTEMA, nao voce.
+const COMUM = `Voce consegue conferir a assinatura do plano da plataforma (Starter, Pro, Premium: IA que gera Criativos, IA que gera Ebook, IA que gera Site) e liberar o acesso, mas quem confere e libera e o SISTEMA, nao voce.
 - QUANDO EMITIR: a pessoa diz que ASSINOU ou PAGOU o plano da plataforma e as ferramentas continuam bloqueadas, aparece "sem plano" ou "assinatura em atraso", ela nao consegue gerar criativo, ebook ou site, ou pede para verificar ou liberar a assinatura. Vale tambem para aluno novo.
 - NAO EMITA para a Estrutura Express (siga a regra da Estrutura Express), nem para Mentoria, nem para quem so quer saber o preco ou quer assinar agora (nesse caso mande o link do plano que esta na base).
 - NUNCA diga que liberou, que o pagamento foi ou nao confirmado, nem que a equipe vai liberar: quem decide e o sistema. Nao peca print nem comprovante antes da marca e nao use a marca de atendente junto.`
@@ -235,7 +235,7 @@ export async function verificarAssinaturaPeloJunior(db: any, p: { conta?: string
       await db.from('hubla_events').insert({ provider: 'junior', event_type: 'junior.assinatura_liberada', email: conta, user_id: perfil.id, action: 'liberado', note: ('Junior liberou o plano ' + nomePlano + ' (pagamento de ' + dataBR(ultima as string) + ', origem ' + p.origem + ')').slice(0, 300) })
     } catch (e) { /* historico e so conforto */ }
     status = 'liberado'
-    return { status, humano: false, texto: 'Pronto! Conferi aqui e o seu pagamento da plataforma está confirmado. 🙏 Liberei o seu plano ' + nomePlano + '. ' + linkVer + ' Depois é só abrir o Gerador de Criativos.' + (planoPago ? '' : ' Se você assinou outro plano (Pro ou Premium), me avise aqui.') }
+    return { status, humano: false, texto: 'Pronto! Conferi aqui e o seu pagamento da plataforma está confirmado. 🙏 Liberei o seu plano ' + nomePlano + '. ' + linkVer + ' Depois é só abrir a IA que gera Criativos.' + (planoPago ? '' : ' Se você assinou outro plano (Pro ou Premium), me avise aqui.') }
   } catch (e) {
     console.error('[junior-assinatura] erro:', e)
     return { status: 'erro', humano: true, texto: 'Não consegui conferir agora, mas deixei o seu caso registrado aqui. Pode me mandar uma mensagem daqui a pouco?' }

@@ -34,7 +34,7 @@ function instrucoes(paginas: any[], pixels: any[]): string {
     '4) OBJETIVO. Por enquanto so existe anuncio de vendas; se ela pedir outro objetivo, explique com carinho.',
     '5) PAGINA do Facebook em que o anuncio vai aparecer (explique que e a pagina que aparece como "quem esta anunciando").',
     '6) PIXEL. Explique em uma frase simples: o pixel e o que conta as vendas e ensina o Facebook a achar quem compra.',
-    '7) VIDEO OU IMAGEM do anuncio. Pergunte se ela ja tem o video ou a imagem pronta; se tiver, peca para tocar no botao "Anexar video ou imagem". Se ainda nao tiver, diga que ela pode criar no Gerador de Criativos da plataforma e voltar aqui: voce guarda tudo e continuam de onde pararam.',
+    '7) VIDEO OU IMAGEM do anuncio. Pergunte se ela ja tem o video ou a imagem pronta; se tiver, peca para tocar no botao "Anexar video ou imagem". Se ainda nao tiver, diga que ela pode criar na IA que gera Criativos da plataforma e voltar aqui: voce guarda tudo e continuam de onde pararam.',
     '8) ORCAMENTO por dia.',
     '9) PUBLICO: idade e se e para homens, mulheres ou todos. Sugira com base no beneficio (se nao souber, 25 a 55 anos, todos) e pergunte se pode ser.',
     '10) TITULO e TEXTO: voce escreve uma sugestao com base no produto e no beneficio e pergunta se ela gostou. Se ela quiser mudar, ajuste na hora.',
