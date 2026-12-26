@@ -1,4 +1,5 @@
 'use client'
+import TravaPassos from '@/components/TravaPassos'
 import { useState, useEffect, useRef } from 'react'
 import PlayerVimeo from '@/components/PlayerVimeo'
 
@@ -376,7 +377,7 @@ function LessonCarousel({ block }: { block: any }) {
   )
 }
 
-export default function VendasAutoPage() {
+function VendasConteudo() {
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg)', color: 'var(--text)', padding: '32px 24px' }}>
       <div style={{ maxWidth: 1100, margin: '0 auto' }}>
@@ -412,4 +413,10 @@ export default function VendasAutoPage() {
       </div>
     </div>
   )
+}
+
+
+// Trava: so abre depois de concluir o Passo 1 e o Passo 2 (components/TravaPassos.tsx)
+export default function VendasAutoPage() {
+  return <TravaPassos><VendasConteudo /></TravaPassos>
 }

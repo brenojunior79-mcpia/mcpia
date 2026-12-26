@@ -1345,7 +1345,7 @@ export default function AtendimentoPage() {
         <div onClick={function() { setMenuCtx(null) }} onContextMenu={function(e) { e.preventDefault(); setMenuCtx(null) }} style={{ position: 'fixed', inset: 0, zIndex: 9999 }}>
           <div onClick={function(e) { e.stopPropagation() }} style={{ position: 'fixed', left: menuCtx.x, top: menuCtx.y, minWidth: 200, background: 'var(--surface)', border: '1px solid var(--border2)', borderRadius: 12, boxShadow: '0 10px 30px rgba(0,0,0,0.25)', padding: 6 }}>
             <button onClick={function() { arquivarConversas([menuCtx.id], !menuCtx.arq) }} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', cursor: 'pointer', border: 0, background: 'transparent', color: 'var(--text)', fontWeight: 700, fontSize: 14, padding: '11px 12px', borderRadius: 8, textAlign: 'left' }}>
-              <span style={{ fontSize: 17 }}>📦</span>{menuCtx.arq ? 'Tirar dos arquivados' : 'Arquivar'}
+              {menuCtx.arq ? 'Tirar dos arquivados' : 'Arquivar'}
             </button>
           </div>
         </div>
@@ -1395,8 +1395,8 @@ export default function AtendimentoPage() {
         .at-seg { display: flex; gap: 2px; padding: 3px; background: var(--surface2); border-radius: 11px; }
         .at-seg button { flex: 1; min-width: 0; cursor: pointer; border: 0; background: transparent; color: var(--muted2); border-radius: 8px; padding: 7px 6px; font-weight: 700; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-family: inherit; transition: background .15s, color .15s; }
         .at-seg button:hover { color: var(--text); }
-        .at-seg button.at-arq { flex: 0 0 auto; opacity: .75; padding: 7px 9px; }
-        .at-seg button.at-arq.on { flex: 1; opacity: 1; }
+        .at-seg button.at-arq { flex: 0 1 auto; opacity: .75; padding: 7px 8px; font-size: 11.5px; }
+        .at-seg button.at-arq.on { opacity: 1; }
         .at-seg button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
         .at-seg .ti { font-size: 15px; }
         .at-n { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; font-size: 11px; font-weight: 800; background: #ef4444; color: #fff; box-sizing: border-box; }
@@ -1656,7 +1656,7 @@ export default function AtendimentoPage() {
               )
             })()}
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <div className="at-seg" style={{ flex: 1 }}>
+              <div className="at-seg" style={{ flex: 1, minWidth: 0 }}>
               {(['abertas', 'naolidas', 'resolvidas'] as const).map(function(a) {
                 const on = aba === a
                 const qtdNaoLidas = convs.filter(function(c) { return canalDaConv(c) === canal && c.status !== 'resolvida' && !c.arquivada && c.unread > 0 }).length
@@ -1665,9 +1665,9 @@ export default function AtendimentoPage() {
                   {a === 'naolidas' && qtdNaoLidas > 0 && <span className="at-n">{qtdNaoLidas}</span>}
                 </button>
               })}
-              {/* Arquivadas: discreta, ao lado de Finalizadas. Mostra so o icone; ao abrir mostra o nome. */}
+              {/* Arquivadas: discreta, ao lado de Finalizadas (so o nome, sem icone) */}
               <button className={'at-arq' + (aba === 'arquivadas' ? ' on' : '')} title="Arquivadas" aria-label="Arquivadas" onClick={function() { setAba('arquivadas') }}>
-                📦{aba === 'arquivadas' ? ' Arquivadas' : ''}
+                Arquivadas
                 {aba !== 'arquivadas' && (function() { const q = convs.filter(function(c) { return canalDaConv(c) === canal && c.arquivada && c.unread > 0 }).length; return q > 0 ? <span className="at-n">{q}</span> : null })()}
               </button>
               </div>
@@ -1685,6 +1685,9 @@ export default function AtendimentoPage() {
                 )
               })()}
             </div>
+            {aba === 'arquivadas' && !modoSel && lista.length > 0 && (
+              <button type="button" onClick={function() { const m: Record<string, boolean> = {}; lista.forEach(function(c) { m[c.id] = true }); setMarcadas(m); setModoSel(true); setAcaoMsg('') }} style={{ alignSelf: 'flex-start', cursor: 'pointer', border: 0, background: 'transparent', color: '#16a34a', fontWeight: 800, fontSize: 12.5, padding: '2px 2px' }}>Selecionar todas ({lista.length})</button>
+            )}
             {acaoMsg && !modoSel && <div style={{ fontSize: 12.5, color: acaoMsg.indexOf('⚠') === 0 ? '#b91c1c' : '#15803d', fontWeight: 700 }}>{acaoMsg}</div>}
             {modoSel && (function() {
               const n = lista.filter(function(c) { return marcadas[c.id] }).length
@@ -1698,7 +1701,7 @@ export default function AtendimentoPage() {
                     {aba === 'resolvidas'
                       ? <button disabled={off} onClick={function() { acaoMassa('reabrir') }} style={btn('#1f7a5a', off)}>↩ Reabrir</button>
                       : <button disabled={off} onClick={function() { acaoMassa('finalizar') }} style={btn('#16a34a', off)}>✓ Finalizar</button>}
-                    <button disabled={off} onClick={function() { acaoMassa(aba === 'arquivadas' ? 'desarquivar' : 'arquivar') }} style={btn('#64748b', off)}>{aba === 'arquivadas' ? '📦 Desarquivar' : '📦 Arquivar'}</button>
+                    <button disabled={off} onClick={function() { acaoMassa(aba === 'arquivadas' ? 'desarquivar' : 'arquivar') }} style={btn('#64748b', off)}>{aba === 'arquivadas' ? 'Desarquivar' : 'Arquivar'}</button>
                   </div>
                   {isAdmin && (
                     <div style={{ display: 'flex', gap: 6 }}>

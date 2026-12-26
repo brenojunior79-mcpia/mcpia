@@ -172,6 +172,16 @@ export default function Sidebar({ profile, user }: { profile: any, user: any }) 
   const videosRestantes = Math.max(0, videosLimit - videosUsed)
 
   const semPlano7 = bloqueadoSemPlano(profile)
+  // Cadeado no menu Vendendo no Automatico enquanto o aluno nao concluir o Passo 1 e o Passo 2 (estado guardado pela tela da trava)
+  const [passosPendentes, setPassosPendentes] = useState(false)
+  useEffect(function() {
+    function ler() { try { const v = JSON.parse(sessionStorage.getItem('jornada_passos_v1') || 'null'); setPassosPendentes(!!v && v.liberado === false) } catch (e) { /* sem storage */ } }
+    ler()
+    window.addEventListener('jornada-passos', ler)
+    // Uma vez por sessao confere no servidor (assim o cadeado aparece mesmo antes de abrir o menu)
+    try { if (!sessionStorage.getItem('jornada_passos_v1')) fetch('/api/jornada/passos', { cache: 'no-store' }).then(function(r) { return r.ok ? r.json() : null }).then(function(j) { if (j && typeof j.liberado === 'boolean') { sessionStorage.setItem('jornada_passos_v1', JSON.stringify(j)); ler() } }).catch(function() {}) } catch (e) { /* sem storage */ }
+    return function() { window.removeEventListener('jornada-passos', ler) }
+  }, [])
   const navItemsBase = [
     // Aula inicial "Entendendo Tudo Agora" (lib/acessoComeceAqui.ts): liberada para todos em 18/12/2026, primeiro menu (ordem do Breno)
     ...(podeVerComeceAqui(!!isAdmin) ? [{ href: '/dashboard/comece-aqui', icon: 'ti-player-play', label: 'Comece aqui', locked: false }] : []),
@@ -184,7 +194,7 @@ export default function Sidebar({ profile, user }: { profile: any, user: any }) 
     { href: '/dashboard/criativos-manuais', icon: 'ti-video', label: 'Criativos Manuais', locked: false, secao: 'Passo 2 · Crie seus criativos' },
     { href: '/dashboard/biblioteca-criativos', icon: 'ti-bulb', label: 'Biblioteca de Criativos', locked: false, secao: 'Passo 2 · Crie seus criativos' },
     { href: '/dashboard/criativo', icon: 'ti-sparkles', label: 'IA que gera Criativos', locked: novoSemPlano && videosUsed >= 2 + videosExtra, lockStatus: 'Em atualizacao', secao: 'Passo 2 · Crie seus criativos' },
-    { href: '/dashboard/vendas', icon: 'ti-rocket', label: 'Vendendo no Automatico', locked: false, secao: 'Passo 3 · Ative e venda' },
+    { href: '/dashboard/vendas', icon: 'ti-rocket', label: 'Vendendo no Automatico', locked: false, cadeadoPassos: passosPendentes, secao: 'Passo 3 · Ative e venda' },
     { href: '/dashboard/anuncios', icon: 'ti-cash', label: 'Gerenciando seus anúncios', locked: anunciosSemClique, lockStatus: 'Em atualizacao', lockHint: statusAnu === 'plano', secao: 'Passo 3 · Ative e venda' },
     { href: '/dashboard/ebook', icon: 'ti-book-2', label: 'IA que gera Ebook', locked: false, secao: 'Venda o seu próprio produto' },
     { href: '/dashboard/paginas', icon: 'ti-layout', label: 'IA que gera Site', locked: novoSemPlano, lockStatus: 'Em atualizacao', secao: 'Venda o seu próprio produto' },
@@ -324,6 +334,7 @@ export default function Sidebar({ profile, user }: { profile: any, user: any }) 
               >
                 <i className={'ti ' + item.icon} />
                 {item.label}
+                {(item as any).cadeadoPassos && <i className="ti ti-lock" title="Conclua o Passo 1 e o Passo 2" style={{ marginLeft: 'auto', width: 'auto', fontSize: 14, opacity: 0.6 }} />}
                 {(item as any).lockHint && <i className="ti ti-lock" title="Exige plano" style={{ marginLeft: 'auto', width: 'auto', fontSize: 14, opacity: 0.6 }} />}
                 {item.href === '/dashboard/chat' && naoLidasSuporte > 0 && <span aria-label={naoLidasSuporte + ' mensagem(ns) nao lida(s)'} style={{ marginLeft: 'auto', minWidth: 20, height: 20, padding: '0 6px', borderRadius: 999, background: '#ef4444', color: '#fff', fontSize: 11.5, fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 0 2px #fff', boxSizing: 'border-box' }}>{naoLidasSuporte > 99 ? '99+' : naoLidasSuporte}</span>}
                 {(item as any).badge && !(item.href === '/dashboard/chat' && naoLidasSuporte > 0) && <span style={{ marginLeft: (item as any).lockHint ? 6 : 'auto', background: '#fff', color: (item as any).tone === 'whatsapp' ? '#128c7e' : (item as any).tone === 'green' ? '#15803d' : (item as any).tone === 'blue' ? '#1d4ed8' : '#ea580c', fontSize: 9.5, fontWeight: 800, letterSpacing: 0.4, borderRadius: 999, padding: '2px 7px' }}>{(item as any).badge}</span>}
