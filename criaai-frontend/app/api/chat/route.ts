@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
         // Trava: so confia no "ja salvo" se a fala do aluno estiver mesmo no servidor (senao a resposta ficava sem a pergunta)
         let jaNoServidor = false
         if (corpo?.jaSalvo) {
-          const ult = await supabase.from('chat_messages').select('role').eq('user_id', user!.id).order('created_at', { ascending: false }).limit(1)
+          const ult = await supabase.from('chat_messages').select('role').eq('user_id', user!.id).neq('role', 'admin').order('created_at', { ascending: false }).limit(1)
           jaNoServidor = !!(ult.data && ult.data[0] && ult.data[0].role === 'user')
         }
         const rows: any[] = jaNoServidor ? [] : [{ user_id: user!.id, role: 'user', content: userContentToSave.trim(), image_path: imagePath }]

@@ -1,6 +1,16 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
 import { createClient } from '@/lib/supabase-browser'
+import { LIMITE_ANEXO_MB, caminhoAnexo, corpoAnexo, legendaAnexo, nomeAnexo, textoAnexo, tipoAnexo } from '@/lib/chatAnexo'
+
+// Arquivo escolhido e ainda nao enviado
+type Anexo = { id: string; file: File; previa: string }
+const MAX_ANEXOS = 10
+
+function tamanho(bytes: number) {
+  const mb = bytes / (1024 * 1024)
+  return mb >= 1 ? mb.toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB'
+}
 
 const AVATAR_COLORS = ['#7c5cfc', '#0ea5e9', '#16a34a', '#f97316', '#ec4899', '#14b8a6', '#c8891a', '#6366f1']
 
@@ -152,7 +162,24 @@ const css = `
 .cv-textarea:focus { border-color: var(--accent); }
 .cv-send { border: 0; background: var(--accent); color: #fff; border-radius: 12px; width: 44px; height: 44px; font-size: 18px; cursor: pointer; flex-shrink: 0; }
 .cv-send:disabled { opacity: 0.45; cursor: not-allowed; }
-.cv-send:focus-visible, .cv-take:focus-visible, .cv-textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cv-attach { border: 1px solid var(--border); background: var(--surface2); color: var(--text); border-radius: 12px; width: 44px; height: 44px; font-size: 20px; cursor: pointer; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+.cv-attach:hover { border-color: var(--accent); color: var(--accent); }
+.cv-attach:disabled { opacity: 0.45; cursor: not-allowed; }
+.cv-anexos { border-top: 1px solid var(--border); background: var(--surface); padding: 10px 16px 0; display: flex; flex-wrap: wrap; gap: 8px; max-height: 190px; overflow-y: auto; }
+.cv-anexos + .cv-composer { border-top: 0; }
+.cv-anexo { display: flex; align-items: center; gap: 10px; max-width: 280px; background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 6px 6px 6px 8px; }
+.cv-anexo-foto, .cv-anexo-icone { width: 44px; height: 44px; border-radius: 8px; flex-shrink: 0; }
+.cv-anexo-foto { object-fit: cover; }
+.cv-anexo-icone { display: flex; align-items: center; justify-content: center; font-size: 22px; background: var(--surface); }
+.cv-anexo-info { min-width: 0; flex: 1; }
+.cv-anexo-nome { font-size: 12.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-anexo-tam { font-size: 11px; color: var(--muted2); }
+.cv-anexo-x { border: 0; background: transparent; color: var(--muted2); width: 32px; height: 32px; border-radius: 8px; cursor: pointer; font-size: 16px; flex-shrink: 0; }
+.cv-anexo-x:hover { color: var(--text); background: var(--surface); }
+.cv-anexo-aviso { width: 100%; font-size: 12.5px; color: var(--muted); }
+.cv-anexo-aviso.erro { color: #dc2626; font-weight: 600; }
+.cv-arquivo { display: flex; align-items: center; gap: 8px; color: inherit; font-weight: 700; text-decoration: underline; word-break: break-word; }
+.cv-attach:focus-visible, .cv-anexo-x:focus-visible, .cv-send:focus-visible, .cv-take:focus-visible, .cv-textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .cv-shot { display: block; max-width: 260px; width: 100%; border-radius: 10px; margin-bottom: 8px; cursor: zoom-in; border: 1px solid var(--border); background: var(--surface2); }
 .cv-shot-missing { display: inline-block; font-size: 12px; opacity: 0.8; margin-bottom: 4px; }
 .cv-zoom { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,0.85); display: flex; align-items: center; justify-content: center; padding: 20px; cursor: zoom-out; }
@@ -191,6 +218,10 @@ export default function ConversasAdminPage() {
   const [takeovers, setTakeovers] = useState<Set<string>>(new Set())
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
+  const [anexos, setAnexos] = useState<Anexo[]>([])
+  const [erroAnexo, setErroAnexo] = useState('')
+  const [enviandoTxt, setEnviandoTxt] = useState('')
+  const anexoRef = useRef<HTMLInputElement | null>(null)
   const supabase = createClient()
   const selectedUserIdRef = useRef<string | null>(null)
   const knownUserIdsRef = useRef<Set<string>>(new Set())
@@ -325,6 +356,8 @@ export default function ConversasAdminPage() {
   }
 
   async function openConversation(userId: string) {
+    // Arquivo escolhido para um aluno nunca vai junto para a conversa de outro
+    if (userId !== selectedUserIdRef.current) { tirarAnexos(anexos); setErroAnexo('') }
     setSelectedUserId(userId)
     setUnread(function(prev) { const n = new Set(prev); n.delete(userId); return n })
     setMessagesLoading(true)
@@ -354,27 +387,85 @@ export default function ConversasAdminPage() {
     return true
   }
 
+  // ---------- Arquivos (foto, print, video, documento) ----------
+  function tirarAnexos(quais: Anexo[]) {
+    quais.forEach(function(x) { if (x.previa) URL.revokeObjectURL(x.previa) })
+    setAnexos(function(prev) { return prev.filter(function(p) { return !quais.some(function(x) { return x.id === p.id }) }) })
+  }
+
+  function juntarAnexos(files: File[]) {
+    const novos: Anexo[] = []
+    let erro = ''
+    for (const file of files) {
+      if (!file.size) { erro = 'O arquivo "' + file.name + '" está vazio.'; continue }
+      if (file.size > LIMITE_ANEXO_MB * 1024 * 1024) { erro = 'O arquivo "' + file.name + '" tem ' + tamanho(file.size) + '. O limite é ' + LIMITE_ANEXO_MB + ' MB por arquivo.'; continue }
+      if (anexos.length + novos.length >= MAX_ANEXOS) { erro = 'Dá para enviar até ' + MAX_ANEXOS + ' arquivos por vez.'; break }
+      const foto = /^image\/(png|jpeg|webp|gif)$/.test(file.type)
+      novos.push({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), file: file, previa: foto ? URL.createObjectURL(file) : '' })
+    }
+    setErroAnexo(erro)
+    if (novos.length) setAnexos(function(prev) { return [...prev, ...novos] })
+  }
+
   async function sendAdminMessage() {
     const text = draft.trim()
-    if (!text || !selectedUserId || sending) return
+    const uid = selectedUserId
+    const lista = anexos
+    if ((!text && !lista.length) || !uid || sending) return
+    const nome = (students.find(function(s) { return s.userId === uid })?.name || 'o aluno')
     setSending(true)
-    try {
-      // Ao responder, o Junior pausa nessa conversa
-      if (!takeovers.has(selectedUserId)) {
-        const ok = await setTakeover(selectedUserId, true)
-        if (!ok) return
-      }
+    setErroAnexo('')
+    // Guarda uma mensagem no chat do aluno. So entra na tela se a conversa dele ainda estiver aberta
+    async function guardar(content: string, caminho: string | null): Promise<string> {
       const res = await supabase
         .from('chat_messages')
-        .insert({ user_id: selectedUserId, role: 'admin', content: text })
+        .insert({ user_id: uid, role: 'admin', content: content, ...(caminho ? { image_path: caminho } : {}) })
         .select('id, role, content, created_at, image_path')
         .single()
-      if (res.error) { alert('Não foi possível enviar: ' + res.error.message); return }
+      if (res.error) return res.error.message
       const saved = res.data
-      if (saved) setMessages(function(prev) { return prev.some(function(m) { return m.id === saved.id }) ? prev : [...prev, saved].sort(sortMessages) })
+      if (saved && selectedUserIdRef.current === uid) {
+        setMessages(function(prev) { return prev.some(function(m) { return m.id === saved.id }) ? prev : [...prev, saved].sort(sortMessages) })
+        if (caminho) loadShots([saved])
+      }
+      return ''
+    }
+    try {
+      // Ao responder, o Junior pausa nessa conversa
+      if (!takeovers.has(uid)) {
+        const ok = await setTakeover(uid, true)
+        if (!ok) return
+      }
+      if (!lista.length) {
+        const erro = await guardar(text, null)
+        if (erro) { alert('Não foi possível enviar: ' + erro); return }
+        setDraft('')
+        return
+      }
+      // Com arquivos: o texto vai como legenda do ultimo. O campo fica livre enquanto o envio termina
       setDraft('')
+      const me = await supabase.auth.getUser()
+      const adminId = me.data.user ? me.data.user.id : ''
+      for (let i = 0; i < lista.length; i++) {
+        const file = lista[i].file
+        setEnviandoTxt('Enviando ' + (lista.length > 1 ? 'arquivo ' + (i + 1) + ' de ' + lista.length : 'o arquivo') + ' para ' + nome + '...')
+        const caminho = caminhoAnexo(adminId, uid, file)
+        let falhou = !adminId
+        if (!falhou) {
+          try { falhou = !!(await supabase.storage.from('chat-prints').upload(caminho, corpoAnexo(file), { upsert: false })).error } catch (e) { falhou = true }
+        }
+        if (!falhou) falhou = !!(await guardar(textoAnexo(caminho, file.name, i === lista.length - 1 ? text : ''), caminho))
+        if (falhou) {
+          // O que faltou continua aqui para tentar de novo, com o texto
+          if (selectedUserIdRef.current === uid) setDraft(function(d) { return d.trim() ? d : text })
+          setErroAnexo('Não consegui enviar "' + file.name + '" para ' + nome + '. Confira a internet e tente de novo.')
+          return
+        }
+        tirarAnexos([lista[i]])
+      }
     } finally {
       setSending(false)
+      setEnviandoTxt('')
     }
   }
 
@@ -538,13 +629,13 @@ export default function ConversasAdminPage() {
                           <div className={'cv-bubble ' + (isUser ? 'user' : msg.role === 'admin' ? 'human' : 'bot')}>
                             {msg.role === 'admin' && <span className="cv-human-label">Você (atendimento)</span>}
                             {msg.image_path && shots[msg.image_path] && (
-                              /\.(mp4|mov|webm|m4v|3gp)$/i.test(msg.image_path) ? <video className="cv-shot" src={shots[msg.image_path]} controls />
-                              : /\.(png|jpe?g|webp|gif)$/i.test(msg.image_path) ? <img className="cv-shot" src={shots[msg.image_path]} alt="Print enviado pelo aluno" onClick={function() { setZoomSrc(shots[msg.image_path]) }} />
-                              : <a href={shots[msg.image_path]} target="_blank" rel="noreferrer">📎 Abrir arquivo enviado</a>
+                              tipoAnexo(msg.image_path) === 'video' ? <video className="cv-shot" src={shots[msg.image_path]} controls playsInline preload="metadata" />
+                              : tipoAnexo(msg.image_path) === 'foto' ? <img className="cv-shot" src={shots[msg.image_path]} alt={isUser ? 'Print enviado pelo aluno' : 'Foto enviada para o aluno'} onClick={function() { setZoomSrc(shots[msg.image_path]) }} onLoad={function() { if (idx === messages.length - 1 && endRef.current) endRef.current.scrollIntoView({ block: 'end' }) }} />
+                              : <a className="cv-arquivo" href={shots[msg.image_path]} target="_blank" rel="noreferrer">📎 {isUser ? 'Abrir arquivo enviado' : nomeAnexo(msg.image_path, msg.content)}</a>
                             )}
-                            {msg.image_path && !shots[msg.image_path] && <span className="cv-shot-missing">Carregando print...</span>}
+                            {msg.image_path && !shots[msg.image_path] && <span className="cv-shot-missing">{isUser ? 'Carregando print...' : 'Carregando arquivo...'}</span>}
                             {!msg.image_path && isUser && (msg.content || '').indexOf('[imagem anexada]') !== -1 && <span className="cv-shot-missing">Print enviado antes de os prints serem guardados</span>}
-                            <Linkified text={isUser ? (msg.content || '').replace(' [imagem anexada]', '').replace('[imagem anexada]', '') : msg.content} />
+                            <Linkified text={isUser ? (msg.content || '').replace(' [imagem anexada]', '').replace('[imagem anexada]', '') : msg.image_path && msg.role === 'admin' ? legendaAnexo(msg.image_path, msg.content) : msg.content} />
                             <span className="cv-time">{timeOnly(msg.created_at)}</span>
                           </div>
                         </div>
@@ -554,18 +645,45 @@ export default function ConversasAdminPage() {
                 )}
                 <div ref={endRef} />
               </div>
+              {(anexos.length > 0 || erroAnexo || enviandoTxt) && (
+                <div className="cv-anexos">
+                  {anexos.map(function(x) {
+                    return (
+                      <div className="cv-anexo" key={x.id}>
+                        {x.previa ? <img className="cv-anexo-foto" src={x.previa} alt="" /> : <span className="cv-anexo-icone" aria-hidden="true">{/^video\//.test(x.file.type) ? '🎥' : '📄'}</span>}
+                        <div className="cv-anexo-info">
+                          <div className="cv-anexo-nome" title={x.file.name}>{x.file.name}</div>
+                          <div className="cv-anexo-tam">{tamanho(x.file.size)}</div>
+                        </div>
+                        {!sending && <button className="cv-anexo-x" onClick={function() { tirarAnexos([x]) }} aria-label={'Tirar ' + x.file.name}><i className="ti ti-x" /></button>}
+                      </div>
+                    )
+                  })}
+                  {enviandoTxt && <div className="cv-anexo-aviso" role="status">{enviandoTxt}</div>}
+                  {erroAnexo && <div className="cv-anexo-aviso erro" role="alert">{erroAnexo}</div>}
+                </div>
+              )}
               <div className="cv-composer">
+                <input ref={anexoRef} type="file" multiple style={{ display: 'none' }} onChange={function(e) { const fs = Array.from(e.target.files || []); e.target.value = ''; juntarAnexos(fs) }} />
+                <button className="cv-attach" onClick={function() { if (anexoRef.current) anexoRef.current.click() }} disabled={sending} aria-label="Enviar arquivo, imagem, print ou vídeo" title="Enviar arquivo, imagem, print ou vídeo. Você também pode colar um print com Ctrl+V."><i className="ti ti-paperclip" /></button>
                 <textarea
                   className="cv-textarea"
                   rows={2}
                   value={draft}
                   placeholder="Escreva para o aluno. Ao enviar, o Junior pausa nesta conversa."
                   onChange={function(e) { setDraft(e.target.value) }}
+                  onPaste={function(e) {
+                    // Print colado com Ctrl+V. Texto copiado do Word traz uma imagem junto: ai cola o texto normal
+                    const fs = Array.from(e.clipboardData.files || [])
+                    if (!fs.length || e.clipboardData.getData('text/plain')) return
+                    e.preventDefault()
+                    if (!sending) juntarAnexos(fs)
+                  }}
                   onKeyDown={function(e) {
                     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendAdminMessage() }
                   }}
                 />
-                <button className="cv-send" onClick={sendAdminMessage} disabled={sending || !draft.trim()} aria-label="Enviar mensagem"><i className="ti ti-send" /></button>
+                <button className="cv-send" onClick={sendAdminMessage} disabled={sending || (!draft.trim() && !anexos.length)} aria-label="Enviar mensagem"><i className="ti ti-send" /></button>
               </div>
             </>
           )}
@@ -574,7 +692,7 @@ export default function ConversasAdminPage() {
 
       {zoomSrc && (
         <div className="cv-zoom" onClick={function() { setZoomSrc(null) }}>
-          <img src={zoomSrc} alt="Print do aluno" />
+          <img src={zoomSrc} alt="Imagem ampliada" />
         </div>
       )}
     </div>

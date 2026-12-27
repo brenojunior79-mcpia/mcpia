@@ -4,6 +4,7 @@
 // Agora a conversa continua rodando enquanto o aluno usa a plataforma, e o menu Suporte mostra a bolinha vermelha
 // com o numero de mensagens que ele ainda nao viu (como no WhatsApp).
 import { createClient } from '@/lib/supabase-browser'
+import { legendaAnexo } from '@/lib/chatAnexo'
 
 export interface MsgChat {
   id?: string
@@ -18,6 +19,8 @@ export interface MsgChat {
   pendente?: boolean   // audio ja na tela, esperando o texto (transcricao)
   salvo?: boolean      // ja esta guardada no servidor
   audioPath?: string   // audio guardado no servidor (toca em qualquer aparelho)
+  arquivoPath?: string // foto, video ou arquivo que a equipe mandou
+  arquivoUrl?: string  // link temporario do arquivo (nao vai para o historico)
 }
 export type StatusChat = 'online' | 'digitando' | 'gravando'
 
@@ -39,7 +42,7 @@ function esperar(ms: number) { return new Promise(function(r) { setTimeout(r, Ma
 
 function salvar() {
   try {
-    const leve = estado.mensagens.filter(function(m) { return !m.pendente }).map(function(m) { const c: any = { ...m }; delete c.audioUrl; return c })
+    const leve = estado.mensagens.filter(function(m) { return !m.pendente }).map(function(m) { const c: any = { ...m }; delete c.audioUrl; delete c.arquivoUrl; return c })
     localStorage.setItem(STORAGE_KEY, JSON.stringify(leve.slice(-200)))
     localStorage.setItem(NAO_LIDAS_KEY, String(estado.naoLidas))
   } catch (e) { /* sem armazenamento */ }
@@ -68,10 +71,34 @@ if (typeof document !== 'undefined') {
   })
 }
 
+export function mesmaMensagem(a?: string, b?: string) { return !!a && !!b && (a === b || a === 'db-' + b || a.indexOf('db-' + b + '-') === 0) }
+
+// Links dos arquivos que a equipe mandou. Ficam guardados enquanto a pagina esta aberta (valem 6 horas), para a foto e o video nao recarregarem.
+const linksAnexo: Record<string, { url: string; ate: number }> = {}
+export async function comLinks<T extends { arquivoPath?: string; arquivoUrl?: string }>(lista: T[]): Promise<T[]> {
+  const vale = function(p: string) { return linksAnexo[p] && linksAnexo[p].ate > Date.now() }
+  const faltam = lista.filter(function(m) { return m.arquivoPath && !vale(m.arquivoPath) }).map(function(m) { return m.arquivoPath as string })
+  if (faltam.length) {
+    try {
+      const r = await fetch('/api/chat/anexos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paths: faltam }) })
+      const urls = ((await r.json()) || {}).urls || {}
+      for (const p of Object.keys(urls)) linksAnexo[p] = { url: urls[p], ate: Date.now() + 5 * 3600 * 1000 }
+    } catch (e) {}
+  }
+  return lista.map(function(m) { return m.arquivoPath ? { ...m, arquivoUrl: vale(m.arquivoPath) ? linksAnexo[m.arquivoPath].url : undefined } : m })
+}
+export async function carregarAnexos() {
+  const prontos = await comLinks(estado.mensagens.filter(function(m) { return !!m.arquivoPath }))
+  // A conversa pode ter mudado enquanto o link chegava: so coloca o link nas mensagens que estao la
+  mudar({ mensagens: estado.mensagens.map(function(m) { const p = m.arquivoPath && prontos.find(function(x) { return x.arquivoPath === m.arquivoPath }); return p ? { ...m, arquivoUrl: p.arquivoUrl } : m }) })
+}
+
 export function adicionarMensagem(m: MsgChat) {
-  if (m.id && estado.mensagens.some(function(x) { return x.id === m.id })) return
+  // A mesma mensagem pode ja ter vindo do servidor (la o id e "db-<id>" ou "db-<id>-<parte>")
+  if (m.id && estado.mensagens.some(function(x) { return mesmaMensagem(x.id, m.id) })) return
   const naoLidas = m.role === 'assistant' && !vendoAgora() ? estado.naoLidas + 1 : estado.naoLidas
   mudar({ mensagens: [...estado.mensagens, m], naoLidas })
+  if (m.arquivoPath && !m.arquivoUrl) carregarAnexos()
 }
 
 function marcarLido() {
@@ -128,6 +155,10 @@ async function doServidor(local: MsgChat[]): Promise<{ lista: MsgChat[]; novas: 
       const loc = local.find(function(m) { return m.role === 'user' && m.audio && m.content && content.indexOf(m.content) >= 0 })
       const ap = String(row.image_path || '').indexOf('audio:') === 0 ? String(row.image_path).slice(6) : ''
       lista.push({ id: 'db-' + row.id, role: 'user', content: content || '📷 Imagem', hora, lido: true, ...(loc || ap ? { audio: true, audioUrl: loc ? loc.audioUrl : undefined, audioPath: ap || undefined } : {}) })
+    } else if (row.role === 'admin' && row.image_path) {
+      // Foto, video ou arquivo que a equipe mandou
+      if (!local.some(function(m) { return mesmaMensagem(m.id, String(row.id)) })) novas++
+      lista.push({ id: 'db-' + row.id, role: 'assistant', content, hora, arquivoPath: String(row.image_path) })
     } else {
       const ps = partes(content)
       for (let k = 0; k < ps.length; k++) {
@@ -159,7 +190,7 @@ async function doServidor(local: MsgChat[]): Promise<{ lista: MsgChat[]; novas: 
   }
   // Conversa nova (servidor vazio): mantem o que esta no aparelho
   if (!rows.length) return { lista: local, novas: 0 }
-  return { lista, novas }
+  return { lista: await comLinks(lista), novas }
 }
 
 // Voltou para a tela (ou trocou de aparelho): busca de novo no servidor
@@ -230,7 +261,7 @@ async function responder() {
     const res = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (session ? session.access_token : '') },
-      body: JSON.stringify({ messages: lista.filter(function(m) { return !m.pendente && !(m.role === 'assistant' && /^Minha internet oscilou aqui/.test(m.content)) }).map(function(m) { return { role: m.role, content: m.content } }), imageBase64: imagem, enviadaEm: pendentes[0].hora || null, jaSalvo: pendentes.every(function(m) { return !!m.salvo }) }),
+      body: JSON.stringify({ messages: lista.map(function(m) { return m.arquivoPath ? { ...m, content: legendaAnexo(m.arquivoPath, m.content) } : m }).filter(function(m) { return !m.pendente && !(m.arquivoPath && !m.content) && !(m.role === 'assistant' && /^Minha internet oscilou aqui/.test(m.content)) }).map(function(m) { return { role: m.role, content: m.content } }), imageBase64: imagem, enviadaEm: pendentes[0].hora || null, jaSalvo: pendentes.every(function(m) { return !!m.salvo }) }),
     })
     const data = await res.json()
     falhas = 0

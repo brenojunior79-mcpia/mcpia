@@ -3,12 +3,15 @@ import { useEffect, useRef, useState } from 'react'
 import TextoComLinks from '@/components/layout/TextoComLinks'
 import { usePathname } from 'next/navigation'
 import { createClient } from '@/lib/supabase-browser'
+import { legendaAnexo } from '@/lib/chatAnexo'
+import { comLinks, iniciarChat, mesmaMensagem } from '@/lib/chatSuporte'
+import AnexoChat from '@/components/AnexoChat'
 
 // Botao do Junior no cantinho de todas as telas: "Esta com duvidas? Fale conosco".
 // Abre um chat pequeno com o mesmo Junior (e o mesmo historico) do menu Assistente IA.
-interface Msg { id?: string; role: 'user' | 'assistant'; content: string; imageUrl?: string; human?: boolean }
+interface Msg { id?: string; role: 'user' | 'assistant'; content: string; imageUrl?: string; human?: boolean; hora?: string; arquivoPath?: string; arquivoUrl?: string }
 const STORAGE_KEY = 'mcpia_chat_history'
-const ESCONDER_EM = ['/dashboard/chat', '/dashboard/atendimento']
+const ESCONDER_EM = ['/dashboard/chat', '/dashboard/atendimento', '/dashboard/admin/conversas']
 
 function boasVindas(nome: string): Msg {
   return { role: 'assistant', content: 'A paz do Senhor' + (nome ? ', ' + nome : '') + '!\n\nEu sou o Junior, assistente da Mentoria Cristao Prospero.\n\nVou te ajudar agora!' }
@@ -29,36 +32,83 @@ export default function JuniorFlutuante() {
   const [anexo, setAnexo] = useState<{ file: File; preview: string | null } | null>(null)
   const [erroAnexo, setErroAnexo] = useState('')
 
-  // Le o historico e o nome ao abrir o chat (sempre atualizado com o que foi falado no menu Assistente IA)
+  // Busca os links das fotos, videos e arquivos que a equipe mandou
+  async function pegarLinks(lista: Msg[]) {
+    const prontos = (await comLinks(lista.filter(function(m) { return !!m.arquivoPath }))).filter(function(m) { return !!m.arquivoUrl })
+    if (!prontos.length) return
+    setMsgs(function(prev) { return prev.map(function(m) { const p = m.arquivoPath && prontos.find(function(x) { return x.arquivoPath === m.arquivoPath }); return p ? { ...m, arquivoUrl: p.arquivoUrl } : m }) })
+  }
+
+  // Ao abrir: le o nome e o historico (sempre atualizado com o que foi falado no menu Assistente IA) e, enquanto o chat estiver aberto,
+  // mostra na hora o que a equipe mandar (texto, foto, video ou arquivo). Antes isso so aparecia aqui depois de recarregar a pagina.
   useEffect(function() {
     if (!aberto) return
     let vivo = true
+    let canal: any = null
+    let uid = ''
+    let ultima = new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString() // daqui para a frente busca as respostas da equipe
+    const sb = createClient()
+
     async function ler() {
       let n = nome
       if (!n) {
         try {
-          const u = await createClient().auth.getUser()
+          const u = await sb.auth.getUser()
           if (u.data.user) {
-            const p = await createClient().from('profiles').select('full_name').eq('id', u.data.user.id).single()
+            const p = await sb.from('profiles').select('full_name').eq('id', u.data.user.id).single()
             n = ((p.data as any)?.full_name || '').split(' ')[0] || ''
           }
         } catch (e) {}
         if (vivo) setNome(n)
       }
-      try {
-        const salvo = localStorage.getItem(STORAGE_KEY)
-        const lista = salvo ? JSON.parse(salvo) : null
-        if (vivo) setMsgs(Array.isArray(lista) && lista.length > 0 ? lista : [boasVindas(n)])
-      } catch (e) { if (vivo) setMsgs([boasVindas(n)]) }
-      if (vivo) setPronto(true)
+      // A conversa vem do servidor quando a pagina carrega: se ainda estiver chegando, espera um pouco por ela
+      await Promise.race([iniciarChat().catch(function() {}), new Promise(function(r) { setTimeout(r, 2500) })])
+      if (!vivo) return
+      let lista: Msg[] = []
+      try { const g = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); if (Array.isArray(g)) lista = g } catch (e) {}
+      setMsgs(lista.length ? lista : [boasVindas(n)])
+      setPronto(true)
+      // As respostas da equipe ate a ultima mensagem guardada ja estao na conversa: busca so as que vieram depois
+      for (const m of lista) if (m.id && m.hora && new Date(m.hora) > new Date(ultima)) ultima = m.hora
+      pegarLinks(lista)
+      acompanhar()
     }
+
+    function juntar(rows: any[]) {
+      if (!vivo || !rows.length) return
+      const lista: Msg[] = rows.map(function(r) { return { id: String(r.id), role: 'assistant' as const, content: String(r.content || ''), human: true, hora: r.created_at, arquivoPath: r.image_path || undefined } })
+      for (const m of lista) if (m.hora && new Date(m.hora) > new Date(ultima)) ultima = m.hora
+      setMsgs(function(prev) { const novas = lista.filter(function(x) { return !prev.some(function(p) { return mesmaMensagem(p.id, x.id) }) }); return novas.length ? [...prev, ...novas] : prev })
+      pegarLinks(lista)
+    }
+    async function buscar() {
+      if (!uid || !vivo) return
+      try {
+        const st = await sb.from('chat_takeovers').select('active').eq('user_id', uid).maybeSingle()
+        if (vivo && !st.error) setHumano(st.data?.active === true)
+        const r = await sb.from('chat_messages').select('id, content, created_at, image_path').eq('user_id', uid).eq('role', 'admin').gt('created_at', ultima).order('created_at', { ascending: true })
+        juntar(r.data || [])
+      } catch (e) {}
+    }
+    async function acompanhar() {
+      try { uid = (await sb.auth.getUser()).data.user?.id || '' } catch (e) {}
+      if (!uid || !vivo) return
+      canal = sb.channel('chat_cantinho_' + uid)
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages', filter: 'user_id=eq.' + uid }, function(p: any) { if (p.new && p.new.role === 'admin') juntar([p.new]) })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_takeovers', filter: 'user_id=eq.' + uid }, function(p: any) { if (vivo && p.new) setHumano(p.new.active === true) })
+        .subscribe()
+      buscar()
+    }
+    // No celular a conexao cai quando a pessoa sai do site: ao voltar, busca o que chegou nesse tempo
+    function voltou() { if (document.visibilityState === 'visible') buscar() }
+    document.addEventListener('visibilitychange', voltou)
     ler()
-    return function() { vivo = false }
+    return function() { vivo = false; document.removeEventListener('visibilitychange', voltou); if (canal) sb.removeChannel(canal) }
   }, [aberto])
 
   useEffect(function() {
     if (!pronto) return
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(msgs)) } catch (e) {}
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(msgs.map(function(m) { const c = { ...m }; delete c.arquivoUrl; return c }))) } catch (e) {}
   }, [msgs, pronto])
 
   useEffect(function() { if (aberto && fim.current) fim.current.scrollIntoView({ behavior: 'smooth' }) }, [msgs, aberto, enviando])
@@ -111,7 +161,7 @@ export default function JuniorFlutuante() {
       const r = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ imageBase64: imageBase64, arquivoPath: arquivoPath, arquivoNome: arquivoNome, messages: novas.filter(function(m, i) { return m.role !== 'assistant' || i > 0 }).map(function(m) { return { role: m.role, content: m.content } }) }),
+        body: JSON.stringify({ imageBase64: imageBase64, arquivoPath: arquivoPath, arquivoNome: arquivoNome, messages: novas.map(function(m) { return m.arquivoPath ? { ...m, content: legendaAnexo(m.arquivoPath, m.content) } : m }).filter(function(m, i) { return (m.role !== 'assistant' || i > 0) && !(m.arquivoPath && !m.content) }).map(function(m) { return { role: m.role, content: m.content } }) }),
       })
       const d = await r.json()
       if (d.human) setHumano(true)
@@ -157,7 +207,8 @@ export default function JuniorFlutuante() {
                   <div style={{ maxWidth: '86%', padding: '9px 12px', borderRadius: eu ? '14px 14px 4px 14px' : '14px 14px 14px 4px', background: eu ? '#5b4ef8' : 'var(--surface)', color: eu ? '#fff' : 'var(--text)', border: eu ? 0 : '1px solid var(--border)', fontSize: 14, lineHeight: 1.45, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
                     {m.human && <div style={{ fontSize: 11, fontWeight: 800, color: '#16a34a', marginBottom: 2 }}>Atendimento da equipe</div>}
                     {m.imageUrl && <div style={{ fontSize: 12, opacity: .8, marginBottom: 4 }}>📎 anexo enviado</div>}
-                    <TextoComLinks texto={m.content} />
+                    {m.arquivoPath && <AnexoChat caminho={m.arquivoPath} texto={m.content} url={m.arquivoUrl} tentar={function() { pegarLinks([m]) }} aoCarregar={function() { if (i === msgs.length - 1 && fim.current) fim.current.scrollIntoView() }} />}
+                    <TextoComLinks texto={m.arquivoPath ? legendaAnexo(m.arquivoPath, m.content) : m.content} />
                   </div>
                 </div>
               )

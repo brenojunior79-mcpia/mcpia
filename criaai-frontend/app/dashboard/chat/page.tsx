@@ -1,6 +1,8 @@
 'use client'
 import { useState, useRef, useEffect, useSyncExternalStore , Fragment } from 'react'
-import { MsgChat, assinarChat, estadoChat, iniciarChat, telaDoChat, adicionarMensagem, enviarAoChat, audioNaTela, confirmarAudio, tirarAudio, limparChat } from '@/lib/chatSuporte'
+import { MsgChat, assinarChat, estadoChat, iniciarChat, telaDoChat, adicionarMensagem, enviarAoChat, audioNaTela, confirmarAudio, tirarAudio, limparChat, carregarAnexos } from '@/lib/chatSuporte'
+import { legendaAnexo } from '@/lib/chatAnexo'
+import AnexoChat from '@/components/AnexoChat'
 import TextoComLinks from '@/components/layout/TextoComLinks'
 import { createClient } from '@/lib/supabase-browser'
 import styles from './chat.module.css'
@@ -114,7 +116,7 @@ export default function ChatPage() {
 
   // Mensagens de um atendente humano: busca as que chegaram enquanto o aluno estava fora e escuta as novas
   function addHumanMessage(row: any) {
-    adicionarMensagem({ id: row.id, role: 'assistant', content: row.content, human: true, hora: row.created_at })
+    adicionarMensagem({ id: row.id, role: 'assistant', content: row.content, human: true, hora: row.created_at, arquivoPath: row.image_path || undefined })
     try { localStorage.setItem(ADMIN_SEEN_KEY, row.created_at) } catch (e) {}
   }
 
@@ -122,7 +124,7 @@ export default function ChatPage() {
     try {
       let since = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString()
       try { since = localStorage.getItem(ADMIN_SEEN_KEY) || since } catch (e) {}
-      const missed = await supabase.from('chat_messages').select('id, content, created_at').eq('user_id', userId).eq('role', 'admin').gt('created_at', since).order('created_at', { ascending: true })
+      const missed = await supabase.from('chat_messages').select('id, content, created_at, image_path').eq('user_id', userId).eq('role', 'admin').gt('created_at', since).order('created_at', { ascending: true })
       if (missed.data) missed.data.forEach(addHumanMessage)
       const st = await supabase.from('chat_takeovers').select('active').eq('user_id', userId).maybeSingle()
       setHumanActive(st.data?.active === true)
@@ -260,11 +262,12 @@ export default function ChatPage() {
               <div className={styles.balao + ' ' + (saida ? styles.balaoOut : styles.balaoIn) + ' ' + (ultimo ? styles.rabo : '')}>
                 {msg.human && primeiro && <div className={styles.equipe}>Equipe</div>}
                 {msg.imageUrl && <img src={msg.imageUrl} alt="Print enviado" className={styles.foto} />}
+                {msg.arquivoPath && <AnexoChat caminho={msg.arquivoPath} texto={msg.content} url={msg.arquivoUrl} tentar={carregarAnexos} aoCarregar={function() { if (i === messages.length - 1) bottomRef.current?.scrollIntoView() }} />}
                 {msg.audio
                   ? <>
                       <Audio url={msg.audioUrl} foto={saida ? (chat.foto || undefined) : FOTO} saida={saida} hora={hhmm(msg.hora)} lido={msg.lido} enviando={!!msg.pendente} />
                     </>
-                  : (msg.content ? <TextoComLinks texto={msg.content} /> : null)}
+                  : (msg.content ? <TextoComLinks texto={msg.arquivoPath ? legendaAnexo(msg.arquivoPath, msg.content) : msg.content} /> : null)}
                 {!msg.audio && <span className={styles.meta}>
                   {hhmm(msg.hora)}
                   {saida && <Ticks lido={msg.lido} />}

@@ -109,6 +109,12 @@ com um assistente de IA chamado **Júnior**.
 - **Largura da lista de conversas (26/12/2026):** no computador, a barrinha entre a lista e a conversa pode ser arrastada (`components/whatsapp/BarraLargura.tsx`); dois cliques voltam ao tamanho normal (400px; 340px em tela menor). O tamanho fica guardado só naquele navegador (`localStorage` `mcpia_at_largura`). No celular ela não aparece.
 - Reações com emoji: a equipe reage pelo botão de carinha ao lado da mensagem (rota `app/api/whatsapp/reagir`, só dentro das 24 h); o emoji fica em `wa_messages.reacao_out`. Quando o contato reage, o webhook grava em `reacao_in` (não vira mensagem nova). Respostas rápidas são listas de blocos enviados em ordem (texto, áudio, imagem, vídeo, documento e pausa de 1 a 120 s), guardadas em `wa_respostas_rapidas.arquivos` (`lib/waRapidas.ts`); botões antigos continuam valendo. Ao lado do botão Modelo ficam atalhos para as respostas rápidas "REEMBOLSO", "App" e "Link da plataforma" (pelo título; pedem confirmação antes de enviar). Várias fotos seguidas sem texto aparecem juntas em quadradinhos (até 4, com "+N" para abrir o resto). Áudios têm botão de velocidade 1x / 1,5x / 2x (`AudioMsg`).
 
+## Conversas (Junior): atendimento pelo chat do site
+
+- Tela `app/dashboard/admin/conversas/page.tsx`. O aluno vê a conversa na bolinha do cantinho (`components/layout/JuniorFlutuante.tsx`) e na tela cheia (`app/dashboard/chat`); as duas mostram na hora o que a equipe manda.
+- **Arquivos (27/12/2026):** o clipe ao lado do campo de texto envia foto, print (também com Ctrl+V), vídeo ou qualquer arquivo, até 10 por vez e 50 MB cada; o texto escrito vai como legenda do último. Ficam na pasta privada `chat-prints`, em `<id do admin>/aluno-<id do aluno>/`, e o caminho vai em `chat_messages.image_path`. O aluno recebe um link temporário por `/api/chat/anexos`, que só entrega arquivos da pasta dele. Regras em `lib/chatAnexo.ts`, desenho no chat do aluno em `components/AnexoChat.tsx`. O texto automático ("📷 Foto", "🎥 Vídeo", "📎 nome") serve para a lista de conversas e não aparece na tela nem vai para o Júnior.
+- A bolinha "Suporte 24H" fica escondida nessa tela, porque cobria o botão de enviar.
+
 ## Notificações (push)
 
 - Envio pelo admin em `app/dashboard/admin/notificacoes/page.tsx`, rota `app/api/push/send/route.ts` (só admin). Títulos até 65 letras, mensagens até 240.
