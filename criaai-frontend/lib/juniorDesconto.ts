@@ -184,7 +184,10 @@ const PARTES_DINHEIRO_CLARO: RegExp[] = [
   /(?:^|[^a-zà-ÿ0-9])(?:n[aã]o|ainda\s+n[aã]o)\s+(?:entrou|caiu|recebi)\s+(?:o\s+|meu\s+|minha\s+){0,2}sal[aá]rio/,
   /(?:^|[^a-zà-ÿ0-9])nem\s+(?:entrou|caiu)\s+(?:o\s+|meu\s+|minha\s+){0,2}(?:sal[aá]rio|dinheiro|grana)(?![a-zà-ÿ])/,
   /(?:^|[^a-zà-ÿ0-9])sal[aá]rio\s+(?:[^\s.?!,;]+\s+){0,3}?n[aã]o\s+(?:caiu|entrou|saiu)(?![a-zà-ÿ])/,
-  /achei\s+que\s+(?:eu\s+)?(?:tinha|tivesse)\s+(?:o\s+|todo\s+o\s+)?(?:dinheiro|saldo|limite|valor)/,
+  // achei / imaginei / pensei que tinha o valor (caso Elica: "eu imaginei ter o valor na conta, mas nao tinha"); falta inteirar o dinheiro; sem capital
+  /(?:^|[^a-zà-ÿ0-9])(?:achei|achava|imaginei|imaginava|pensei|pensava|jurava|acreditei)\s+(?:que\s+)?(?:eu\s+)?(?:j[aá]\s+)?(?:tinha|tivesse|teria|ter)\s+(?:o\s+|esse\s+|todo\s+o\s+)?(?:dinheiro|grana|saldo|limite|valor)(?![a-zà-ÿ])/,
+  /(?:^|[^a-zà-ÿ0-9])(?:falta|preciso|precisando|tenho\s+que|tentando|tentar|quest[aã]o\s+de|esperando|vou)\s+(?:eu\s+|s[oó]\s+)?(?:inteirar|internar|completar|juntar)\s+(?:o\s+|esse\s+|todo\s+o\s+|mais\s+)?(?:dinheiro|grana|valor)(?![a-zà-ÿ])/,
+  /(?:^|[^a-zà-ÿ0-9])(?:(?:n[aã]o|n)\s+tenho|sem)\s+(?:o\s+|esse\s+|nenhum\s+)?capital(?![a-zà-ÿ])(?!\s+(?:de\s+giro|pra|para)\s)/,
   // ta caro / achei caro / valor alto ("meu caro", "cara de golpe" e a pergunta "e caro?" nao contam)
   /(?:^|[^a-zà-ÿ0-9])(?:t[aá]|ta|est[aá]|muito|meio|bem|[eé]|achei|acho|ficou|fica|ficando|pouco|t[aã]o|bastante)\s+(?:muito\s+|bem\s+|meio\s+|um\s+pouco\s+)?car[oa]s?(?![a-zà-ÿ])(?!\s+de\s)(?!\s*\?)/,
   /(?:^|[^a-zà-ÿ0-9])(?:valor|pre[cç]o)\s+(?:(?:t[aá]|ta|est[aá]|[eé]|ficou|fica|muito|bem|meio|bastante|t[aã]o|um\s+pouco|pra\s+mim|para\s+mim)\s+){1,2}(?:alto|salgado|pesad[oa]|puxad[oa])(?![a-zà-ÿ])(?!\s*\?)/,
@@ -241,8 +244,46 @@ function querPagar(texto: string): boolean {
   const semPergunta = t.replace(/[^.?!\n]*\?/g, function(q) { return /como\s+(?:eu\s+)?(?:fa[cç]o|fasso)|link|chave/i.test(q) ? q : ' ' })
   return QUER_PAGAR.test(semPergunta) || CONSEGUIU_DINHEIRO.test(semPergunta)
 }
+// ---------- LEITURA PELO SENTIDO (27/12/2026, caso Elica; a IA fica em lib/juniorLeituraDesconto.ts) ----------
+// A lista de frases sempre deixa alguem de fora. Quando ela nao reconhece o que a pessoa disse, a IA le e o resultado fica guardado na propria
+// mensagem (so na memoria, nao vai para o banco): dai em diante todas as regras do desconto abaixo seguem essa leitura.
+export type LeituraDesconto = 'falta_dinheiro' | 'quer_pagar' | 'outro'
+function ultimaDaPessoa(linhasAsc: any[]): any {
+  const l = (linhasAsc || []).filter(function(m: any) { return m && m.type !== 'system' })
+  const u = l[l.length - 1]
+  return u && u.direction === 'in' ? u : null
+}
+export function guardarLeitura(linhasAsc: any[], leitura: LeituraDesconto | ''): void {
+  const u = ultimaDaPessoa(linhasAsc)
+  if (u && leitura) u.leituraDesconto = leitura
+}
+function leituraGuardada(linhasAsc: any[]): LeituraDesconto | '' { return ultimaDaPessoa(linhasAsc)?.leituraDesconto || '' }
+
+// Vale a pena pedir a leitura? So para quem pode receber o desconto, ainda nao recebeu a oferta e disse algo que a lista de frases nao resolve.
+// Nao pede em so cumprimento ou "ok", em pedido de devolucao, em conversa com outra oferta, nem para quem disse curto e claro que quer pagar.
+const SO_CUMPRIMENTO = /^(?:[^a-zà-ÿ0-9]|(?:oi+|ol[aá]|bom|boa|dia|tarde|noite|a|paz|do|de|senhor|jesus|deus|am[eé]m|gl[oó]ria|tudo|bem|sim|ok|okay|certo|t[aá]|obrigad[oa]|irm[aã]o|breno|j[uú]nior|voc[eê]|vc|e)(?![a-zà-ÿ0-9]))*$/i
+export function precisaLerDesconto(linhasAsc: any[], liberado: boolean): boolean {
+  if (!liberado || jaOfereceuDesconto(linhasAsc) || temOutraOferta(linhasAsc)) return false
+  const juntas = falasAtuais(linhasAsc).join('\n')
+  if (!juntas || SO_CUMPRIMENTO.test(juntas) || FALA_DE_DEVOLUCAO.test(juntas) || OUTRA_OFERTA.test(juntas)) return false
+  if (perguntaDescontoNaHora('', linhasAsc, true) === PERGUNTA_DESCONTO) return false
+  return !(querPagarAgora(linhasAsc) === 'agora' && juntas.length <= 45 && !/dinheiro|grana|valor|saldo|limite|receb|sal[aá]rio|junta|inteira/i.test(juntas))
+}
+// A conversa como a IA le: ate 10 mensagens de antes e, separadas, as que a pessoa mandou agora
+export function conversaParaLeitura(linhasAsc: any[]): string {
+  const agora = falasAtuais(linhasAsc)
+  if (!agora.length) return ''
+  const l = (linhasAsc || []).filter(function(m: any) { return m && m.type !== 'system' })
+  let fim = l.length
+  while (fim > 0 && l[fim - 1].direction === 'in') fim--
+  const antes = l.slice(0, fim).filter(function(m: any) { return corpo(m) }).slice(-10).map(function(m: any) { return (m.direction === 'in' ? 'PESSOA: ' : 'NOS: ') + corpo(m).replace(/\s+/g, ' ').slice(0, 300) })
+  return (antes.length ? 'ANTES:\n' + antes.join('\n') + '\n\n' : '') + 'AGORA:\n' + agora.map(function(t) { return 'PESSOA: ' + t.replace(/\s+/g, ' ').slice(0, 700) }).join('\n')
+}
+
 // A pessoa disse AGORA (desde a nossa ultima mensagem) que nao vai dar por causa de dinheiro, e nao decidiu pagar logo depois?
 export function dinheiroAgora(linhasAsc: any[]): boolean {
+  const lida = leituraGuardada(linhasAsc)
+  if (lida) return lida === 'falta_dinheiro'
   const f = falasAtuais(linhasAsc)
   let i = -1
   f.forEach(function(t, k) { if (falaDeDinheiro(t) && !CONSEGUIU_DINHEIRO.test(t.replace(NEGA_PAGAR, ' '))) i = k })
@@ -266,6 +307,7 @@ export const MENSAGEM_LINK_NORMAL = 'O valor da mentoria é R$ 297, no Pix ou no
 // Linha das instrucoes do vendedor com o momento da conversa (a frase de agora vale mais que a de antes)
 export function linhaMomentoDesconto(linhasAsc: any[], liberado: boolean): string {
   if (jaOfereceuDesconto(linhasAsc) || temOutraOferta(linhasAsc)) return ''
+  if (liberado && leituraGuardada(linhasAsc) === 'falta_dinheiro') return 'MOMENTO DA CONVERSA (PRIORIDADE MAXIMA): ela acabou de dizer que falta dinheiro para comprar AGORA. Esta e a hora do desconto. Se ela tambem perguntou alguma coisa, responda antes em UMA frase curta. Termine a mensagem com esta pergunta, exatamente assim: "' + PERGUNTA_DESCONTO + '" Nao se despeca, nao diga "quando estiver pronta me chame" e nao mande link nenhum nesta mensagem.'
   const q = querPagarAgora(linhasAsc)
   if (q === 'agora') return 'MOMENTO DA CONVERSA (PRIORIDADE MAXIMA): ela acabou de dizer que quer continuar a compra ou pagar. O valor e o normal, R$ 297: NAO fale de desconto nem de R$ 197, mesmo que antes ela tenha dito que estava sem dinheiro. Mande nesta mensagem o link ' + LINK_PAGAMENTO + ' (so o link, sozinho na linha) e diga "Assim que finalizar o pagamento me avisa aqui 🙏". Se ela tambem fez uma pergunta, responda antes em uma frase. (So se ela estiver falando de outra coisa, como entrar no aplicativo, no grupo ou nas aulas, ou disser que ja pagou, siga as outras regras.)'
   if (q === 'depois') return 'MOMENTO DA CONVERSA (PRIORIDADE MAXIMA): ela disse que vai pagar em outro momento. O valor e o normal, R$ 297: NAO fale de desconto nem de R$ 197. Aceite com carinho em uma frase, sem insistir.'
@@ -342,10 +384,22 @@ export function perguntaDescontoNaHora(texto: string, linhasAsc: any[], liberado
   if (!atuais.length || !dinheiroAgora(linhasAsc)) return texto
   const juntas = atuais.join('\n')
   const limpo = paraDinheiro(juntas)
-  if (!DINHEIRO_CLARO.test(limpo) && !(DESCONTO_PEDIDO.test(limpo) && juntas.length <= 60)) return texto
-  if (FALA_DE_DEVOLUCAO.test(juntas) || OUTRA_OFERTA.test(juntas) || PEDIU_O_LINK.test(juntas)) return texto
-  if (!soPerguntaDePreco(juntas)) return texto
+  const lida = leituraGuardada(linhasAsc) === 'falta_dinheiro'
+  if (!lida && !DINHEIRO_CLARO.test(limpo) && !(DESCONTO_PEDIDO.test(limpo) && juntas.length <= 60)) return texto
+  if (FALA_DE_DEVOLUCAO.test(juntas) || OUTRA_OFERTA.test(juntas)) return texto
+  // "Me ajuda com um link promocional?" pede desconto, nao o link normal
+  if (PEDIU_O_LINK.test(juntas) && !(lida && /promo|desconto/i.test(juntas))) return texto
+  // Fez outra pergunta junto: a resposta do modelo fica e a pergunta do desconto entra no fim (so com a leitura confirmando a falta de dinheiro)
+  if (!soPerguntaDePreco(juntas)) return lida ? comPerguntaDoDesconto(t) : texto
   return PERGUNTA_DESCONTO
+}
+// Tira da resposta o link normal, as perguntas e a despedida, e termina com a pergunta do desconto
+function comPerguntaDoDesconto(texto: string): string {
+  const fica = texto.replace(/\[\[(?:FIM|PARTE)\]\]/gi, '\n\n').split(/\n{2,}/).map(function(p) {
+    if (/https?:\/\/|assim que (?:finalizar|concluir)|:\s*$/i.test(p)) return ''
+    return (p.match(/[^.!?\n]+[.!?]*[^\S\n]*(?:[^a-zà-ÿ0-9.!?\n]+(?=\s|$))?|\n/gi) || []).filter(function(f) { return f.indexOf('?') < 0 && !/quando\s+(?:voc[eê]\s+|vc\s+)?(?:estiver|quiser|puder|sentir|fizer)|(?:[eé]\s+)?s[oó]\s+(?:me\s+)?chamar|disposi[cç][aã]o/i.test(f) }).join('').trim()
+  }).filter(function(p) { return /[a-zà-ÿ]/i.test(p) })
+  return fica.concat([PERGUNTA_DESCONTO]).join('\n\n')
 }
 
 

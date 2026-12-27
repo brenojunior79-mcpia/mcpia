@@ -9,7 +9,8 @@ import { blocoPerfilPessoa } from '@/lib/juniorPerfil'
 import { sugerirCorrecaoEmail, perguntaEmailSuspeito } from '@/lib/juniorEmail'
 import { carregarHostinger, blocoHostinger } from '@/lib/juniorHostinger'
 import { decidirCupomExpress } from '@/lib/juniorCupomExpress'
-import { decidirDesconto, barrarDescontoSemPedido, perguntaDescontoNaHora, linkNaHora, falaDeDesconto, descontoPermitido, querPagarAgora, linhaMomentoDesconto, gerouPagamentoMentoria, PERGUNTA_DESCONTO, LINK_PAGAMENTO, LINK_DESCONTO } from '@/lib/juniorDesconto'
+import { decidirDesconto, barrarDescontoSemPedido, perguntaDescontoNaHora, precisaLerDesconto, guardarLeitura, linkNaHora, falaDeDesconto, descontoPermitido, querPagarAgora, linhaMomentoDesconto, gerouPagamentoMentoria, PERGUNTA_DESCONTO, LINK_PAGAMENTO, LINK_DESCONTO } from '@/lib/juniorDesconto'
+import { lerMomentoDoDesconto } from '@/lib/juniorLeituraDesconto'
 import { BASE_VENDEDOR, linhaDesconto } from '@/lib/juniorVendedor'
 import { humanizarResposta, REGRA_ESTILO_HUMANO, tirarRepetido, semNomeSoltoNoComeco, respostaQuebrada, consertarQuebrada, semSaudacao } from '@/lib/juniorHumano'
 import { fichaDoAluno } from '@/lib/juniorFicha'
@@ -583,6 +584,13 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     const ultimaIn = [...linhas].reverse().find(function(m) { return m.direction === 'in' })
     if (!ultimaIn || String(ultimaIn.id) !== String(msgId)) return true
 
+    // Audio que chegou enquanto o fluxo falava nunca virava texto, e o Junior respondia sem saber o que a pessoa disse (27/12/2026, caso Elica).
+    // Na Recuperacao, os ultimos audios das ultimas 24 horas (ate 3) viram texto antes da resposta.
+    if (conv.connection_id) {
+      const mudos = linhas.filter(function(m) { return m.direction === 'in' && m.type === 'audio' && m.media_path && !String(m.body || '').trim() && Date.now() - new Date(m.created_at).getTime() < 24 * 3600000 }).slice(-3)
+      await Promise.all(mudos.map(async function(m) { m.body = await transcreverAudio(admin, String(m.id)) }))
+    }
+
     // REEMBOLSO (ordem do Breno): o Junior nao fala nada de reembolso. Se a pessoa pediu agora, ou a conversa ainda esta nesse assunto
     // (ultimas 72 h, depois da ultima resposta da equipe e de quando o assistente foi religado), a conversa vai direto para o Breno.
     {
@@ -902,6 +910,8 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     // Desconto so na hora em que ela diz que nao vai dar; quem quer continuar paga R$ 297 (ordem do Breno, 23/12/2026, caso Eneas).
     // Quem esta respondendo a um disparo segue a oferta do disparo.
     const descontoSoAgora = vendedor && !instrucaoDisparo
+    // A lista de frases nao reconheceu o que ela disse: a IA le se falta dinheiro agora (27/12/2026, caso Elica, lib/juniorLeituraDesconto.ts)
+    if (descontoSoAgora && precisaLerDesconto(linhas, descontoLiberado)) guardarLeitura(linhas, await lerMomentoDoDesconto(linhas))
     const momentoDesconto = descontoSoAgora ? linhaMomentoDesconto(linhas, descontoLiberado) : ''
     if (momentoDesconto) system = system + '\n\n' + momentoDesconto
 
