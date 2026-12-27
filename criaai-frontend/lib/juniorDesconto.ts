@@ -273,10 +273,8 @@ export function precisaLerDesconto(linhasAsc: any[], liberado: boolean): boolean
 export function conversaParaLeitura(linhasAsc: any[]): string {
   const agora = falasAtuais(linhasAsc)
   if (!agora.length) return ''
-  const l = (linhasAsc || []).filter(function(m: any) { return m && m.type !== 'system' })
-  let fim = l.length
-  while (fim > 0 && l[fim - 1].direction === 'in') fim--
-  const antes = l.slice(0, fim).filter(function(m: any) { return corpo(m) }).slice(-10).map(function(m: any) { return (m.direction === 'in' ? 'PESSOA: ' : 'NOS: ') + corpo(m).replace(/\s+/g, ' ').slice(0, 300) })
+  const l = (linhasAsc || []).slice(0, comecoDoAgora(linhasAsc)).filter(function(m: any) { return m && m.type !== 'system' })
+  const antes = l.filter(function(m: any) { return corpo(m) }).slice(-10).map(function(m: any) { return (m.direction === 'in' ? 'PESSOA: ' : 'NOS: ') + corpo(m).replace(/\s+/g, ' ').slice(0, 300) })
   return (antes.length ? 'ANTES:\n' + antes.join('\n') + '\n\n' : '') + 'AGORA:\n' + agora.map(function(t) { return 'PESSOA: ' + t.replace(/\s+/g, ' ').slice(0, 700) }).join('\n')
 }
 
@@ -357,16 +355,29 @@ const OUTRA_OFERTA = /cupo[mn]|culpom|(?:desconto|valor|pre[cç]o|oferta|promo[c
 const PEDIU_O_LINK = /(?:^|[^a-zà-ÿ])(?:link|me\s+manda|mande|me\s+envia|envie|reenvia|manda\s+de\s+novo)(?![a-zà-ÿ])/i
 const PERGUNTA_DE_PRECO = /desconto|valor|pre[cç]o|car[oa]|barat|abaix|quanto|promo|R\$/i
 
-// Mensagens da pessoa depois da nossa ultima mensagem (o "agora" dela). Aviso do sistema nao conta como mensagem nossa.
-function falasAtuais(linhasAsc: any[]): string[] {
-  const l = (linhasAsc || []).filter(function(m: any) { return m && m.type !== 'system' })
-  const out: string[] = []
-  for (let k = l.length - 1; k >= 0; k--) {
-    if (l[k].direction !== 'in') break
-    const t = corpo(l[k]).replace(/^\[audio transcrito\]\s*/i, '')
-    if (t) out.unshift(t)
+// Onde comeca o "agora" da pessoa: depois da nossa ultima mensagem. Aviso do sistema nao conta como mensagem nossa.
+// Na primeira resposta do Junior depois do fluxo, as mensagens automaticas do fluxo tambem nao contam (27/12/2026, caso Leonardo): ele escreveu
+// "estou esperando entrar o dinheiro", o fluxo mandou "Ficou alguma duvida?" no mesmo minuto e a frase ficava para tras, sem resposta.
+// Ai o "agora" comeca no modelo que abriu o fluxo ("esta ai?").
+const FLUXO_PASSOU = /o fluxo passou a conversa/i
+function comecoDoAgora(linhasAsc: any[]): number {
+  const l = linhasAsc || []
+  let i = l.length
+  while (i > 0 && (!l[i - 1] || l[i - 1].type === 'system' || l[i - 1].direction === 'in')) i--
+  if (i === 0) return 0
+  if (!l.slice(i).some(function(m: any) { return m && m.type === 'system' && FLUXO_PASSOU.test(corpo(m)) })) return i
+  for (let k = i - 1; k >= 0; k--) {
+    const m = l[k]
+    if (!m || m.type === 'system' || m.direction === 'in') continue
+    if (m.sent_by) return i // alguem da equipe escreveu no meio: vale a mensagem dela
+    if (m.type === 'template') return k + 1
   }
-  return out
+  return i
+}
+// Mensagens da pessoa no "agora" dela
+function falasAtuais(linhasAsc: any[]): string[] {
+  return (linhasAsc || []).slice(comecoDoAgora(linhasAsc)).filter(function(m: any) { return m && m.type !== 'system' && m.direction === 'in' })
+    .map(function(m: any) { return corpo(m).replace(/^\[audio transcrito\]\s*/i, '') }).filter(Boolean)
 }
 
 // Toda pergunta ("?") precisa ser curta e sobre desconto, valor ou preco. Outra pergunta ("aceita boleto?") o modelo responde.
