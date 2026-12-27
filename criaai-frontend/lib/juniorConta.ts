@@ -9,7 +9,7 @@ const CRIAR_RE = /\b(?:cri(?:a|e|ar|ando)|fa(?:z|ca|zer)|abr(?:a|e|ir))\b[^.!?\n
 // "nao precisa criar outra", "o e-mail que voce usou para criar a conta": nao e ordem para criar
 const NAO_E_ORDEM_RE = /\bnao (?:e )?(?:precisa|preciso|necessario)\b|\bnao crie\b|\bsem (?:precisar )?criar\b|\bem vez de criar\b|\b(?:criou|cadastrou|tentando criar)\b|\b(?:usou|usado|usando)\b[^.!?\n]{0,15}\bcriar\b/
 // conta em outro lugar (Cakto, Kiwify, anuncios...): ai "criar conta" esta certo
-const OUTRO_LUGAR_RE = /cakto|kiwify|kaiross|hostinger|hubla|facebook|instagram|anuncio|business|gerenciador|gmail|google|hotmail|outlook|canva|capcut|wordpress|tiktok|conta gratis|\bplataformas\b/
+const OUTRO_LUGAR_RE = /cakto|kiwify|kaiross|hostinger|hubla|facebook|instagram|anuncio|business|gerenciador|gmail|google|hotmail|outlook|canva|capcut|wordpress|tiktok|conta gratis|produtor|\bplataformas\b/
 const NOSSA_RE = /mcpia\.site|plataforma cristao|nossa plataforma|e-?mail (?:da|que voce usou na(?: hora da)?) compra/
 
 // A resposta manda a pessoa criar conta na NOSSA plataforma?

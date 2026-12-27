@@ -14,7 +14,7 @@ import { lerMomentoDoDesconto } from '@/lib/juniorLeituraDesconto'
 import { BASE_VENDEDOR, linhaDesconto } from '@/lib/juniorVendedor'
 import { humanizarResposta, REGRA_ESTILO_HUMANO, tirarRepetido, semNomeSoltoNoComeco, respostaQuebrada, consertarQuebrada, semSaudacao } from '@/lib/juniorHumano'
 import { fichaDoAluno } from '@/lib/juniorFicha'
-import { REGRA_CONFERIR_ANTES, REGRA_PODE_SER_ALUNA, INSTRUCAO_SEM_REEMBOLSO, RESPOSTA_PREMIO, revisarResposta, instrucaoDeCorrecao, marcaDaCorrecao, ERRO_GRAVE, MODELO_CORRETOR, pessoaFalouDeReembolso, falasRecentesDaPessoa, prometePagarPessoa, nomeDePessoa, semTitulos, type FalaRevisor } from '@/lib/juniorRevisor'
+import { REGRA_CONFERIR_ANTES, REGRA_PODE_SER_ALUNA, INSTRUCAO_SEM_REEMBOLSO, RESPOSTA_PREMIO, revisarResposta, confereBolinhaProdutor, REVISAO_BOLINHA_ERRADA, instrucaoDeCorrecao, marcaDaCorrecao, ERRO_GRAVE, MODELO_CORRETOR, pessoaFalouDeReembolso, falasRecentesDaPessoa, prometePagarPessoa, nomeDePessoa, semTitulos, type FalaRevisor } from '@/lib/juniorRevisor'
 import { reconhecerAluna, linhaReconhecida, reais, type Reconhecida } from '@/lib/juniorReconhecer'
 import { MARCA_PRINT_RE, PRINTS_LEAD, printPorSlug, printsJaEnviados, regraDePrints, regraExplicacaoLead } from '@/lib/juniorPrints'
 import { statusAnuncios } from '@/lib/acessoAnuncios'
@@ -998,7 +998,9 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
         } else {
           if (levaChavePix(texto) && !prometePagarPessoa(texto)) break
           if (texto.indexOf(PEDIDO_EMAIL_SENHA) >= 0) break // texto do sistema: o e-mail que ela responder e conferido (lib/juniorSenha.ts)
-          const rev = await revisarResposta({ falas: falasF, rascunho: texto, situacao: situacaoF, imagens: partes })
+          const bolinha = confereBolinhaProdutor(texto, falasF, partes.length > 0) // "Meus Cursos" da Cakto/Kiwify (regra 51)
+          if (bolinha === 'certo') break
+          const rev = bolinha === 'errado' ? REVISAO_BOLINHA_ERRADA : await revisarResposta({ falas: falasF, rascunho: texto, situacao: situacaoF, imagens: partes })
           if (rev.aprovado) break
           console.log('[wa-ia] fiscal reprovou:', rev.erro, convId)
           const marca = marcaDaCorrecao(rev, volta)

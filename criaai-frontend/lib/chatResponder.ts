@@ -9,7 +9,7 @@ import { responderJunior } from '@/lib/iaJunior'
 import { tirarRepetido, semNomeSoltoNoComeco, respostaQuebrada, consertarQuebrada } from '@/lib/juniorHumano'
 import { fichaDoAluno } from '@/lib/juniorFicha'
 import { mandaCriarConta, falaDeOutraPessoa, INSTRUCAO_JA_ESTA_DENTRO, RESPOSTA_JA_ESTA_DENTRO } from '@/lib/juniorConta'
-import { REGRA_CONFERIR_ANTES, INSTRUCAO_SEM_REEMBOLSO, RESPOSTA_PREMIO, revisarResposta, instrucaoDeCorrecao, marcaDaCorrecao, ERRO_GRAVE, MODELO_CORRETOR, pessoaFalouDeReembolso, prometePagarPessoa, nomeDePessoa, type FalaRevisor } from '@/lib/juniorRevisor'
+import { REGRA_CONFERIR_ANTES, INSTRUCAO_SEM_REEMBOLSO, RESPOSTA_PREMIO, revisarResposta, confereBolinhaProdutor, REVISAO_BOLINHA_ERRADA, instrucaoDeCorrecao, marcaDaCorrecao, ERRO_GRAVE, MODELO_CORRETOR, pessoaFalouDeReembolso, prometePagarPessoa, nomeDePessoa, type FalaRevisor } from '@/lib/juniorRevisor'
 import { reembolsoNaResposta, tirarFrasesDeReembolso } from '@/lib/juniorReembolso'
 import { passarChatParaBrenoPorReembolso, avisarBrenoCasoDoChat } from '@/lib/chatReembolso'
 import { corrigirAfiliadoAdicionarProduto, conversaDeProdutor, regraPrecoBlack, JUNIOR_PROMPT, FINAL_REMINDER, NEW_STUDENT_RULE, situacaoPlanoAluno, REGRAS_ESTILO_CHAT, limparRespostaChat, tipoFinalConversa, situacaoFinalConversa } from '@/lib/junior'
@@ -144,7 +144,9 @@ export async function responderChatDoAluno(p: { db: any; userId: string; email: 
           if (volta === 2) break
           correcao = INSTRUCAO_JA_ESTA_DENTRO
         } else {
-          const rev = await revisarResposta({ falas: falasF, rascunho: reply, situacao: situacaoF, imagens: imageBase64 ? [{ type: 'image_url', image_url: { url: imageBase64 } }] : [] })
+          const bolinha = confereBolinhaProdutor(reply, falasF, !!imageBase64) // "Meus Cursos" da Cakto/Kiwify (regra 51)
+          if (bolinha === 'certo') break
+          const rev = bolinha === 'errado' ? REVISAO_BOLINHA_ERRADA : await revisarResposta({ falas: falasF, rascunho: reply, situacao: situacaoF, imagens: imageBase64 ? [{ type: 'image_url', image_url: { url: imageBase64 } }] : [] })
           if (rev.aprovado) break
           console.log('[chat] fiscal reprovou:', rev.erro)
           const marca = marcaDaCorrecao(rev, volta)
