@@ -59,10 +59,9 @@ async function findUserIdByEmail(email: string): Promise<string | null> {
   return data?.id || null
 }
 
-// Acha a conta pelo e-mail da compra; se nao achar, procura na lista de e-mails alternativos (e-mail digitado errado na compra)
+// Acha a conta da compra. A lista de e-mails alternativos (compra feita com outro e-mail, ligada a mao) vem primeiro:
+// a conta criada sozinha com o e-mail da compra pode existir vazia, e o plano e da conta que o aluno usa (caso Janete, 28/12/2026).
 async function acharConta(email: string): Promise<{ userId: string | null; viaAlias: boolean }> {
-  const direto = await findUserIdByEmail(email)
-  if (direto) return { userId: direto, viaAlias: false }
   try {
     const al = await admin.from('emails_alternativos').select('email_conta').eq('email_compra', email.toLowerCase().trim()).maybeSingle()
     const conta = String((al.data as any)?.email_conta || '')
@@ -70,8 +69,8 @@ async function acharConta(email: string): Promise<{ userId: string | null; viaAl
       const id = await findUserIdByEmail(conta)
       if (id) return { userId: id, viaAlias: true }
     }
-  } catch (e) { /* sem a lista, segue como antes */ }
-  return { userId: null, viaAlias: false }
+  } catch (e) { /* sem a lista, segue pelo e-mail da compra */ }
+  return { userId: await findUserIdByEmail(email), viaAlias: false }
 }
 
 // Guarda um historico simples do que a Hubla avisou e do que fizemos (para o admin conferir).
@@ -136,7 +135,8 @@ async function avisarVendaHubla(payload: any, email: string | null): Promise<voi
     let renovacao = false
     const paidSub: string | null = inv.subscriptionId || payload.event?.subscription?.id || null
     if (planName && paidSub && email) {
-      const cur = await admin.from('profiles').select('hubla_subscription_id, subscription_status').eq('email', email.toLowerCase().trim()).maybeSingle()
+      const conta = await acharConta(email)
+      const cur = conta.userId ? await admin.from('profiles').select('hubla_subscription_id, subscription_status').eq('id', conta.userId).maybeSingle() : { data: null }
       renovacao = cur.data?.hubla_subscription_id === paidSub && cur.data?.subscription_status === 'active'
     }
     await avisarVendaAdmin(admin, { chave: 'hubla:' + (inv.id || (email + ':' + Date.now())), renovacao, produto, valor: isFinite(cents) && cents > 0 ? cents / 100 : null, email, nome, origem: 'Hubla' })
@@ -235,7 +235,8 @@ export async function POST(req: NextRequest) {
     }
 
     // Compra paga: cria a conta na plataforma e manda o e-mail com o acesso (se a pessoa ainda nao tiver conta)
-    if (eventType === 'invoice.payment_succeeded' && email) {
+    // Compra com outro e-mail, ja ligada a uma conta (emails_alternativos): nao cria uma segunda conta
+    if (eventType === 'invoice.payment_succeeded' && email && !(await acharConta(email)).viaAlias) {
       const u = payload.event?.user || {}
       const nome = String(u.fullName || u.name || ((u.firstName || '') + ' ' + (u.lastName || '')) || '').trim()
       const res = await criarContaDaCompra(admin, { email, nome, whatsapp: u.phone || null })
@@ -264,7 +265,7 @@ export async function POST(req: NextRequest) {
 
     const subscriptionId = payload.event?.subscription?.id || null
 
-    const grantAccess = async function(): Promise<boolean> {
+    const grantAccess = async function(assinatura: string | null = subscriptionId): Promise<boolean> {
       const planName = resolvePlanName(payload)
       const planId = planName ? await getPlanIdByName(planName) : null
 
@@ -290,7 +291,7 @@ export async function POST(req: NextRequest) {
           subscription_status: 'active',
           plan_id: planId,
           payment_provider: 'hubla',
-          hubla_subscription_id: subscriptionId,
+          hubla_subscription_id: assinatura,
           credits_videos_used: 0,
           credits_ebooks_used: 0,
           credits_sites_used: 0,
@@ -336,7 +337,8 @@ export async function POST(req: NextRequest) {
         break
       }
 
-      // Renovacao mensal paga: so atualiza a data da proxima cobranca (nao mexe em plano nem creditos)
+      // Renovacao mensal paga: so atualiza a data da proxima cobranca (nao mexe em plano nem creditos).
+      // Conta sem plano e sem assinatura guardada: o pagamento libera o plano (veja o penultimo caso).
       case 'invoice.payment_succeeded': {
         const paidSub: string | null = payload.event?.invoice?.subscriptionId || payload.event?.subscription?.id || null
         const planName = resolvePlanName(payload)
@@ -354,6 +356,11 @@ export async function POST(req: NextRequest) {
           await admin.from('profiles').update({ hubla_subscription_id: paidSub, updated_at: new Date().toISOString() }).eq('id', userId)
           await trackBilling(userId, payload, planName)
           await logEvent(eventType, planoDoAviso, email, userId, 'registrado', 'pagamento registrado pelo e-mail alternativo: ' + planName)
+        } else if (planName && paidSub && !cur.data?.hubla_subscription_id && cur.data?.subscription_status !== 'active' && cur.data?.subscription_status !== 'trialing') {
+          // Compra de quem ainda nao tinha conta: a Hubla avisa "assinatura ativada" segundos antes de a conta existir,
+          // e o plano se perdia. O pagamento confirmado libera (caso Janete, 28/12/2026).
+          const ok = await grantAccess(paidSub)
+          await logEvent(eventType, planoDoAviso, email, userId, ok ? 'liberado' : 'ignorado', ok ? 'plano liberado pelo pagamento: ' + planName : 'produto não é plano da plataforma (nada alterado)')
         } else {
           await logEvent(eventType, planoDoAviso, email, userId, 'ignorado', 'pagamento de outro produto ou assinatura')
         }
