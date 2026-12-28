@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
 import { createClient } from '@/lib/supabase-browser'
+import CampoQueCresce from '@/components/CampoQueCresce'
 import { LIMITE_ANEXO_MB, caminhoAnexo, corpoAnexo, legendaAnexo, nomeAnexo, textoAnexo, tipoAnexo } from '@/lib/chatAnexo'
 
 // Arquivo escolhido e ainda nao enviado
@@ -158,7 +159,7 @@ const css = `
 .cv-take.on { background: var(--green); border-color: var(--green); color: #fff; }
 .cv-banner { padding: 8px 20px; font-size: 12px; background: rgba(22,163,74,0.1); border-bottom: 1px solid rgba(22,163,74,0.25); }
 .cv-composer { border-top: 1px solid var(--border); padding: 12px 16px; display: flex; gap: 10px; align-items: flex-end; background: var(--surface); }
-.cv-textarea { flex: 1; resize: none; background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; color: var(--text); font-size: 13.5px; line-height: 1.5; outline: none; font-family: inherit; max-height: 140px; }
+.cv-textarea { flex: 1; resize: none; background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; color: var(--text); font-size: 13.5px; line-height: 1.5; outline: none; font-family: inherit; }
 .cv-textarea:focus { border-color: var(--accent); }
 .cv-send { border: 0; background: var(--accent); color: #fff; border-radius: 12px; width: 44px; height: 44px; font-size: 18px; cursor: pointer; flex-shrink: 0; }
 .cv-send:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -666,7 +667,9 @@ export default function ConversasAdminPage() {
               <div className="cv-composer">
                 <input ref={anexoRef} type="file" multiple style={{ display: 'none' }} onChange={function(e) { const fs = Array.from(e.target.files || []); e.target.value = ''; juntarAnexos(fs) }} />
                 <button className="cv-attach" onClick={function() { if (anexoRef.current) anexoRef.current.click() }} disabled={sending} aria-label="Enviar arquivo, imagem, print ou vídeo" title="Enviar arquivo, imagem, print ou vídeo. Você também pode colar um print com Ctrl+V."><i className="ti ti-paperclip" /></button>
-                <textarea
+                <CampoQueCresce
+                  painel=".cv-chat"
+                  lista=".cv-msgs"
                   className="cv-textarea"
                   rows={2}
                   value={draft}

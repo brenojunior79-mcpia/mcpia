@@ -20,6 +20,7 @@ import { gravacaoParaOgg } from '@/lib/webmParaOgg'
 import { classificar } from '@/lib/waMedia'
 import { corpoVisivel, semSobras } from '@/lib/waNaoMostra'
 import BarraLargura from '@/components/whatsapp/BarraLargura'
+import CampoQueCresce from '@/components/CampoQueCresce'
 const Modelos = dynamic(() => import('@/components/whatsapp/Modelos'), { ssr: false })
 const Fluxos = dynamic(() => import('@/components/whatsapp/Fluxos'), { ssr: false })
 const Produtos = dynamic(() => import('@/components/whatsapp/Produtos'), { ssr: false })
@@ -1914,7 +1915,7 @@ export default function AtendimentoPage() {
                         {mostrarEmoji && <EmojiPicker onPick={inserirEmoji} />}
                         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6 }}>
                         <div style={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex' }}>
-                        <textarea className="at-input" data-msg="1" rows={2} placeholder={anexo ? 'Legenda (opcional)…' : 'Digite a resposta…'} value={texto} onChange={function(e) { setTexto(e.target.value) }}
+                        <CampoQueCresce painel=".at-chat" lista=".at-msgs" className="at-input" data-msg="1" rows={2} placeholder={anexo ? 'Legenda (opcional)…' : 'Digite a resposta…'} value={texto} onChange={function(e) { setTexto(e.target.value) }}
                           onKeyDown={function(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (anexo) enviarArquivo(anexo, anexo.name, mimeDe(anexo), texto); else enviar() } }} style={{ resize: 'none', flex: 1, minWidth: 0, borderRadius: 14, padding: '10px 84px 10px 14px', background: 'var(--surface2)' }} />
                           <input ref={galeriaRef} type="file" accept="image/*,video/*" style={{ display: 'none' }} onChange={function(e) { escolherArquivo(e.target.files && e.target.files[0]); e.target.value = '' }} />
                           <div style={{ position: 'absolute', right: 6, bottom: 6, display: 'flex', gap: 2 }}>
