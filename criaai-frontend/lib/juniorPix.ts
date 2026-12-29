@@ -2,6 +2,7 @@
 // O Junior manda a chave SOZINHA numa mensagem (para a pessoa copiar), pede o comprovante e o SISTEMA confere e libera o plano.
 // Quem libera e este arquivo (nunca a IA): le o comprovante, confere valor/destinatario/data, bloqueia comprovante repetido e guarda tudo em pix_comprovantes.
 
+import { BRENO_CONFERE, BRENO_LIBERA } from '@/lib/juniorResolver'
 import { MODELO_FORTE, MODELO_FORTE_RESERVA, limites } from '@/lib/modelosIA'
 import { createHash } from 'crypto'
 import { LINK_PLATAFORMA } from '@/lib/juniorAssinatura'
@@ -260,7 +261,7 @@ export function textoPlanoLiberado(plano: string, valor: number, ate: string, ja
 async function liberar(db: any, p: { perfilId: string; email: string; convId: string; waId: string; plano: string; valor: number; leitura: Leitura; hash: string; quando: string | null; jaConfirmou?: boolean }): Promise<Saida> {
   const pl = await db.from('plans').select('id').eq('name', p.plano).maybeSingle()
   const planoId = (pl.data as any)?.id
-  if (!planoId) return { humano: true, texto: 'Recebi o seu comprovante, mas não consegui liberar agora. Deixei tudo registrado aqui para conferir o seu pagamento.' }
+  if (!planoId) return { humano: true, texto: 'Recebi o seu comprovante, mas o sistema não conseguiu liberar agora. ' + BRENO_LIBERA }
   const base = { profile_id: p.perfilId, conversation_id: p.convId, wa_id: p.waId, valor: p.valor, plano: p.plano, id_transacao: p.leitura.id_transacao || null, hash_arquivo: p.hash, data_pagamento: p.quando, dados: p.leitura as any }
   const reg = await registrar(db, { ...base, resultado: 'liberado', motivo: null })
   if (reg.duplicado) {
@@ -269,7 +270,7 @@ async function liberar(db: any, p: { perfilId: string; email: string; convId: st
     await registrar(db, { ...base, id_transacao: null, hash_arquivo: null, resultado: 'recusado', motivo: 'comprovante ja usado' })
     return { humano: true, texto: 'Esse comprovante já foi usado para liberar um plano antes. Se for outro pagamento, me manda o comprovante do Pix novo.' }
   }
-  if (!reg.ok) return { humano: true, texto: 'Recebi o seu comprovante, mas não consegui liberar agora. Deixei tudo registrado aqui para conferir o seu pagamento.' }
+  if (!reg.ok) return { humano: true, texto: 'Recebi o seu comprovante, mas o sistema não conseguiu liberar agora. ' + BRENO_LIBERA }
 
   const perfil = await db.from('profiles').select('pix_valido_ate, payment_provider, subscription_status').eq('id', p.perfilId).maybeSingle()
   const atual = (perfil.data as any) || {}
@@ -291,7 +292,7 @@ async function liberar(db: any, p: { perfilId: string; email: string; convId: st
   if (up.error) {
     console.error('[pix] update perfil:', up.error.message)
     await db.from('pix_comprovantes').update({ resultado: 'erro', motivo: 'falha ao liberar: ' + up.error.message.slice(0, 120) }).eq('hash_arquivo', p.hash).eq('resultado', 'liberado')
-    return { humano: true, texto: 'Recebi o seu comprovante, mas não consegui liberar agora. Deixei tudo registrado aqui para conferir o seu pagamento.' }
+    return { humano: true, texto: 'Recebi o seu comprovante, mas o sistema não conseguiu liberar agora. ' + BRENO_LIBERA }
   }
   try {
     await db.from('hubla_events').insert({ provider: 'junior', event_type: 'junior.pix_liberado', email: p.email, user_id: p.perfilId, action: 'liberado', note: ('Junior liberou o plano ' + p.plano + ' por Pix manual (' + brl(p.valor) + ', valido ate ' + validoAte.toISOString().slice(0, 10) + ')').slice(0, 300) })
@@ -304,7 +305,7 @@ async function liberar(db: any, p: { perfilId: string; email: string; convId: st
 
 // Libera a Black paga no Pix: Estrutura Express + cadastro na plataforma pelo e-mail. Registra antes (o comprovante nao pode ser usado duas vezes).
 async function liberarBlack(db: any, p: { email: string; convId: string; waId: string; valor: number; leitura: Leitura; hash: string; quando: string | null }): Promise<Saida> {
-  const falhou = { humano: true, texto: 'Recebi o seu e-mail, mas não consegui liberar agora. Deixei tudo registrado aqui para liberar o seu acesso.' }
+  const falhou = { humano: true, texto: 'Recebi o seu e-mail, mas o sistema não conseguiu liberar agora. ' + BRENO_LIBERA }
   const pr = await db.from('profiles').select('id').ilike('email', p.email).limit(1).maybeSingle()
   const perfilId = (pr.data as any)?.id || null
   const base = { profile_id: perfilId, conversation_id: p.convId, wa_id: p.waId, valor: p.valor, plano: BLACK_PRODUTO, id_transacao: (p.leitura && p.leitura.id_transacao) || null, hash_arquivo: p.hash, data_pagamento: p.quando, dados: p.leitura as any }
@@ -336,7 +337,7 @@ function negar(motivoInterno: string, texto: string, humano: boolean): { motivo:
 
 // Confere a leitura do comprovante. Devolve null se esta tudo certo, ou a recusa.
 function conferir(l: Leitura, hashJaVisto: boolean, black: boolean = false): { motivo: string; saida: Saida } | null {
-  const falha = 'Recebi o seu comprovante, mas não consegui confirmar o pagamento sozinho. Deixei tudo registrado aqui para conferir o seu Pix.'
+  const falha = 'Recebi o seu comprovante, mas o sistema não conseguiu confirmar o pagamento sozinho. ' + BRENO_CONFERE
   if (!l.eh_comprovante) return negar('nao parece comprovante', 'Não consegui ler isso como um comprovante de Pix. Pode me mandar o print (ou o PDF) do comprovante do pagamento, mostrando o valor, a data e para quem foi?', false)
   if (!l.concluido) return negar('pix nao concluido', 'Esse comprovante não mostra o Pix como concluído. Quando o pagamento for efetuado, me manda o comprovante final aqui.', false)
   if (l.suspeita_edicao) return negar('suspeita de edicao', falha, true)
@@ -348,13 +349,13 @@ function conferir(l: Leitura, hashJaVisto: boolean, black: boolean = false): { m
   if (l.valor == null) return negar('valor nao lido', falha, true)
   const plano = planoDoValor(l.valor as number)
   if (black) {
-    if (l.valor < BLACK_MINIMO - 0.005) return negar('valor abaixo do minimo da black: ' + l.valor, 'O valor desse Pix (' + brl(l.valor) + ') ficou abaixo do que combinamos. Deixei registrado aqui para conferir.', true)
+    if (l.valor < BLACK_MINIMO - 0.005) return negar('valor abaixo do minimo da black: ' + l.valor, 'O valor desse Pix (' + brl(l.valor) + ') ficou abaixo do que combinamos. ' + BRENO_CONFERE, true)
     if (l.valor > BLACK_MAXIMO + 0.005) return negar('valor acima da black: ' + l.valor, falha, true)
-  } else if (!plano) return negar('valor nao bate com plano: ' + l.valor, 'O valor desse Pix (' + brl(l.valor) + ') não bate com nenhum plano (Starter ' + brl(39.9) + ', Pro ' + brl(49.9) + ' ou Premium ' + brl(79.9) + '). Deixei registrado aqui para conferir.', true)
+  } else if (!plano) return negar('valor nao bate com plano: ' + l.valor, 'O valor desse Pix (' + brl(l.valor) + ') não bate com nenhum plano (Starter ' + brl(39.9) + ', Pro ' + brl(49.9) + ' ou Premium ' + brl(79.9) + '). ' + BRENO_CONFERE, true)
   const t = l.data_hora ? new Date(l.data_hora + (/[zZ]|[+-]\d\d:?\d\d$/.test(l.data_hora) ? '' : '-03:00')).getTime() : NaN
   if (!isFinite(t)) return negar('data nao lida', falha, true)
   if (t > Date.now() + 3600000) return negar('data no futuro', falha, true)
-  if (Date.now() - t > HORAS_COMPROVANTE * 3600000) return negar('comprovante antigo', 'Esse comprovante é de mais de 2 dias atrás. Se esse Pix é para o plano agora, deixei registrado aqui para conferir.', true)
+  if (Date.now() - t > HORAS_COMPROVANTE * 3600000) return negar('comprovante antigo', 'Esse comprovante é de mais de 2 dias atrás. ' + BRENO_CONFERE, true)
   if (hashJaVisto) return negar('arquivo repetido', 'Esse comprovante já foi usado para liberar um plano antes. Se for outro pagamento, me manda o comprovante do Pix novo.', true)
   return null
 }
@@ -456,7 +457,7 @@ export async function processarPixDaConversa(db: any, p: {
   if (!leitura) {
     if (fechada) return { dicaJunior: dicaVendaFechada(!!p.black) }
     await registrar(db, { conversation_id: p.convId, wa_id: p.waId, profile_id: p.perfilId, resultado: 'erro', motivo: 'leitura falhou', hash_arquivo: null })
-    return { humano: true, texto: 'Recebi o seu comprovante, mas não consegui ler agora. Deixei tudo registrado aqui para conferir o seu Pix.' }
+    return { humano: true, texto: 'Recebi o seu comprovante, mas o sistema não conseguiu ler agora. ' + BRENO_CONFERE }
   }
   // Nao e comprovante (print de outra tela, foto, documento): quem responde e o Junior, olhando a imagem e a conversa, com o aviso
   // de que o sistema nao reconheceu comprovante nenhum. Casos Gusttavo (13/12/2026, print do Gerenciador) e Elilde (16/12/2026,
@@ -535,7 +536,7 @@ export async function processarPixDaConversa(db: any, p: {
   if (a.is_admin !== true && a.subscription_status === 'active' && a.payment_provider && a.payment_provider !== 'pix_manual') {
     await registrar(db, { conversation_id: p.convId, wa_id: p.waId, profile_id: alvo.id, resultado: 'recusado', motivo: 'conta ja tem plano ativo por ' + a.payment_provider, valor: leitura.valor, id_transacao: null, hash_arquivo: null, data_pagamento: quando, dados: leitura as any })
     await avisarPix(db, { convId: p.convId, hash, tipo: 'conferir', produto: 'Comprovante para conferir (conta ja tem plano ativo)', valor: leitura.valor, leitura })
-    return { humano: true, texto: 'Recebi o seu comprovante, mas a sua conta já aparece com um plano ativo. Deixei registrado aqui para conferir o seu Pix.' }
+    return { humano: true, texto: 'Recebi o seu comprovante, mas a sua conta já aparece com um plano ativo. ' + BRENO_CONFERE }
   }
 
   return await liberar(db, { perfilId: alvo.id, email: alvo.email, convId: p.convId, waId: p.waId, plano: plano.nome, valor: leitura.valor as number, leitura, hash, quando })

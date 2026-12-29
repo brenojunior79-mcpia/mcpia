@@ -1,3 +1,4 @@
+import { BRENO_LIBERA } from '@/lib/juniorResolver'
 import { sugerirCorrecaoEmail, perguntaEmailSuspeito } from '@/lib/juniorEmail'
 // Liberacao de cadastro pelo Junior (WhatsApp).
 // Quando a pessoa manda o print da tela de cadastro com o aviso "Nao encontramos uma compra com esse e-mail", o Junior pede o e-mail da compra
@@ -56,12 +57,12 @@ export async function liberarCadastroPeloJunior(db: any, p: { email: string; waI
     // Ja liberamos esse e-mail nesta conversa e a pessoa voltou (caso Rosa, 21/12/2026: recebeu a mesma mensagem 3 vezes, sem solucao).
     // 2a vez: explica o passo que falta. 3a vez: o Breno olha.
     const vezes = p.vezesAntes || 0
-    if (vezes >= 2) return { texto: 'Deixa eu olhar o seu acesso com calma e já te respondo. 🙏', liberou: false, humano: true }
+    if (vezes >= 2) return { texto: BRENO_LIBERA, liberou: false, humano: true }
     // Limite por numero: evita liberar varios e-mails para a mesma pessoa
     if (tel) {
       const cnt = await db.from('cadastro_liberados').select('email', { count: 'exact', head: true }).ilike('nota', '%Júnior (WhatsApp)%').ilike('nota', '%tel ' + tel + '%')
       if ((cnt.count || 0) >= MAX_LIBERACOES_POR_NUMERO) {
-        return { texto: 'Anotei o seu pedido aqui 🙏', liberou: false, humano: true }
+        return { texto: BRENO_LIBERA, liberou: false, humano: true }
       }
     }
     const ja = await db.from('cadastro_liberados').select('email').ilike('email', email).limit(1)
@@ -71,7 +72,7 @@ export async function liberarCadastroPeloJunior(db: any, p: { email: string; waI
       const ins = await db.from('cadastro_liberados').insert({ email, nota })
       if (ins.error) {
         console.error('[junior-cadastro] insert:', ins.error.message)
-        return { texto: 'Tive um probleminha para liberar agora. Anotei o seu pedido aqui 🙏', liberou: false, humano: true }
+        return { texto: 'Não consegui liberar o seu cadastro agora. ' + BRENO_LIBERA, liberou: false, humano: true }
       }
     }
     if (vezes === 1 || p.senhaNaoChega) {
@@ -86,7 +87,7 @@ export async function liberarCadastroPeloJunior(db: any, p: { email: string; waI
     }
   } catch (e) {
     console.error('[junior-cadastro]', e)
-    return { texto: 'Tive um probleminha para liberar agora. Anotei o seu pedido aqui 🙏', liberou: false, humano: true }
+    return { texto: 'Não consegui liberar o seu cadastro agora. ' + BRENO_LIBERA, liberou: false, humano: true }
   }
 }
 

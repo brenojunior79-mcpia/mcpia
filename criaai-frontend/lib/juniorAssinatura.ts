@@ -4,6 +4,7 @@
 // Fonte do pagamento: hubla_compras (compras de plano, categoria 'p'), por e-mail ou pelo numero do WhatsApp da conversa.
 // Toda liberacao fica registrada em hubla_events (provider 'junior') para o admin conferir.
 
+import { BRENO_CONFERE, BRENO_LIBERA } from '@/lib/juniorResolver'
 import { LINKS_PLANOS } from '@/lib/junior'
 
 export const LINK_PLATAFORMA = 'https://www.mcpia.site/'
@@ -175,7 +176,7 @@ export async function verificarAssinaturaPeloJunior(db: any, p: { conta?: string
     if (validas.length === 0) {
       if (digitouOutro) {
         status = 'sem_pagamento_equipe'
-        return { status, humano: true, texto: 'Conferi com os dois e-mails e com o seu número e não achei o pagamento da plataforma. Me manda o comprovante da compra (um print ou o PDF) para eu deixar o seu caso registrado.' }
+        return { status, humano: true, texto: 'Conferi com os dois e-mails e com o seu número e não achei o pagamento da plataforma. ' + BRENO_CONFERE + ' Se você ainda não mandou o comprovante da compra (um print ou o PDF), pode mandar aqui.' }
       }
       status = 'sem_pagamento'
       const lk = await linkDoPlanoDela(db, perfil)
@@ -215,7 +216,7 @@ export async function verificarAssinaturaPeloJunior(db: any, p: { conta?: string
     if (!nomePlano) nomePlano = 'Starter'
     const pl = await db.from('plans').select('id, name').eq('name', nomePlano).maybeSingle()
     const planoId = (pl.data as any)?.id
-    if (!planoId) { status = 'erro'; return { status, humano: true, texto: 'Não consegui liberar agora, mas deixei o seu caso registrado aqui.' } }
+    if (!planoId) { status = 'erro'; return { status, humano: true, texto: 'O sistema não conseguiu liberar o seu plano agora. ' + BRENO_LIBERA } }
     const up = await db.from('profiles').update({
       subscription_status: 'active',
       plan_id: planoId,
@@ -229,7 +230,7 @@ export async function verificarAssinaturaPeloJunior(db: any, p: { conta?: string
     if (up.error) {
       console.error('[junior-assinatura] update:', up.error.message)
       status = 'erro'
-      return { status, humano: true, texto: 'Não consegui liberar agora, mas deixei o seu caso registrado aqui.' }
+      return { status, humano: true, texto: 'O sistema não conseguiu liberar o seu plano agora. ' + BRENO_LIBERA }
     }
     try {
       await db.from('hubla_events').insert({ provider: 'junior', event_type: 'junior.assinatura_liberada', email: conta, user_id: perfil.id, action: 'liberado', note: ('Junior liberou o plano ' + nomePlano + ' (pagamento de ' + dataBR(ultima as string) + ', origem ' + p.origem + ')').slice(0, 300) })
@@ -238,6 +239,6 @@ export async function verificarAssinaturaPeloJunior(db: any, p: { conta?: string
     return { status, humano: false, texto: 'Pronto! Conferi aqui e o seu pagamento da plataforma está confirmado. 🙏 Liberei o seu plano ' + nomePlano + '. ' + linkVer + ' Depois é só abrir a IA que gera Criativos.' + (planoPago ? '' : ' Se você assinou outro plano (Pro ou Premium), me avise aqui.') }
   } catch (e) {
     console.error('[junior-assinatura] erro:', e)
-    return { status: 'erro', humano: true, texto: 'Não consegui conferir agora, mas deixei o seu caso registrado aqui. Pode me mandar uma mensagem daqui a pouco?' }
+    return { status: 'erro', humano: true, texto: 'O sistema não conseguiu conferir o seu pagamento agora. ' + BRENO_CONFERE }
   }
 }

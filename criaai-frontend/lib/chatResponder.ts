@@ -11,6 +11,7 @@ import { fichaDoAluno } from '@/lib/juniorFicha'
 import { mandaCriarConta, falaDeOutraPessoa, INSTRUCAO_JA_ESTA_DENTRO, RESPOSTA_JA_ESTA_DENTRO } from '@/lib/juniorConta'
 import { REGRA_CONFERIR_ANTES, INSTRUCAO_SEM_REEMBOLSO, RESPOSTA_PREMIO, revisarResposta, confereBolinhaProdutor, REVISAO_BOLINHA_ERRADA, instrucaoDeCorrecao, marcaDaCorrecao, ERRO_GRAVE, MODELO_CORRETOR, pessoaFalouDeReembolso, prometePagarPessoa, nomeDePessoa, type FalaRevisor } from '@/lib/juniorRevisor'
 import { reembolsoNaResposta, tirarFrasesDeReembolso } from '@/lib/juniorReembolso'
+import { destravar, dizQueAnotou, soOferecAjuda, perguntaDeSeguranca, resolverDeVerdade, semAnotacao, BRENO_CONFERE, BRENO_JA_SABE, type PedidoResolver } from '@/lib/juniorResolver'
 import { passarChatParaBrenoPorReembolso, avisarBrenoCasoDoChat } from '@/lib/chatReembolso'
 import { corrigirAfiliadoAdicionarProduto, conversaDeProdutor, regraPrecoBlack, JUNIOR_PROMPT, FINAL_REMINDER, NEW_STUDENT_RULE, situacaoPlanoAluno, REGRAS_ESTILO_CHAT, limparRespostaChat, tipoFinalConversa, situacaoFinalConversa } from '@/lib/junior'
 
@@ -128,13 +129,15 @@ export async function responderChatDoAluno(p: { db: any; userId: string; email: 
     const falouReembolso = pessoaFalouDeReembolso(messages.filter(function(m) { return m.role === 'user' }).slice(-20).map(function(m) { return String(m.content || '') }))
     // "Crie a sua conta" para quem ja esta dentro da plataforma (23/12/2026, lib/juniorConta.ts). Se ela fala da conta de outra pessoa, nao mexe
     const deOutra = falaDeOutraPessoa(messages.filter(function(m) { return m.role === 'user' }).slice(-3).map(function(m) { return String(m.content || '') }))
+    let falasF: FalaRevisor[] = []
+    let situacaoF = ''
+    const comecoF = Date.now()
     if (reply && rj.ok) {
-      const falasF: FalaRevisor[] = messages.map(function(m, i) {
+      falasF = messages.map(function(m, i) {
         const ultima = i === messages.length - 1
         return { quem: m.role === 'user' ? 'PESSOA' : 'JUNIOR', texto: (ultima && imageBase64 ? '[imagem] ' : '') + String(m.content || '') }
       })
-      const situacaoF = (firstName ? 'Nome dela: ' + firstName + '. ' : '') + 'ja e aluna da mentoria e esta falando pelo chat de dentro da plataforma (ja entrou na conta)' + (hasActivePlan ? ', com plano de IA ativo' : hidePlans ? ', sem plano de IA (o Junior NAO pode contar que existem planos: ele diz que novos recursos serao liberados em breve, e isso esta certo)' : ', sem plano de IA ativo') + (jaTemExpress ? ', tem a Estrutura Express' : '') + '.'
-      const comecoF = Date.now()
+      situacaoF = (firstName ? 'Nome dela: ' + firstName + '. ' : '') + 'ja e aluna da mentoria e esta falando pelo chat de dentro da plataforma (ja entrou na conta; o sistema ja sabe o e-mail dela)' + (hasActivePlan ? ', com plano de IA ativo' : hidePlans ? ', sem plano de IA (o Junior NAO pode contar que existem planos: ele diz que novos recursos serao liberados em breve, e isso esta certo)' : ', sem plano de IA ativo') + (jaTemExpress ? ', tem a Estrutura Express' : '') + '.'
       for (let volta = 0; volta < 3 && Date.now() - comecoF < 30000; volta++) {
         let correcao = ''
         if (reembolsoNaResposta(reply, false) === 'pedido') {
@@ -159,15 +162,37 @@ export async function responderChatDoAluno(p: { db: any; userId: string; email: 
         reply = rN.texto
       }
     }
+    // TRAVOU (ordem do Breno, 29/12/2026, lib/juniorResolver.ts): antes saia "Anotei o seu pedido aqui", varias vezes seguidas. Agora ele volta
+    // na conversa e na base e escreve uma saida de verdade. So vai para o Breno o que depende dele (premio, grupo VIP, conferir pagamento).
+    const anteriores = messages.filter(function(m) { return m.role === 'assistant' }).map(function(m) { return String(m.content || '') })
+    let naoAchouSaida = false
+    let jaTentouSaida = false
+    const pedidoResolver = function(): PedidoResolver {
+      return {
+        gerar: async function(instrucao, modelo) { const g = await responderJunior({ system: systemContent + '\n\n' + instrucao, msgs: apiMessages, maxTokens: 800, timeoutMs: 30000, modelo }); return g.ok ? g.texto : '' },
+        arrumar: limparRespostaChat,
+        serve: function(t) { return !(hidePlans && /\b(starter|premium|plano\s+(pro|de\s+ia|mensal)|assinatura)\b/i.test(t)) && !(!deOutra && mandaCriarConta(t)) },
+        falas: falasF, situacao: situacaoF, anteriores, limite: comecoF + 70000,
+        imagens: imageBase64 ? [{ type: 'image_url', image_url: { url: imageBase64 } }] : [],
+      }
+    }
+    const outraSaida = async function(): Promise<string> {
+      if (!jaTentouSaida) { jaTentouSaida = true; const s = await resolverDeVerdade(pedidoResolver()); if (s) return s }
+      return perguntaDeSeguranca(anteriores)
+    }
+    if (reply && rj.ok && (reply.indexOf('[[HUMANO]]') >= 0 || dizQueAnotou(reply))) {
+      const d = await destravar(reply, pedidoResolver())
+      if (d.travou) { jaTentouSaida = true; naoAchouSaida = d.falhou; console.log('[chat] travou, procurou outra saida' + (d.falhou ? ' (nao achou)' : '')) }
+      reply = (d.texto || 'Me conta em qual parte você parou, que a gente continua daí.') + (d.humano ? ' [[HUMANO]]' : '')
+    }
     // Anti-repeticao (igual ao WhatsApp): nao manda de novo o que o Junior ja disse nesta conversa
     if (reply && rj.ok) {
-      const anteriores = messages.filter(function(m) { return m.role === 'assistant' }).map(function(m) { return String(m.content || '') })
       let rep = tirarRepetido(reply, anteriores)
       if (rep.todoRepetido) {
         const extra = systemContent + '\n\nATENCAO (PRIORIDADE MAXIMA): a sua resposta ficou igual a uma mensagem que voce JA mandou nesta conversa. NAO repita. Releia a ULTIMA mensagem da pessoa e responda especificamente a ela, com outras palavras.'
         const r2 = await responderJunior({ system: extra, msgs: apiMessages, maxTokens: 800, variar: true, timeoutMs: 30000 })
         if (r2.ok && r2.texto) { reply = r2.texto; rep = tirarRepetido(reply, anteriores) }
-        if (rep.todoRepetido) reply = 'Me conta com as suas palavras o que está acontecendo agora, que eu te ajudo.'
+        if (rep.todoRepetido) { reply = (await outraSaida()) || 'Me conta com as suas palavras o que está acontecendo agora, que eu te ajudo.'; rep = tirarRepetido(reply, anteriores) }
       }
       if (rep.repetiu && rep.texto && !rep.todoRepetido) reply = rep.texto
     }
@@ -221,6 +246,8 @@ export async function responderChatDoAluno(p: { db: any; userId: string; email: 
       const resA = await verificarAssinaturaPeloJunior(db2, { conta: user.email || '', origem: 'chat', emails: emailsDaMarcaAssinatura(reply) })
       reply = resA.texto
       if ((resA as any).humano) pediuHumano = true
+      // O sistema ja tinha dito isso e a pessoa insiste que pagou: nao repete a conferencia, quem confere e o Breno
+      if (!pediuHumano && tirarRepetido(reply, anteriores).todoRepetido) { reply = BRENO_CONFERE; pediuHumano = true }
     } else if (pediuLiberarExpress(reply)) {
       if (jaTemExpress) {
         reply = 'O seu acesso à Estrutura Express já está liberado nesta conta. Atualize a página (ou saia e entre de novo) e abra o menu "Estrutura Express" na barra lateral.'
@@ -234,11 +261,16 @@ export async function responderChatDoAluno(p: { db: any; userId: string; email: 
       // Mesma conduta do WhatsApp: sem ** e no maximo 3 passos por mensagem. Se a limpeza tirar tudo (ex.: so promessa de equipe ou so a marca),
       // vai um texto neutro: antes voltava o texto cru, com a frase proibida ou a marca aparecendo para o aluno.
       reply = limparRespostaChat(removerMarcaCompra(removerMarcaAssinatura(removerMarcaExpress(reply))))
-      if (!reply.trim()) reply = pediuHumano ? 'Anotei o seu pedido aqui' + (firstName ? ', ' + firstName : '') + '.' : 'Me conta com as suas palavras o que está acontecendo, que eu te ajudo.'
+      if (!reply.trim()) reply = pediuHumano ? BRENO_CONFERE : (await outraSaida()) || 'Me conta com as suas palavras o que está acontecendo, que eu te ajudo.'
       // Trava (15/12/2026): resposta quebrada pelos filtros ("Siga estes passos:" sem os passos, "1." sozinho) nunca sai assim
       if (respostaQuebrada(reply)) reply = consertarQuebrada(reply) || 'Me conta com as suas palavras o que você está tentando fazer agora, que eu te digo o próximo passo.'
     }
-    if (pediuHumano) {
+    // Sobrou so "Como posso te ajudar?" para quem ja disse o que queria: escreve uma resposta de verdade
+    const ultFala = String(messages.length ? messages[messages.length - 1].content || '' : '').trim()
+    if (!pediuHumano && soOferecAjuda(reply) && (ultFala.indexOf('?') >= 0 || ultFala.length > 25)) reply = (await outraSaida()) || reply
+    // O caso ja esta com o Breno e a pessoa perguntou de novo: nao repete a mesma frase
+    if (pediuHumano && tirarRepetido(reply, anteriores).todoRepetido) reply = tirarRepetido(BRENO_JA_SABE, anteriores).todoRepetido ? (await outraSaida()) || BRENO_JA_SABE : BRENO_JA_SABE
+    if (pediuHumano || naoAchouSaida) {
       try {
         const dbH: any = createAdmin(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } })
         await avisarBrenoCasoDoChat(dbH, user.id)
@@ -246,5 +278,7 @@ export async function responderChatDoAluno(p: { db: any; userId: string; email: 
     }
     // Nenhuma marca interna chega no aluno e nada de nome solto no comeco ("Prisciana. Me conta...")
     reply = semNomeSoltoNoComeco(reply.replace(/\[\[[^\]]*\]\]/g, '').replace(/[ \t]{2,}/g, ' ').trim(), firstName)
+    // Trava (ordem do Breno, 29/12/2026): "anotei o seu pedido" e parecidos nunca saem, venham do modelo ou de um texto do sistema
+    reply = semAnotacao(reply, anteriores, pediuHumano)
     return { reply, ok: !!reply }
 }

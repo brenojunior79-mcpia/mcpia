@@ -1,3 +1,4 @@
+import { BRENO_LIBERA } from '@/lib/juniorResolver'
 // Liberacao da Estrutura Express pelo Junior.
 // Quando o aluno diz que e da Estrutura Express e esta sem acesso, o Junior emite a marca [[LIBERAR_EXPRESS]].
 // Quem libera de verdade e o banco (funcao express_liberar_direto, que fica registrada em junior_express_log e na lista de liberados),
@@ -89,7 +90,7 @@ export async function liberarExpressPeloJunior(db: any, p: { conta?: string | nu
     ? 'Entre na plataforma (' + LINK_PLATAFORMA + '), abra o menu "Estrutura Express" e, se não aparecer, saia e entre de novo.'
     : 'Atualize a página (ou saia e entre de novo) e abra o menu "Estrutura Express" na barra lateral.'
   const equipe = zap
-    ? 'Deixei o seu caso registrado aqui.'
+    ? BRENO_LIBERA
     : 'Me conta o que aparece na sua tela (ou manda um print) que eu continuo te ajudando.'
 
   switch (status) {
