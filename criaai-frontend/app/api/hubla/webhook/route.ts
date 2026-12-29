@@ -9,6 +9,7 @@ import { enviarBlackUtmify } from '@/lib/utmifyBlack'
 import { tratarEventoHubla, lerEvento } from '@/lib/waAuto'
 import { tratarEventoSequencias } from '@/lib/waSeq'
 import { avisarVendaAdmin } from '@/lib/pushAdmin'
+import { lerReembolso, marcarCompraDevolvida, comprasQueSobraram, decidirReembolso, type Decisao } from '@/lib/reembolsoCompra'
 
 const admin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -153,6 +154,31 @@ async function trackBilling(userId: string, payload: any, planName: string | nul
   await recordPayment(admin, { userId, provider: 'hubla', amount, planName, nextChargeAt: next })
 }
 
+// Reembolso (lib/reembolsoCompra.ts): sai so a compra devolvida. A conta inteira so fecha quando nao sobra nenhuma compra paga.
+async function aplicarReembolso(eventType: string, payload: any, email: string, userId: string, plano: string | null, marcou: boolean): Promise<void> {
+  const ehPlano = !!plano
+  let d: Decisao
+  try {
+    if (!marcou) throw new Error('a compra devolvida nao foi marcada')
+    const prof = await admin.from('profiles').select('email, whatsapp, hubla_subscription_id, subscription_status, payment_provider, is_admin').eq('id', userId).maybeSingle()
+    if (prof.error || !prof.data) throw new Error(prof.error?.message || 'conta nao lida')
+    const c: any = prof.data
+    const aviso = lerReembolso(payload)
+    const resto = await comprasQueSobraram(admin, { emails: [c.email, email], whatsapp: c.whatsapp })
+    d = decidirReembolso({ conta: c, nomes: aviso.nomes, ehPlano, assinaturas: aviso.assinaturas || [], sobrou: resto.sobrou, mentoriaDevolvida: resto.mentoriaDevolvida })
+  } catch (e) {
+    // Na duvida nao fecha a conta de quem pode ter outra compra paga: fica anotado no historico para conferir
+    console.error('[hubla-webhook] reembolso, outras compras:', e)
+    d = { acao: 'nada', nota: 'reembolso: não deu para conferir as outras compras; conta mantida, confira à mão' }
+  }
+  if (d.acao !== 'nada') {
+    const agora = new Date().toISOString()
+    await admin.from('profiles').update({ subscription_status: 'canceled', ...(d.acao === 'fecha' ? { refunded_at: agora } : {}), updated_at: agora }).eq('id', userId)
+    await clearBilling(admin, userId, ehPlano)
+  }
+  await logEvent(eventType, plano, email, userId, d.acao === 'nada' ? 'ignorado' : 'removido', d.nota)
+}
+
 export async function POST(req: NextRequest) {
   try {
     const payload = await req.json()
@@ -185,27 +211,21 @@ export async function POST(req: NextRequest) {
     await enviarBlackUtmify(eventType, payload)
     if (eventType === 'invoice.payment_succeeded') await avisarVendaHubla(payload, email)
 
-    // Reembolso da Estrutura Express (upsell): so tira o acesso ao menu Estrutura Express.
-    // Nao pode cancelar o plano da plataforma nem bloquear a conta do aluno.
+    let marcou = true
+    // Reembolso: marca so a compra devolvida (a Mentoria, a Estrutura Express ou as duas, quando e o Black 2026)
     if (eventType === 'invoice.refunded') {
-      const prods: any[] = payload.event?.products || (payload.event?.product ? [payload.event.product] : [])
-      const soExpress = prods.length > 0 && prods.every(function(pr: any) { return String(pr?.name || '').toLowerCase().includes('express') })
-      // Reembolso do Black 2026 (Mentoria + Express): tira as duas liberacoes desta compra
-      const ehBlackR = prods.length > 0 && prods.every(function(pr: any) { return String(pr?.name || '').toLowerCase().includes('black 2026') })
-      if (ehBlackR) {
-        try {
-          const info = lerEvento(eventType, payload)
-          if (info.email) await admin.from('hubla_compras').update({ reembolsado: true }).in('cat', ['m', 'e']).ilike('produto', '%black 2026%').eq('email', info.email.toLowerCase())
-          if (info.wa) await admin.from('hubla_compras').update({ reembolsado: true }).in('cat', ['m', 'e']).ilike('produto', '%black 2026%').eq('wa', info.wa)
-        } catch (e) { console.error('[hubla-webhook] reembolso black:', e) }
-      }
+      const aviso = lerReembolso(payload)
+      try {
+        const info = lerEvento(eventType, payload)
+        await marcarCompraDevolvida(admin, { ...aviso, email: info.email, wa: info.wa })
+      } catch (e) { marcou = false; console.error('[hubla-webhook] marcar compra devolvida:', e) }
+      // So a Estrutura Express (upsell): sai o menu dela e os fluxos do WhatsApp nao entram.
+      // A conta so fecha se a Mentoria tambem ja foi devolvida e nao sobrou nada pago.
+      const soExpress = aviso.nomes.length > 0 && aviso.nomes.every(function(n) { return n.toLowerCase().includes('express') })
       if (soExpress) {
-        try {
-          const info = lerEvento(eventType, payload)
-          if (info.email) await admin.from('hubla_compras').update({ reembolsado: true }).eq('cat', 'e').eq('email', info.email.toLowerCase())
-          if (info.wa) await admin.from('hubla_compras').update({ reembolsado: true }).eq('cat', 'e').eq('wa', info.wa)
-        } catch (e) { console.error('[hubla-webhook] reembolso express:', e) }
-        await logEvent(eventType, planoDoAviso, email, null, 'ignorado', 'reembolso da Estrutura Express: acesso ao menu removido, plano da plataforma mantido')
+        const dona = email ? await acharConta(email) : null
+        if (email && dona?.userId) await aplicarReembolso(eventType, payload, email, dona.userId, planoDoAviso, marcou)
+        else await logEvent(eventType, planoDoAviso, email, null, 'ignorado', 'reembolso da Estrutura Express: acesso ao menu removido (sem conta na plataforma)')
         return NextResponse.json({ received: true, express: true })
       }
     }
@@ -342,7 +362,7 @@ export async function POST(req: NextRequest) {
       case 'invoice.payment_succeeded': {
         const paidSub: string | null = payload.event?.invoice?.subscriptionId || payload.event?.subscription?.id || null
         const planName = resolvePlanName(payload)
-        const cur = await admin.from('profiles').select('hubla_subscription_id, subscription_status').eq('id', userId).maybeSingle()
+        const cur = await admin.from('profiles').select('hubla_subscription_id, subscription_status, refunded_at, email, whatsapp').eq('id', userId).maybeSingle()
         if (planName && paidSub && cur.data?.hubla_subscription_id === paidSub && cur.data?.subscription_status === 'past_due') {
           // Estava em atraso e pagou: o acesso volta na hora
           await admin.from('profiles').update({ subscription_status: 'active', updated_at: new Date().toISOString() }).eq('id', userId)
@@ -361,6 +381,10 @@ export async function POST(req: NextRequest) {
           // e o plano se perdia. O pagamento confirmado libera (caso Janete, 28/12/2026).
           const ok = await grantAccess(paidSub)
           await logEvent(eventType, planoDoAviso, email, userId, ok ? 'liberado' : 'ignorado', ok ? 'plano liberado pelo pagamento: ' + planName : 'produto não é plano da plataforma (nada alterado)')
+        } else if (!planName && cur.data?.refunded_at && (await comprasQueSobraram(admin, { emails: [cur.data.email, email], whatsapp: cur.data.whatsapp })).sobrou.length > 0) {
+          // Conta fechada por reembolso e a pessoa comprou de novo (Mentoria ou Estrutura Express): a conta volta
+          await admin.from('profiles').update({ refunded_at: null, ...(cur.data.subscription_status === 'canceled' ? { subscription_status: 'inactive' } : {}), updated_at: new Date().toISOString() }).eq('id', userId)
+          await logEvent(eventType, planoDoAviso, email, userId, 'liberado', 'comprou de novo depois do reembolso: conta reaberta')
         } else {
           await logEvent(eventType, planoDoAviso, email, userId, 'ignorado', 'pagamento de outro produto ou assinatura')
         }
@@ -381,22 +405,9 @@ export async function POST(req: NextRequest) {
         break
       }
 
-      // Reembolso concluido: tira o acesso. (A Hubla tambem manda "invoice.status_updated" junto; so tratamos este.)
+      // Reembolso concluido: tira so a compra devolvida. (A Hubla tambem manda "invoice.status_updated" junto; so tratamos este.)
       case 'invoice.refunded': {
-        const refundedSub: string | null = payload.event?.invoice?.subscriptionId || payload.event?.subscriptions?.[0]?.id || null
-        const prof = await admin.from('profiles').select('hubla_subscription_id, is_admin').eq('id', userId).maybeSingle()
-        if (prof.data?.is_admin) {
-          await logEvent(eventType, planoDoAviso, email, userId, 'ignorado', 'conta admin')
-          break
-        }
-        // Se o aluno ja comprou de novo (outra assinatura), um reembolso antigo nao pode tirar o plano novo
-        if (refundedSub && prof.data?.hubla_subscription_id && refundedSub !== prof.data.hubla_subscription_id) {
-          await logEvent(eventType, planoDoAviso, email, userId, 'ignorado', 'reembolso de uma assinatura antiga; o plano atual foi mantido')
-          break
-        }
-        await admin.from('profiles').update({ subscription_status: 'canceled', refunded_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', userId)
-        await clearBilling(admin, userId, true)
-        await logEvent(eventType, planoDoAviso, email, userId, 'removido', 'reembolso')
+        await aplicarReembolso(eventType, payload, email, userId, planoDoAviso, marcou)
         break
       }
 

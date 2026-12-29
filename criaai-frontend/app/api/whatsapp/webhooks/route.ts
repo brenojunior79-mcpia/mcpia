@@ -33,7 +33,7 @@ export async function GET() {
     { evento: 'customer.member_removed', faz: 'Aluno saiu do produto: tira o plano, igual à assinatura encerrada.' },
     { evento: 'invoice.payment_succeeded', faz: 'Pagamento aprovado: registra a renovação, tira o atraso e manda a notificação de venda para você.' },
     { evento: 'invoice.payment_failed', faz: 'Renovação recusada: bloqueia o plano (em atraso) até o aluno pagar.' },
-    { evento: 'invoice.refunded', faz: 'Reembolso concluído: tira o acesso do aluno.' },
+    { evento: 'invoice.refunded', faz: 'Reembolso concluído: tira só a compra devolvida. A conta fecha quando não sobra nenhuma compra paga.' },
     { evento: 'invoice.created', faz: 'Cobrança gerada (Pix ou boleto): dispara o fluxo "Pendente" do WhatsApp.' },
     { evento: 'invoice.expired', faz: 'Cobrança venceu sem pagar: só fica registrada no histórico.' },
     { evento: 'subscription.created / expiring / renewal_enabled / renewal_disabled', faz: 'Avisos informativos: não mudam o acesso.' },

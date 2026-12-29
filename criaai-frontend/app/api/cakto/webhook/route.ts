@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { recordPayment, clearBilling, firstFutureDate, toAmount } from '@/lib/billing'
 import { recordSale, markRefunded } from '@/lib/sales-ledger'
+import { tirarCompraExterna } from '@/lib/reembolsoCompra'
 import { avisarVendaAdmin } from '@/lib/pushAdmin'
 import { trackReferralSale, trackReferralRefund } from '@/lib/referrals'
 import { suspendePelaCakto } from '@/lib/suspensao'
@@ -82,6 +83,12 @@ async function findUserIdByEmail(email: string): Promise<string | null> {
 }
 
 
+// Produto da compra na lista compras_externas: e = Estrutura Express, m = Mentoria, c = creditos, o = outro (inclusive os planos)
+function letraDoProduto(payload: any): string {
+  const n = String(payload.data?.product?.name || payload.data?.offer?.name || '').toLowerCase()
+  return n.indexOf('express') >= 0 ? 'e' : n.indexOf('mentoria') >= 0 ? 'm' : n.indexOf('cr') >= 0 && n.indexOf('dito') >= 0 ? 'c' : 'o'
+}
+
 // Conta a venda (ou o reembolso) no card "Melhores meses de vendas" do admin.
 // Roda antes de procurar o aluno: quem compra Mentoria/Express quase nunca tem cadastro na plataforma.
 async function trackSale(eventName: string, payload: any, email: string | null): Promise<void> {
@@ -90,8 +97,7 @@ async function trackSale(eventName: string, payload: any, email: string | null):
   try {
     const em = String(email || '').trim().toLowerCase()
     if (em && eventName === 'purchase_approved') {
-      const nomeProd = String(d.product?.name || d.offer?.name || '').toLowerCase()
-      const prod = nomeProd.indexOf('express') >= 0 ? 'e' : nomeProd.indexOf('mentoria') >= 0 ? 'm' : nomeProd.indexOf('cr') >= 0 && nomeProd.indexOf('dito') >= 0 ? 'c' : 'o'
+      const prod = letraDoProduto(payload)
       const tel = String(d.customer?.phone || '').replace(/\D/g, '').slice(-11)
       const ex = await admin.from('compras_externas').select('plataformas, produtos').eq('email', em).maybeSingle()
       const plats = String((ex.data as any)?.plataformas || '')
@@ -103,7 +109,8 @@ async function trackSale(eventName: string, payload: any, email: string | null):
         pago_mes: new Date().toISOString().slice(2, 7).replace('-', ''), reembolsada: false, origem: 'webhook-cakto',
       }, { onConflict: 'email' })
     } else if (em && (eventName === 'refund' || eventName === 'chargeback')) {
-      await admin.from('compras_externas').update({ reembolsada: true }).eq('email', em)
+      // So a compra devolvida sai da lista: quem comprou outra coisa continua com ela
+      await tirarCompraExterna(admin, em, letraDoProduto(payload))
     }
   } catch (e) { console.error('[cakto-webhook] lista de compradores:', e) }
   const id = d.refId || d.id
@@ -310,6 +317,15 @@ export async function POST(req: NextRequest) {
 
       case 'refund':
       case 'chargeback': {
+        // Devolveu a Mentoria, a Estrutura Express ou creditos: o plano mensal e outra compra e continua. Plano pago por outro lugar tambem.
+        const cur = await admin.from('profiles').select('subscription_status, payment_provider, is_admin').eq('id', userId).maybeSingle()
+        const ehPlano = isSubscription(payload) || !!resolvePlanName(payload)
+        const outroProduto = !ehPlano && (letraDoProduto(payload) !== 'o' || !!resolveCreditsPackage(payload))
+        const outroLugar = cur.data?.subscription_status === 'active' && ['hubla', 'pix_manual', 'mercadopago'].indexOf(String(cur.data?.payment_provider || '')) >= 0
+        if (cur.data?.is_admin || outroProduto || outroLugar) {
+          await logCakto(eventName, email, userId, 'ignorado', cur.data?.is_admin ? 'conta admin' : 'reembolso de outra compra: o plano atual foi mantido')
+          break
+        }
         await admin
           .from('profiles')
           .update({
