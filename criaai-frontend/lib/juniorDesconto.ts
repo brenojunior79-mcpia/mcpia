@@ -137,7 +137,9 @@ const PARTES_DINHEIRO_CLARO: RegExp[] = [
   // "nao tem dinheiro / saldo" (sem "o valor": "nao tem o valor?" e pergunta do preco)
   /(?:^|[^a-zà-ÿ0-9])(?:n[aã]o|n)\s+(?:tem|t[eê]m)\s+(?:(?:o|a|nem|mais|nenhum|nenhuma|muito|muita|um|uma|ainda|agora|hoje)\s+){0,3}(?:dinheiro|grana|saldo|limite|condi[cç](?:[aã]o|[oõ]es)|recursos?|money)(?![a-zà-ÿ])(?!\s+(?:no|do|de|da|pra|para|p\/)\s+(?:o\s+|os\s+|a\s+|meu\s+|minha\s+|investir\s+(?:em|no|nos|na)\s+)?(?:celular|telefone|chip|internet|dados|an[uú]nci|tr[aá]fego|impulsion|sa[uú]de|estudar|assistir|aprender|mexer))/,
   /(?:^|[^a-zà-ÿ0-9])(?:esse|este|o|todo\s+o|todo\s+esse)\s+(?:valor|dinheiro)\s+(?:eu\s+)?(?:n[aã]o|n)\s+(?:tenho|tinha|vou\s+ter)(?![a-zà-ÿ])(?!\s+(?:certeza|ideia|id[eé]ia|no[cç][aã]o))/,
-  /(?:^|[^a-zà-ÿ0-9])(?:s[oó]\s+tenho|tenho\s+s[oó]|(?:o\s+)?valor\s+que\s+(?:eu\s+)?tenho\s+(?:[eé]\s+)?s[oó])\s+(?:uns\s+|umas\s+)?(?:R\$\s*\d|\d+,\d{2}|\d+\s*(?:reais|real|conto|pila)(?![a-zà-ÿ]))/,
+  /(?:^|[^a-zà-ÿ0-9])(?:s[oó]\s+tenho|tenho\s+s[oó]|s[oó]\s+(?:estou|t[oô]|to)\s+com|(?:estou|t[oô]|to)\s+(?:s[oó]\s+com|com\s+s[oó])|(?:o\s+)?valor\s+que\s+(?:eu\s+)?tenho\s+(?:[eé]\s+)?s[oó])\s+(?:uns\s+|umas\s+)?(?:R\$\s*\d|\d+,\d{2}|\d+\s*(?:reais|real|conto|pila)(?![a-zà-ÿ]))/,
+  // "nao tenho 297,00", "nem tenho 300 reais" ("nao tenho 10 reais por dia pra anuncio" nao conta)
+  /(?:^|[^a-zà-ÿ0-9])(?:n[aã]o|n|nem)\s+(?:eu\s+)?(?:tenho|estou\s+com|t[oô]\s+com|to\s+com)\s+(?:(?:os|esses|nem|aqui|agora|hoje|mais)\s+){0,3}(?:R\$\s*\d[\d.]*(?:,\d{1,2})?|\d[\d.]*,\d{2}|\d[\d.]*\s*(?:reais|real|conto|pila)(?![a-zà-ÿ]))(?!\s*(?:reais\s+)?(?:por\s+dia|(?:pra|para|p\/)\s+(?:o\s+|os\s+)?an[uú]nci))/,
   // "nao tenho cartao nem dinheiro"
   /(?:^|[^a-zà-ÿ0-9])nem\s+(?:de\s+)?(?:o\s+)?(?:dinheiro|grana|saldo|limite)(?![a-zà-ÿ])/,
   // "nao consegui o valor", "nao consigo dinheiro" ("nao consigo o dinheiro de volta" nao conta)
@@ -188,15 +190,21 @@ const PARTES_DINHEIRO_CLARO: RegExp[] = [
   /(?:^|[^a-zà-ÿ0-9])(?:achei|achava|imaginei|imaginava|pensei|pensava|jurava|acreditei)\s+(?:que\s+)?(?:eu\s+)?(?:j[aá]\s+)?(?:tinha|tivesse|teria|ter)\s+(?:o\s+|esse\s+|todo\s+o\s+)?(?:dinheiro|grana|saldo|limite|valor)(?![a-zà-ÿ])/,
   /(?:^|[^a-zà-ÿ0-9])(?:falta|preciso|precisando|tenho\s+que|tentando|tentar|quest[aã]o\s+de|esperando|vou)\s+(?:eu\s+|s[oó]\s+)?(?:inteirar|internar|completar|juntar)\s+(?:o\s+|esse\s+|todo\s+o\s+|mais\s+)?(?:dinheiro|grana|valor)(?![a-zà-ÿ])/,
   /(?:^|[^a-zà-ÿ0-9])(?:(?:n[aã]o|n)\s+tenho|sem)\s+(?:o\s+|esse\s+|nenhum\s+)?capital(?![a-zà-ÿ])(?!\s+(?:de\s+giro|pra|para)\s)/,
-  // ta caro / achei caro / valor alto ("meu caro", "cara de golpe" e a pergunta "e caro?" nao contam)
+]
+// "Ta caro", "achei caro", valor alto, "pesa no bolso" ("meu caro", "cara de golpe" e a pergunta "e caro?" nao contam). Separado desde 29/12/2026:
+// achar caro nao e dizer que falta dinheiro, entao sozinho nao libera o desconto (veja faltaDeVerdade).
+const PARTES_ACHA_CARO: RegExp[] = [
   /(?:^|[^a-zà-ÿ0-9])(?:t[aá]|ta|est[aá]|muito|meio|bem|[eé]|achei|acho|ficou|fica|ficando|pouco|t[aã]o|bastante)\s+(?:muito\s+|bem\s+|meio\s+|um\s+pouco\s+)?car[oa]s?(?![a-zà-ÿ])(?!\s+de\s)(?!\s*\?)/,
   /(?:^|[^a-zà-ÿ0-9])(?:valor|pre[cç]o)\s+(?:(?:t[aá]|ta|est[aá]|[eé]|ficou|fica|muito|bem|meio|bastante|t[aã]o|um\s+pouco|pra\s+mim|para\s+mim)\s+){1,2}(?:alto|salgado|pesad[oa]|puxad[oa])(?![a-zà-ÿ])(?!\s*\?)/,
   /(?:^|[^a-zà-ÿ0-9])(?:valor|pre[cç]o)\s+(?:(?:t[aá]|ta|est[aá]|[eé]|muito)\s+)?(?:pesa|pesando)(?![a-zà-ÿ])(?!\s*\?)/,
   /(?:^|[^a-zà-ÿ0-9])(?:pesa|pesou|pesando)\s+(?:no|pro|pra|para\s+o)\s+(?:meu\s+)?bolso/,
 ]
-const DINHEIRO_CLARO = new RegExp(PARTES_DINHEIRO_CLARO.map(function(r) { return r.source }).join('|'), 'i')
-// Pedido de desconto ou de preco menor ("faz um desconto", "consegue valor menor?", "baixa o valor"). Conta como falar de dinheiro; sozinho, so
-// manda a pergunta do desconto na hora se a mensagem for curta (numa mensagem longa pode ser outro assunto, como o desconto de um plano).
+function juntarPartes(partes: RegExp[]): RegExp { return new RegExp(partes.map(function(r) { return r.source }).join('|'), 'i') }
+const FALTA_CLARA = juntarPartes(PARTES_DINHEIRO_CLARO)
+const ACHA_CARO = juntarPartes(PARTES_ACHA_CARO)
+const DINHEIRO_CLARO = juntarPartes(PARTES_DINHEIRO_CLARO.concat(PARTES_ACHA_CARO))
+// Pedido de desconto ou de preco menor ("faz um desconto", "consegue valor menor?", "baixa o valor"). Conta como falar de dinheiro, mas sozinho
+// nao libera o desconto no vendedor (29/12/2026, veja faltaDeVerdade).
 const DESCONTO_PEDIDO = /(?:^|[^a-zà-ÿ0-9])(?:desconto|abaixar\s+(?:o\s+|um\s+pouco\s+o\s+)?(?:valor|pre[cç]o)|(?:baixa|abaixa)\s+(?:o\s+)?(?:valor|pre[cç]o)|abater|diminuir\s+o\s+(?:valor|pre[cç]o)|mais\s+barat[oa]|baratinh[oa]|fazer\s+por\s+menos|faz\s+por\s+menos|(?:pre[cç]o|valor)\s+(?:um\s+pouco\s+|mais\s+)?(?:menor|melhor|especial|mais\s+baixo)|menor\s+(?:valor|pre[cç]o))/i
 
 // Tira do texto o que parece falta de dinheiro mas nao e: "limite de portfolio/gastos" (so "limite do cartao/de credito/do pix" conta),
@@ -211,6 +219,51 @@ function paraDinheiro(texto: string): string {
 // A pessoa disse com clareza que falta dinheiro (exportada para os testes)
 export function faltaDinheiroClara(texto: string): boolean { const t = paraDinheiro(texto); return DINHEIRO_CLARO.test(t) || DESCONTO_PEDIDO.test(t) }
 function falaDeDinheiro(texto: string): boolean { const t = String(texto || ''); return FALTA_DINHEIRO.test(t) || faltaDinheiroClara(t) }
+
+// ---------- SO QUEM NAO TEM O VALOR (ordem do Breno, 29/12/2026, caso Marcel) ----------
+// Ele gerou o Pix e escreveu "estou com medo de pagar esse valor. So estou com 430,00 na conta, e vai me fazer falta depois". A mentoria custa
+// R$ 297: ele tinha o valor, e o Junior ofereceu os R$ 197. Agora o desconto so sai para quem diz que tem pouco dinheiro ou que nao tem o valor
+// total. Se a pessoa diz QUANTO tem, o sistema compara com o preco (vale mais que a leitura da IA). Achar caro, pedir desconto ou ter medo de
+// pagar, sem dizer que falta dinheiro, nao libera.
+const PRECO_MENTORIA = 297
+const POR_EXTENSO: Record<string, number> = { trezentos: 300, quatrocentos: 400, quinhentos: 500, seiscentos: 600, setecentos: 700, oitocentos: 800, novecentos: 900, mil: 1000 }
+const QUANTIA = '(R\\$\\s*)?(\\d{1,3}(?:\\.\\d{3})+|\\d+|' + Object.keys(POR_EXTENSO).join('|') + ')(,\\d{1,2})?(\\s*mil(?![a-zà-ÿ]))?(\\s*(?:reais|real|contos?|pilas?)(?![a-zà-ÿ]))?'
+const ENTRE = '(?:(?:s[oó]|apenas|somente|uns|umas|aqui|agora|hoje|ainda|no|momento|na|conta|banco|pix|cart[aã]o|exatos|exatamente|quase|cerca|de|saldo|limite|guardad[oa]s?|livres?)\\s+){0,5}'
+const TEM_QUANTIA = new RegExp('(^|[^a-zà-ÿ0-9])((?:n[aã]o|n|nem|nunca)\\s+(?:eu\\s+)?)?(?:(?:tenho|sobrou|sobraram|restou|restam|me\\s+resta)\\s+|(?:s[oó]\\s+)?tem\\s+|(?:estou|t[oô]|to|tou|fiquei|ando)\\s+(?:s[oó]\\s+)?com\\s+|saldo\\s+(?:(?:[eé]|est[aá]|t[aá])\\s+)?(?:de\\s+)?)' + ENTRE + QUANTIA + '(?=([^.!?\\n]{0,40}))', 'gi')
+// "430 de divida", "500 pra receber", "300 dia 10", "430 pra pagar de luz", "500 seguidores": nao e dinheiro na mao
+const NAO_E_NA_MAO = /^\s*(?:de|em|pra|para|p\/|a)\s+(?:(?:o|a|meu|minha|pagar|uma?)\s+){0,2}(?:d[ií]vidas?|contas?(?!\s+(?:corrente|banc))|boletos?|aluguel|parcelas?|fatura|receber|pagar|quitar|renda|sal[aá]rio|benef[ií]cio|aposentadoria)|negativ|por\s+(?:m[eê]s|dia|semana)|devendo|atrasad|(?:^|\s)dia\s+\d|amanh[aã]|que\s+vem|pr[oó]xim|quando/i
+// Quanto a pessoa diz que tem agora (null = nao disse)
+export function quantoTem(texto: string): number | null {
+  let maior: number | null = null
+  for (const m of Array.from(String(texto || '').matchAll(TEM_QUANTIA))) {
+    const [, , negou, cifrao, bruto, centavos, mil, moeda, resto] = m
+    if (negou || NAO_E_NA_MAO.test(resto || '')) continue
+    // Sem R$, centavos ou "reais", so vale se a frase acaba ali ou fala da conta ("so tenho 430", "tenho 430 na conta"), nunca "tenho 500 seguidores"
+    if (!cifrao && !centavos && !moeda && !/^\s*(?:$|[,;)]|(?:e|mas|mais|s[oó]|aqui|agora|hoje|livres?|guardad[oa]s?)(?![a-zà-ÿ])|(?:n[ao]|em|de)\s+(?:minha\s+|meu\s+)?(?:conta|banco|pix|cart[aã]o|carteira|saldo|limite))/i.test(resto || '')) continue
+    const n = (POR_EXTENSO[bruto.toLowerCase()] || Number(bruto.replace(/\./g, ''))) * (mil ? 1000 : 1)
+    if (isFinite(n) && (maior === null || n > maior)) maior = n
+  }
+  return maior
+}
+// O que ela disse agora mostra que ela tem o valor da mentoria? Vale a ultima quantia que ela contou.
+function temOValor(falas: string[]): boolean {
+  const q = falas.map(quantoTem).filter(function(v) { return v !== null }) as number[]
+  return q.length > 0 && q[q.length - 1] >= PRECO_MENTORIA
+}
+// Tem pouco dinheiro ou nao tem o valor total. "Ta caro" e "faz um desconto" sozinhos nao contam.
+const FALTA_MESMO = /(?:^|[^a-zà-ÿ])(sem|n[aã]o\s+(tenho|tem|t[oô]|estou|to|consigo|posso|dou|vou\s+conseguir|vou\s+ter)|falta|faltando|zerad\w*|quebrad\w*|dif[ií]cil)\s+[^.?!\n]{0,28}(dinheiro|grana|valor|condi[cç]|pagar|bolso|din|saldo|limite)|dinheiro\s+(t[aá]|est[aá]|anda|ta)\s+(curto|apertad\w*|escasso)|\b(apertad[oa]|desempregad[oa]|sem emprego|sem trabalho|quando (eu )?receber)\b/i
+export function faltaDeVerdade(texto: string): boolean {
+  const v = quantoTem(texto)
+  if (v !== null && v >= PRECO_MENTORIA) return false
+  if (v !== null && /(?:^|[^a-zà-ÿ])(?:s[oó]|apenas|somente)(?![a-zà-ÿ])/i.test(texto)) return true
+  const t = paraDinheiro(texto)
+  return FALTA_CLARA.test(t) || FALTA_MESMO.test(t)
+}
+// Achou caro ou pediu desconto, sem dizer que falta dinheiro
+function soAchouCaro(falas: string[]): boolean {
+  const t = paraDinheiro(falas.join('\n'))
+  return ACHA_CARO.test(t) || DESCONTO_PEDIDO.test(t)
+}
 
 export function falouDeDinheiro(linhasAsc: any[]): boolean {
   return (linhasAsc || []).some(function(m: any) {
@@ -229,6 +282,7 @@ export function falaDeDesconto(texto: string): boolean { return /desconto|R\$\s?
 // Ele disse "no momento nao tem condicoes" (era a hora do desconto e o Junior so se despediu). Duas horas depois voltou, gerou outro Pix e disse
 // "Quero continuar": ia pagar os R$ 297 e o Junior ofereceu os R$ 197 por causa da frase antiga. Agora, no vendedor, o desconto so sai em resposta
 // a mensagem em que a pessoa diz que nao vai dar por causa de dinheiro. Quem diz que quer continuar ou pagar segue com os R$ 297.
+// Desde 29/12/2026 (caso Marcel) "por causa de dinheiro" = tem pouco dinheiro ou nao tem o valor total (faltaDeVerdade e temOValor, acima).
 const NEGA_PAGAR = /(?:^|[^a-zà-ÿ])(?:n[aã]o|n|nem|nunca)\s+(?:(?:eu|vou|quero|posso|consigo|pretendo|consegui|conseguir|tenho|tinha|como|mais|estou|t[oô]|to|d[aá]|deu)\s+)*(?:continuar|prosseguir|seguir|finalizar|concluir|terminar|pagar|comprar|entrar|participar|fechar|adquirir|fazer|quero|vou|posso|consigo|pretendo|consegui|recebi|caiu|entrou|tenho|d[aá])[^.,;!?\n]*/gi
 const QUER_PAGAR = /(?:^|[^a-zà-ÿ])(?:(?:quero|vou|vamos|pretendo|desejo|gostaria\s+de|decidi|resolvi)\s+(?:(?:sim|mesmo|muito|agora|j[aá]|poder|querer|ent[aã]o|hoje)\s+){0,2}(?:continuar(?!\s+(?:pensando|tentando|procurando|olhando|vendo|orando|esperando|estudando|assistindo|aprendendo|perguntando|trabalhando|(?:o\s+)?meu\s+curso|(?:as|minhas)\s+aulas))|prosseguir|seguir\s+(?:em\s+frente|com)|dar\s+continuidade|finalizar|concluir|terminar|pagar|comprar|entrar(?!\s+(?:no|na|nos|nas|em|ao|pelo|pela)\s+(?:meu\s+|minha\s+|seu\s+|site|grupo|aplicativo|app|plataforma|conta|cakto|kiwify|face|insta|e-?mail|aula|live|link|zoom|painel))|participar|fechar|garantir|adquirir|me\s+inscrever|fazer\s+(?:(?:o|a|minha|meu|esse|essa)\s+)?(?:pagamento|pix|inscri[cç][aã]o|compra|mentoria))|como\s+(?:eu\s+)?(?:fa[cç]o|fasso)\s+(?:o|esse|meu)\s+(?:pagamento|pix)|como\s+(?:eu\s+)?(?:fa[cç]o|fasso)\s+(?:pra|para|p)\s+(?:pagar|comprar|continuar|finalizar|concluir|entrar(?!\s+(?:no|na|nos|nas|em|ao|pelo|pela)\s+(?:meu\s+|minha\s+|seu\s+|site|grupo|aplicativo|app|plataforma|conta|cakto|kiwify|face|insta|e-?mail|aula|live|link|zoom|painel))|participar)|(?:manda|mande|mandar|envia|envie|enviar|me\s+passa|me\s+passe)\s+(?:(?:o|a|aqui|esse|novamente|de\s+novo)\s+){0,2}(?:link|pix|chave)(?!\s+(?:do|da|pra|para|de)\s+(?:[^\s.?!,;]+\s+){0,4}?(?:grupo|aplicativo|app|plataforma|aulas?|live|acess[a-z]*|senha|p[aá]gina|site)))(?![a-zà-ÿ])/i
 // Fala de outra compra (Estrutura Express, plano, anuncio) ou de parcela ja combinada: nao e a compra da mentoria
@@ -266,6 +320,7 @@ export function precisaLerDesconto(linhasAsc: any[], liberado: boolean): boolean
   if (!liberado || jaOfereceuDesconto(linhasAsc) || temOutraOferta(linhasAsc)) return false
   const juntas = falasAtuais(linhasAsc).join('\n')
   if (!juntas || SO_CUMPRIMENTO.test(juntas) || FALA_DE_DEVOLUCAO.test(juntas) || OUTRA_OFERTA.test(juntas)) return false
+  if (temOValor(falasAtuais(linhasAsc))) return false // a conta ja respondeu
   if (perguntaDescontoNaHora('', linhasAsc, true) === PERGUNTA_DESCONTO) return false
   return !(querPagarAgora(linhasAsc) === 'agora' && juntas.length <= 45 && !/dinheiro|grana|valor|saldo|limite|receb|sal[aá]rio|junta|inteira/i.test(juntas))
 }
@@ -280,11 +335,12 @@ export function conversaParaLeitura(linhasAsc: any[]): string {
 
 // A pessoa disse AGORA (desde a nossa ultima mensagem) que nao vai dar por causa de dinheiro, e nao decidiu pagar logo depois?
 export function dinheiroAgora(linhasAsc: any[]): boolean {
+  const f = falasAtuais(linhasAsc)
+  if (temOValor(f)) return false // disse quanto tem, e da para pagar (vale mais que a leitura da IA)
   const lida = leituraGuardada(linhasAsc)
   if (lida) return lida === 'falta_dinheiro'
-  const f = falasAtuais(linhasAsc)
   let i = -1
-  f.forEach(function(t, k) { if (falaDeDinheiro(t) && !CONSEGUIU_DINHEIRO.test(t.replace(NEGA_PAGAR, ' '))) i = k })
+  f.forEach(function(t, k) { if (faltaDeVerdade(t) && !CONSEGUIU_DINHEIRO.test(t.replace(NEGA_PAGAR, ' '))) i = k })
   return i >= 0 && !f.slice(i + 1).some(querPagar)
 }
 // A pessoa disse AGORA que quer continuar a compra ou pagar ('depois' = marcou para outro dia)?
@@ -309,6 +365,9 @@ export function linhaMomentoDesconto(linhasAsc: any[], liberado: boolean): strin
   const q = querPagarAgora(linhasAsc)
   if (q === 'agora') return 'MOMENTO DA CONVERSA (PRIORIDADE MAXIMA): ela acabou de dizer que quer continuar a compra ou pagar. O valor e o normal, R$ 297: NAO fale de desconto nem de R$ 197, mesmo que antes ela tenha dito que estava sem dinheiro. Mande nesta mensagem o link ' + LINK_PAGAMENTO + ' (so o link, sozinho na linha) e diga "Assim que finalizar o pagamento me avisa aqui 🙏". Se ela tambem fez uma pergunta, responda antes em uma frase. (So se ela estiver falando de outra coisa, como entrar no aplicativo, no grupo ou nas aulas, ou disser que ja pagou, siga as outras regras.)'
   if (q === 'depois') return 'MOMENTO DA CONVERSA (PRIORIDADE MAXIMA): ela disse que vai pagar em outro momento. O valor e o normal, R$ 297: NAO fale de desconto nem de R$ 197. Aceite com carinho em uma frase, sem insistir.'
+  const falas = falasAtuais(linhasAsc)
+  if (temOValor(falas)) return 'MOMENTO DA CONVERSA (PRIORIDADE MAXIMA): ela contou quanto tem, e da para pagar a mentoria (R$ 297). O que segura e o medo ou a duvida, NAO a falta de dinheiro. NAO ofereca outro valor e nao escreva a palavra "desconto" nem R$ 197. Acolha o receio em UMA frase curta e responda com UMA ou duas coisas da secao OBJECOES ou da mentoria que tirem esse receio (ex.: paga uma vez so, acesso vitalicio, garantia de 7 dias, suporte individual). Sem pressionar, sem prometer ganho e sem dizer que ela "tem o dinheiro". Se fizer uma pergunta, que seja sobre o receio dela.'
+  if (!dinheiroAgora(linhasAsc) && soAchouCaro(falas)) return 'MOMENTO DA CONVERSA (PRIORIDADE MAXIMA): ela achou caro ou pediu um valor menor, mas NAO disse que falta dinheiro. NAO ofereca outro valor e nao escreva a palavra "desconto" nem R$ 197. Diga com carinho que o valor e R$ 297, pago uma vez so, com acesso vitalicio, e pergunte se ela consegue pagar esse valor agora. Se ela tambem perguntou outra coisa, responda antes em uma frase.'
   if (liberado && !dinheiroAgora(linhasAsc) && falouDeDinheiro(linhasAsc)) return 'MOMENTO DA CONVERSA (PRIORIDADE MAXIMA): ela falou de falta de dinheiro antes, mas nao agora. NAO ofereca desconto nesta mensagem: responda so o que ela disse agora. O desconto so entra se ela disser de novo que nao vai dar para pagar.'
   return ''
 }
@@ -322,6 +381,8 @@ export function descontoPermitido(linhasAsc: any[], liberado: boolean, soAgora: 
 
 // "Duvida nenhuma", "nao tenho duvida", "nao e duvida": a pessoa ja disse que nao tem duvida
 const SEM_DUVIDA = /d[uú]vida\s+nenhuma|nenhuma\s+d[uú]vida|sem\s+d[uú]vidas?|n[aã]o\s+(?:tenho|tem|ficou|tive)\s+(?:nenhuma\s+)?d[uú]vidas?|n[aã]o\s+[eé]\s+d[uú]vida/i
+
+const VALOR_NORMAL = 'O valor da mentoria é R$ 297, pago uma vez só, com acesso vitalício e garantia de 7 dias 🙏'
 
 // Tira da resposta qualquer parte de desconto quando o desconto nao e permitido. Se a conversa ja estava no meio da oferta, nao mexe.
 // (O WhatsApp pede antes outra resposta ao modelo; isto e so a ultima trava.) Se nada sobrar, uma frase que nao repete a conversa:
@@ -338,6 +399,7 @@ export function barrarDescontoSemPedido(texto: string, linhasAsc: any[], liberad
   const sobra = limpar(texto)
   if (sobra) return sobra
   const ja = function(re: RegExp) { return (linhasAsc || []).some(function(m: any) { return m && m.direction !== 'in' && re.test(corpo(m)) }) }
+  if (soAgora && !dinheiroAgora(linhasAsc) && (temOValor(falasAtuais(linhasAsc)) || soAchouCaro(falasAtuais(linhasAsc)))) return ja(/pago uma vez s[oó], com acesso/i) ? '' : VALOR_NORMAL
   if (falouDeDinheiro(linhasAsc)) return ja(/Quando fizer sentido pra voc/i) ? '' : 'Entendo. Quando fizer sentido pra você, é só me chamar aqui 🙏'
   const disseSemDuvida = (linhasAsc || []).some(function(m: any) { return m && m.direction === 'in' && SEM_DUVIDA.test(corpo(m)) })
   if (!ja(/d[uú]vida/i) && !disseSemDuvida) return 'Posso te ajudar com alguma dúvida sobre a mentoria? 🙏'
@@ -396,7 +458,7 @@ export function perguntaDescontoNaHora(texto: string, linhasAsc: any[], liberado
   const juntas = atuais.join('\n')
   const limpo = paraDinheiro(juntas)
   const lida = leituraGuardada(linhasAsc) === 'falta_dinheiro'
-  if (!lida && !DINHEIRO_CLARO.test(limpo) && !(DESCONTO_PEDIDO.test(limpo) && juntas.length <= 60)) return texto
+  if (!lida && !FALTA_CLARA.test(limpo) && !atuais.some(function(f) { return quantoTem(f) !== null && faltaDeVerdade(f) })) return texto
   if (FALA_DE_DEVOLUCAO.test(juntas) || OUTRA_OFERTA.test(juntas)) return texto
   // "Me ajuda com um link promocional?" pede desconto, nao o link normal
   if (PEDIU_O_LINK.test(juntas) && !(lida && /promo|desconto/i.test(juntas))) return texto
