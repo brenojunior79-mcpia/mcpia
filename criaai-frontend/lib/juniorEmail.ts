@@ -42,3 +42,40 @@ export function sugerirCorrecaoEmail(email: string): string | null {
 export function perguntaEmailSuspeito(escrito: string, sugerido: string): string {
   return 'Só pra confirmar: você escreveu ' + escrito + '. Não seria ' + sugerido + '? Me escreve o e-mail certo, que eu libero 🙏'
 }
+
+// ---------- LER O E-MAIL QUE A PESSOA ESCREVEU (caso Marcel, 29/12/2026) ----------
+// Ele escreveu "Breno pode enviar no e-mail pessoal" e, embaixo, o e-mail. O sistema apagava todos os espacos da mensagem antes de procurar,
+// grudou o texto no e-mail e gravou "brenopodeenviarnoe-mailpessoal..." na conta dele. Agora o e-mail e lido do jeito que foi escrito; so o
+// espaco em volta do @ e do ".com" e tirado ("maria@ hotmail.com"). Se sobrar duvida, certeza = false, e ninguem troca o e-mail da conta.
+export type EmailLido = { email: string; certeza: boolean; dois: boolean; opcoes: string[] }
+const EMAIL_ESCRITO = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi
+const PROVEDORES = '(?:gmail|hotmail|outlook|yahoo|icloud|live|msn|uol|bol|terra|globo|ig)'
+const ARROBA_PROVEDOR = new RegExp('\\s*@\\s*(?=' + PROVEDORES + '\\s*\\.)', 'gi')
+const ARROBA_ESPACO = /@\s+(?=[a-z0-9-]+\.(?:com|net|org|br)(?![a-z]))/gi
+const PONTO_COM = new RegExp('@(' + PROVEDORES + ')\\s*\\.\\s*com(?![a-z])(?:\\s*\\.\\s*(br)(?![a-z]))?', 'gi')
+// Palavras que costumam vir logo antes do e-mail. Qualquer outra palavra pode ser um pedaco dele ("cristianoramos 04071977@gmail.com").
+const ANTES_DO_EMAIL = new Set(('a o e as os um uma ou com de da do das dos no na nos nas em por pelo pela para pra pro p que foi era seria sou eh esse este essa esta esses estes isso isto nesse neste desse deste ' +
+  'aquele meu minha seu sua dele dela novo nova outro outra antigo atual certo correto errado mesmo email emails e-mail e-mails imail i-mail mail gmail hotmail outlook conta cpf cnpj tel telefone nome pix chave login ' +
+  'usuario acesso cadastro cadastrado cadastrei cadastrar compra comprei plataforma site prospero cakto kiwify hubla usar uso usei usando usado digitei digitado coloquei colocar escrevi enviar envia envie manda mande ' +
+  'mandar reenviar liberar libera libere trocar troca corrigir confirmar entrar entrei chegou novamente favor obrigado obrigada aqui ai la assim agora hoje primeiro segundo sim nao ok oi ola bom boa dia tarde noite tenho ' +
+  'tem eu voce vc pessoal trabalho so tambem tb mim esposa esposo marido filho filha mae pai irmao irma breno junior amigo querido senhor').split(' '))
+
+export function lerEmail(texto: string): EmailLido {
+  const t = String(texto || '').replace(/[\u200b-\u200d\u2060\ufeff]/g, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(ARROBA_PROVEDOR, '@').replace(ARROBA_ESPACO, '@').replace(PONTO_COM, function(_m, p, br) { return '@' + p + '.com' + (br ? '.br' : '') })
+  const achados = Array.from(t.matchAll(EMAIL_ESCRITO))
+  const opcoes: string[] = []
+  for (const a of achados) { const e = a[0].toLowerCase().replace(/^[-.+%]+/, ''); if (e[0] !== '@' && opcoes.indexOf(e) < 0) opcoes.push(e) }
+  if (!opcoes.length) return { email: '', certeza: true, dois: false, opcoes }
+  const dois = opcoes.length > 1
+  let email = opcoes[0]
+  const usuario = email.split('@')[0]
+  const antes = t.slice(0, achados[0].index || 0).match(/([^\s@]+)[^\S\r\n]+$/)
+  const palavra = antes ? antes[1].toLowerCase() : ''
+  const pedaco = !!palavra && /^[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?$/.test(palavra) && !/^\d+$/.test(palavra) && !ANTES_DO_EMAIL.has(palavra)
+  if (pedaco) {
+    opcoes.push(palavra + email)
+    if (/^\d+$/.test(usuario)) email = palavra + email // so numeros antes do @: a palavra de tras faz parte do e-mail
+  }
+  return { email, certeza: !dois && !pedaco && usuario.length > 2, dois, opcoes }
+}

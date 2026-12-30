@@ -7,7 +7,8 @@
 // So vale para a conta ligada a esta conversa (ligada pelo numero do WhatsApp). A troca de e-mail exige que o WhatsApp
 // do cadastro seja este numero. O link abre /auth/confirm, que leva para a tela de senha nova; o codigo so e gasto quando
 // a pessoa salva a senha (a previa do link no WhatsApp nao gasta).
-import { respostaJaTemConta, conversaDePlataformaExterna, emailNovoDaPessoa } from '@/lib/juniorCadastro'
+import { respostaJaTemConta, conversaDePlataformaExterna, emailNovoDaPessoa, leituraEmailNovo } from '@/lib/juniorCadastro'
+import { sugerirCorrecaoEmail, type EmailLido } from '@/lib/juniorEmail'
 
 const SITE = 'https://www.mcpia.site'
 export const PEDIDO_EMAIL_SENHA = 'Me escreve aqui o e-mail que você está usando para entrar, que eu confiro no sistema e já resolvo para você. 🙏'
@@ -15,6 +16,23 @@ export const PEDIDO_EMAIL_SENHA = 'Me escreve aqui o e-mail que você está usan
 // com o e-mail e o sistema confere (e corrige, se ela comprou com o e-mail errado) e manda o link da senha.
 export const CONTA_PRONTA = 'A sua conta já está criada, então não precisa criar outra. ✅\n\n' + PEDIDO_EMAIL_SENHA
 const MAX_LINKS = 4
+// Antes de TROCAR o e-mail da conta, o sistema precisa ter certeza do que a pessoa escreveu (caso Marcel, 29/12/2026: gravou o texto da
+// mensagem grudado no e-mail). Com duvida, pergunta uma vez; se continuar em duvida, o Breno olha.
+const CONFERE_ESPACO = 'Quero ter certeza do seu e-mail antes de mexer na sua conta. Me escreve aqui só ele, completo e sem espaço no meio, por favor? 🙏'
+const CONFERE_DOIS = 'Vi mais de um e-mail na sua mensagem. Me escreve aqui só o e-mail que você quer usar para entrar, por favor? 🙏'
+const CONFERE_LETRA = 'Só pra confirmar o e-mail da sua conta: '
+function perguntaAntesDeTrocar(lido: EmailLido, digitado: string, env: string[]): Resultado | null {
+  if (!lido.certeza) {
+    if (env.some(function(t) { return t.indexOf(CONFERE_ESPACO) >= 0 || t.indexOf(CONFERE_DOIS) >= 0 })) return { texto: 'Deixa eu olhar a sua conta com calma e já te respondo. 🙏', humano: true }
+    return { texto: lido.dois ? CONFERE_DOIS : CONFERE_ESPACO, humano: false }
+  }
+  // "@htomail.com", "@gmai.com": pergunta; se a pessoa escrever o mesmo de novo, vale o que ela escreveu
+  const sug = sugerirCorrecaoEmail(digitado)
+  if (sug && !env.some(function(t) { return t.indexOf(CONFERE_LETRA + 'você escreveu ' + digitado + '.') >= 0 })) {
+    return { texto: CONFERE_LETRA + 'você escreveu ' + digitado + '. Não seria ' + sug + '? Me escreve aqui o e-mail certo, por favor? 🙏', humano: false }
+  }
+  return null
+}
 
 const JA_TEM_CONTA_RE = /Você já tem conta na plataforma Cristão Próspero|já tem conta aqui\. É só entrar/
 const SENHA_RE = /(senha|c[oó]digo|link|e-?mail)[^.!?\n]{0,40}\b(n[aã]o|nao|nunca)\b[^.!?\n]{0,15}\b(chega|chegou|vem|veio|aparece|apareceu|libera|liberou|funciona|deu certo|d[aá] certo)|\b(n[aã]o|nao)\b[^.!?\n]{0,10}\b(chega|chegou|vem|veio|libera)\b[^.!?\n]{0,40}(senha|c[oó]digo|link|e-?mail)|esqueci (a |minha )?senha|trocar (a |minha )?senha|redefinir (a |minha )?senha|recuperar (a |minha )?senha/i
@@ -49,7 +67,7 @@ export function falaDeSenhaNaoChega(linhas: any[]): boolean {
 export function respondeuEmailDaSenha(linhas: any[]): boolean {
   const env = enviados(linhas)
   const ultimo = env.length ? env[env.length - 1] : ''
-  return ultimo.indexOf(PEDIDO_EMAIL_SENHA) >= 0 && !!emailNovoDaPessoa(linhas)
+  return [PEDIDO_EMAIL_SENHA, CONFERE_ESPACO, CONFERE_DOIS, CONFERE_LETRA].some(function(p) { return ultimo.indexOf(p) >= 0 }) && !!emailNovoDaPessoa(linhas)
 }
 
 export function casoDeSenha(linhas: any[]): boolean {
@@ -73,7 +91,10 @@ export async function resolverContaJaExiste(db: any, p: { profileId: string; waI
 
   const env = enviados(linhas).slice(-20)
   // Quem ja usa a conta e escreveu outro e-mail por outro motivo: o e-mail da conta nao e trocado
-  const digitado = p.criarConta && p.entrou !== false && !respondeuEmailDaSenha(linhas) ? '' : emailNovoDaPessoa(linhas)
+  const lido = leituraEmailNovo(linhas)
+  let digitado = p.criarConta && p.entrou !== false && !respondeuEmailDaSenha(linhas) ? '' : lido.email
+  // Escreveu o e-mail da conta com um espaco no meio: e o da conta mesmo
+  if (digitado && !lido.dois && lido.opcoes.indexOf(emailConta) >= 0) digitado = emailConta
   const jaPediu = env.some(function(t) { return t.indexOf(PEDIDO_EMAIL_SENHA) >= 0 })
   const falaSenha = falaDeSenhaNaoChega(linhas)
   const jaDisseConta = env.some(function(t) { return JA_TEM_CONTA_RE.test(t) })
@@ -100,6 +121,8 @@ export async function resolverContaJaExiste(db: any, p: { profileId: string; waI
     } else if (deOutra) {
       situacao = 'outra'
     } else if (mesmoNumero) {
+      const duvida = perguntaAntesDeTrocar(lido, digitado, env)
+      if (duvida) return duvida
       const up = await db.auth.admin.updateUserById(conta.id, { email: digitado, email_confirm: true })
       if (!up.error) {
         await db.from('profiles').update({ email: digitado }).eq('id', conta.id)

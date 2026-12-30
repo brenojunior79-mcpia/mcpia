@@ -1,5 +1,5 @@
 import { BRENO_LIBERA } from '@/lib/juniorResolver'
-import { sugerirCorrecaoEmail, perguntaEmailSuspeito } from '@/lib/juniorEmail'
+import { sugerirCorrecaoEmail, perguntaEmailSuspeito, lerEmail, type EmailLido } from '@/lib/juniorEmail'
 // Liberacao de cadastro pelo Junior (WhatsApp).
 // Quando a pessoa manda o print da tela de cadastro com o aviso "Nao encontramos uma compra com esse e-mail", o Junior pede o e-mail da compra
 // e emite a marca [[LIBERAR_CADASTRO: e-mail]]. Quem libera e escreve a resposta e este arquivo (o sistema): coloca o e-mail em
@@ -155,23 +155,27 @@ export function pedeEmailDaCompra(texto: string): boolean {
 
 // E-mail que a PESSOA escreveu DEPOIS da ultima resposta enviada (o e-mail novo, que ainda nao foi tratado)
 export function emailNovoDaPessoa(linhas: any[]): string {
+  return leituraEmailNovo(linhas).email
+}
+// O mesmo, dizendo se da para confiar no que foi lido (espaco no meio do e-mail, dois e-mails na mensagem)
+export function leituraEmailNovo(linhas: any[]): EmailLido {
   const l = linhas || []
   for (let i = l.length - 1; i >= 0; i--) {
     const m = l[i]
     if (m.direction === 'out' && m.type !== 'system') break
     if (m.direction !== 'in') continue
-    const e = String(m.body || '').replace(/\s+/g, '').match(EMAIL_RE)
-    if (e) return e[0].toLowerCase()
+    const e = lerEmail(m.body)
+    if (e.email) return e
   }
-  return ''
+  return lerEmail('')
 }
 
 // ultimo e-mail que a PESSOA escreveu na conversa
 export function ultimoEmailDaPessoa(linhas: any[]): string {
   const ins = (linhas || []).filter(function(m) { return m.direction === 'in' }).reverse()
   for (const m of ins) {
-    const e = String(m.body || '').replace(/\s+/g, '').match(EMAIL_RE)
-    if (e) return e[0].toLowerCase()
+    const e = lerEmail(m.body).email
+    if (e) return e
   }
   return ''
 }
