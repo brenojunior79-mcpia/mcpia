@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import styles from '../admin.module.css'
 import PushAutoCard from '@/components/admin/PushAutoCard'
 import PushRelatorioCard from '@/components/admin/PushRelatorioCard'
+import PushAgendadasCard, { quandoSai, hojeEmBrasilia, type Agendada } from '@/components/admin/PushAgendadasCard'
 
 const LINKS = [
   { value: '/dashboard', label: 'Painel do Aluno' },
@@ -63,6 +64,38 @@ export default function NotificacoesPage() {
   const [audience, setAudience] = useState('teste')
   const [sending, setSending] = useState(false)
   const [result, setResult] = useState<{ ok: boolean, text: string } | null>(null)
+  // Agendar: dia e hora sempre no horario de Brasilia
+  const [agendar, setAgendar] = useState(false)
+  const [dia, setDia] = useState('')
+  const [hora, setHora] = useState('')
+  const [agendadas, setAgendadas] = useState<Agendada[]>([])
+  const [cancelando, setCancelando] = useState('')
+
+  async function carregarAgendadas() {
+    try {
+      const r = await fetch('/api/push/agendar', { cache: 'no-store' })
+      const j = await r.json()
+      if (r.ok) setAgendadas(j.agendadas || [])
+    } catch (e) {}
+  }
+
+  async function cancelarAgendada(a: Agendada) {
+    const falhou = a.status === 'falhou'
+    if (!falhou && !window.confirm('Cancelar a notificação "' + a.title + '"? Ela não vai mais sair.')) return
+    setCancelando(a.id)
+    try {
+      const r = await fetch('/api/push/agendar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao: 'cancelar', id: a.id }) })
+      const j = await r.json().catch(function() { return {} })
+      if (!r.ok) window.alert(j.error || 'Não consegui cancelar.')
+      else if (!falhou && !title.trim() && !message.trim()) {
+        // Formulario vazio: devolve o texto, para corrigir e agendar de novo
+        setTitle(a.title); setMessage(a.body); setLink(a.url || '/dashboard'); setAudience(a.audience)
+        setResult({ ok: true, text: 'Cancelada. O texto voltou para o formulário, se você quiser corrigir e agendar de novo.' })
+      }
+      await carregarAgendadas()
+    } catch (e) { window.alert('Sem conexão. Tente de novo.') }
+    setCancelando('')
+  }
 
   async function excluirEnvio(id: string, titulo: string) {
     if (!window.confirm('Excluir o envio "' + titulo + '" da lista de últimos envios?')) return
@@ -92,6 +125,7 @@ export default function NotificacoesPage() {
     setSubs(all)
     const h = await supabase.from('push_broadcasts').select('*').eq('oculto', false).order('created_at', { ascending: false }).limit(20)
     setHistory(h.data || [])
+    await carregarAgendadas()
   }
 
   useEffect(function() {
@@ -107,6 +141,14 @@ export default function NotificacoesPage() {
     }
     load()
   }, [])
+
+  // Com alguma agendada na lista, confere a cada minuto se ela ja saiu
+  const temPendente = agendadas.some(function(a) { return a.status !== 'falhou' })
+  useEffect(function() {
+    if (!temPendente) return
+    const t = setInterval(function() { if (document.visibilityState === 'visible') loadAll() }, 60000)
+    return function() { clearInterval(t) }
+  }, [temPendente])
 
   function countFor(aud: string) {
     return subs.filter(function(s: any) {
@@ -128,6 +170,7 @@ export default function NotificacoesPage() {
   async function send() {
     setResult(null)
     if (!title.trim() || !message.trim()) { setResult({ ok: false, text: 'Preencha o título e a mensagem.' }); return }
+    if (agendar) { await enviarAgendada(); return }
     if (audience !== 'teste') {
       const okConfirm = window.confirm('Enviar para ' + targetCount + ' aparelho(s)? Isso não pode ser desfeito.')
       if (!okConfirm) return
@@ -151,6 +194,33 @@ export default function NotificacoesPage() {
       setResult({ ok: false, text: 'Erro de conexão. Tente de novo.' })
     }
     setSending(false)
+  }
+
+  async function enviarAgendada() {
+    if (!dia || !hora) { setResult({ ok: false, text: 'Escolha o dia e o horário.' }); return }
+    const quando = new Date(dia + 'T' + hora + ':00-03:00')
+    if (isNaN(quando.getTime()) || quando.getTime() <= Date.now()) { setResult({ ok: false, text: 'Esse horário já passou. Escolha um horário mais para frente.' }); return }
+    if (audience !== 'teste' && !window.confirm('Agendar para ' + quandoSai(quando) + '? Vai para: ' + nomePublico(audience) + ' (hoje são ' + targetCount + ' aparelhos).')) return
+    setSending(true)
+    try {
+      const res = await fetch('/api/push/agendar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: title.trim(), body: message.trim(), url: link, audience, data: dia, hora }) })
+      const data = await res.json()
+      if (!res.ok) setResult({ ok: false, text: data.error || 'Não foi possível agendar.' })
+      else {
+        setResult({ ok: true, text: 'Agendada! Vai sair ' + quandoSai(quando) + '. Ela está na lista "Agendadas", aqui embaixo.' })
+        if (audience !== 'teste') { setTitle(''); setMessage('') }
+        setHora('')
+        await carregarAgendadas()
+      }
+    } catch (e) {
+      setResult({ ok: false, text: 'Erro de conexão. Tente de novo.' })
+    }
+    setSending(false)
+  }
+
+  function nomePublico(a: string) {
+    const x = AUDIENCES.filter(function(p) { return p.value === a })[0]
+    return x ? x.label : a
   }
 
   function fmt(d: string) {
@@ -221,12 +291,38 @@ export default function NotificacoesPage() {
               {AUDIENCES.map(function(a) { return <option key={a.value} value={a.value}>{a.label} ({countFor(a.value)})</option> })}
             </select>
 
+            <div style={{ ...label, marginTop: 14 }}>Quando enviar</div>
+            <div role="group" aria-label="Quando enviar" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              {[{ v: false, t: 'Enviar agora', i: 'ti-send' }, { v: true, t: 'Agendar', i: 'ti-calendar-event' }].map(function(o) {
+                const on = agendar === o.v
+                return (
+                  <button key={o.t} type="button" aria-pressed={on} onClick={function() { setAgendar(o.v); setResult(null); if (o.v && !dia) setDia(hojeEmBrasilia()) }}
+                    style={{ ...input, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: 'pointer', fontWeight: 700, border: '1.5px solid ' + (on ? 'var(--accent)' : 'var(--border)'), color: on ? 'var(--accent)' : 'var(--text)' }}>
+                    <i className={'ti ' + o.i} style={{ fontSize: 18 }} />{o.t}
+                  </button>
+                )
+              })}
+            </div>
+            {agendar && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 10, marginTop: 12 }}>
+                <div>
+                  <label htmlFor="push-dia" style={label}>Dia</label>
+                  <input id="push-dia" className="campo-data" type="date" style={input} min={hojeEmBrasilia()} value={dia} onChange={function(e) { setDia(e.target.value) }} />
+                </div>
+                <div>
+                  <label htmlFor="push-hora" style={label}>Horário</label>
+                  <input id="push-hora" className="campo-data" type="time" style={input} value={hora} onChange={function(e) { setHora(e.target.value) }} />
+                </div>
+                <div style={{ gridColumn: '1 / -1', fontSize: 12.5, color: 'var(--muted2)', lineHeight: 1.5 }}>Horário de Brasília. Ela sai sozinha, mesmo com o computador desligado.</div>
+              </div>
+            )}
+
             <button
               onClick={send}
               disabled={sending}
               style={{ width: '100%', marginTop: 18, padding: '13px 16px', borderRadius: 12, border: audience === 'teste' ? '1px solid var(--border)' : 'none', cursor: 'pointer', background: audience === 'teste' ? 'var(--surface2)' : 'linear-gradient(135deg, #5b4ef8, #ec4899)', color: audience === 'teste' ? 'var(--text)' : '#fff', fontWeight: 800, fontSize: 15, opacity: sending ? 0.7 : 1 }}
             >
-              {sending ? 'Enviando...' : audience === 'teste' ? 'Enviar teste para mim' : 'Enviar para ' + targetCount + ' aparelho(s)'}
+              {agendar ? (sending ? 'Agendando...' : audience === 'teste' ? 'Agendar teste para mim' : 'Agendar para ' + targetCount + ' aparelho(s)') : sending ? 'Enviando...' : audience === 'teste' ? 'Enviar teste para mim' : 'Enviar para ' + targetCount + ' aparelho(s)'}
             </button>
 
             {result && (
@@ -254,6 +350,8 @@ export default function NotificacoesPage() {
             </div>
           </div>
         </div>
+
+        <PushAgendadasCard lista={agendadas} nomePublico={nomePublico} onCancelar={cancelarAgendada} ocupado={cancelando} />
 
         {/* Historico */}
         <div className={styles.tableCard}>

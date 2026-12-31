@@ -311,3 +311,7 @@ input::placeholder, textarea::placeholder {
   animation: shimmer 1.5s infinite;
   border-radius: var(--radius-sm);
 }
+
+/* Campo de dia e de horario: nao passa da largura no iPhone; icone claro no modo escuro */
+.campo-data { min-width: 0; min-height: 44px; }
+:root[data-theme="dark"] .campo-data { color-scheme: dark; }

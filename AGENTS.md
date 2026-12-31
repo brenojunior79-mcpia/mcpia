@@ -126,6 +126,7 @@ com um assistente de IA chamado **Júnior**.
 ## Notificações (push)
 
 - Envio pelo admin em `app/dashboard/admin/notificacoes/page.tsx`, rota `app/api/push/send/route.ts` (só admin). Títulos até 65 letras, mensagens até 240.
+- **Agendar (pedido do Breno, 31/12/2026):** no formulário, "Quando enviar" tem "Enviar agora" e "Agendar" (dia e hora, sempre no horário de Brasília). As agendadas ficam na lista "Agendadas", com botão Cancelar, e na tabela `push_agendados` (só o servidor lê e grava). Quem envia é o relógio do banco (pg_cron `push-agendados`, a cada minuto, só chama quando tem alguma na hora) em `/api/push/agendar/run`, pela regra em `lib/pushAgenda.ts`: cada uma sai uma vez só, o público é contado na hora do envio, e a que atrasar mais de 1 hora não sai (o Breno recebe um aviso no celular e ela aparece como "Não saiu"). O envio em si é o mesmo dos dois jeitos: `enviarParaPublico` em `lib/pushEnvio.ts`. A prévia e o site usam o mesmo banco: o que for agendado na prévia também sai de verdade.
 - Públicos: teste, todos, sem plano, com plano, **só Pro e Premium**, **todos menos Pro e Premium**.
 - Tarefas automáticas diárias estão em `vercel.json` (`/api/push/auto`).
 
