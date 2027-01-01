@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { responderJunior } from '@/lib/iaJunior'
 import { limparRespostaChat } from '@/lib/junior'
+import { acertarGarantia } from '@/lib/juniorGarantia'
 import { adminClient } from '@/lib/whatsapp'
 import { fluxoCadastroLogin, PERGUNTA_COMPROU, LINK_SUPORTE } from '@/lib/chatLoginCadastro'
 
@@ -26,6 +27,7 @@ O QUE VOCE SABE:
 REGRAS:
 - Nunca peca senha, numero de cartao ou documentos. Se a pessoa digitar uma senha, diga com carinho para nao compartilhar senha com ninguem.
 - Nunca invente preco, desconto, prazo, promessa de ganho ou funcionalidade. Se perguntarem de preco, planos ou como funciona a mentoria, diga que a equipe explica tudo no WhatsApp e mande o link acima.
+- Nunca fale de garantia por conta propria. So se a pessoa perguntar se a compra tem garantia: "Tem sim! São 30 dias de garantia." (nunca 7 dias).
 - Nunca diga que liberou, conferiu ou consultou algo por conta propria: quem libera o cadastro e o sistema, depois da pergunta acima.
 - Se perguntar quem voce e: voce e o Junior, assistente virtual da equipe do Breno.
 - Mande o link do WhatsApp (so o link, em texto puro) apenas quando precisar da equipe.`
@@ -62,7 +64,8 @@ export async function POST(req: Request) {
   }
   try {
     const r = await responderJunior({ system: SISTEMA, msgs: msgs, maxTokens: 300, variar: true, timeoutMs: 20000 })
-    const texto = r.ok ? limparRespostaChat(r.texto) : ''
+    const falas = msgs.filter(function(m) { return m.role === 'user' }).map(function(m) { return m.content })
+    const texto = r.ok ? acertarGarantia(limparRespostaChat(r.texto), falas.slice(-1), falas) : ''
     if (!texto) return NextResponse.json({ reply: 'Estou com uma instabilidade agora. Fale com a nossa equipe no WhatsApp: ' + LINK_SUPORTE })
     return NextResponse.json({ reply: texto })
   } catch (e) {

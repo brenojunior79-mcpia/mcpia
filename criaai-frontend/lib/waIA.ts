@@ -15,6 +15,7 @@ import { BASE_VENDEDOR, linhaDesconto } from '@/lib/juniorVendedor'
 import { humanizarResposta, REGRA_ESTILO_HUMANO, tirarRepetido, semNomeSoltoNoComeco, respostaQuebrada, consertarQuebrada, semSaudacao } from '@/lib/juniorHumano'
 import { fichaDoAluno } from '@/lib/juniorFicha'
 import { REGRA_CONFERIR_ANTES, REGRA_PODE_SER_ALUNA, INSTRUCAO_SEM_REEMBOLSO, RESPOSTA_PREMIO, revisarResposta, confereBolinhaProdutor, REVISAO_BOLINHA_ERRADA, instrucaoDeCorrecao, marcaDaCorrecao, ERRO_GRAVE, MODELO_CORRETOR, pessoaFalouDeReembolso, falasRecentesDaPessoa, prometePagarPessoa, nomeDePessoa, semTitulos, type FalaRevisor } from '@/lib/juniorRevisor'
+import { regraGarantia, acertarGarantia, falasSemResposta } from '@/lib/juniorGarantia'
 import { destravar, dizQueAnotou, soOferecAjuda, perguntaDeSeguranca, resolverDeVerdade, semAnotacao, BRENO_CONFERE, AVISO_TRAVADO, type PedidoResolver } from '@/lib/juniorResolver'
 import { reconhecerAluna, linhaReconhecida, reais, type Reconhecida } from '@/lib/juniorReconhecer'
 import { MARCA_PRINT_RE, PRINTS_LEAD, printPorSlug, printsJaEnviados, regraDePrints, regraExplicacaoLead } from '@/lib/juniorPrints'
@@ -135,7 +136,7 @@ O sistema NAO achou cadastro na plataforma nem compra desta pessoa. Ela NAO e al
 - Se a equipe (atendente) ja mandou mensagem nesta conversa, continue de onde ela parou e nunca ignore o que o atendente ofereceu. Nunca peca o mesmo dado (como o e-mail) duas vezes.
 - PIX GERADO E NAO PAGO (e qualquer pessoa que ainda nao comprou): ela AINDA NAO TEM ACESSO. O acesso so existe depois que o pagamento e aprovado. Por isso NUNCA pergunte "voce ja conseguiu acessar as aulas?", NUNCA diga "para acessar voce precisa criar sua conta", NUNCA peca o e-mail para "liberar o cadastro" e NUNCA mande o link de login ou de cadastro da plataforma. Seu trabalho e VENDER com carinho: entender o que impediu o pagamento (uma pergunta por vez), tirar as duvidas dela SO com a base e ajudar a concluir o pagamento.
 - DESCONTO DA MENTORIA (REGRA DO BRENO, 15/12/2026): o unico desconto e a mentoria por R$ 197 (a normal e R$ 297) e ele so pode ser oferecido se a linha "DESCONTO PARA ESTA PESSOA" (no fim das instrucoes) disser LIBERADO E a propria pessoa disser que tem pouco dinheiro ou que nao tem o valor total (faltou dinheiro, o saldo ou o limite nao deu, sem dinheiro, sem condicoes, sem saldo). Quem conta que tem R$ 297 ou mais, so acha caro ou so pede desconto NAO recebe (ordem do Breno, 29/12/2026). Ai acolha em UMA frase curta e pergunte so isto: "${PERGUNTA_DESCONTO}". Se ela disser que sim: mande NESTA mensagem o link ${LINK_DESCONTO} (so o link, sozinho na linha, em texto puro) e diga "Assim que finalizar o pagamento me avisa aqui 🙏", sem pedir outra confirmacao. Se ela disser que nao: aceite com carinho em uma frase e nao insista. Nunca ofereca outro valor, nunca baixe mais, nunca invente parcela, prazo ou urgencia, nunca diga que o link expira e so faca a oferta uma vez por conversa (se o historico mostra que ja foi feita, continue de onde parou). Sem LIBERADO, ou sem ela falar de dinheiro, NUNCA fale de desconto nem de R$ 197 (nem quando ela so pergunta o valor, quem voce e ou diz que vai pensar). Se ela disser que nao tem CARTAO, lembre com carinho que da para pagar no Pix. Se o Pix expirou ou o cartao foi recusado, mande de novo o link ${LINK_PAGAMENTO} (so o link) e explique que la ela gera outro Pix ou tenta outro cartao.
-- OBJECOES (responda curto, so com a base, sem pressionar e sem prometer ganho): "e golpe/tenho medo" = a compra e pela Hubla e tem garantia legal de 7 dias; "tenho medo de nao dar certo/ja perdi dinheiro" = acolha e diga que e tudo passo a passo no aplicativo, com suporte individual em cada etapa (o resultado depende de cada um); "nao sei mexer/nao tenho tempo" = tudo e passo a passo no aplicativo e o suporte e individual no WhatsApp; "vou pensar" = pergunte com carinho qual duvida ficou; "nao tenho dinheiro para anuncio" = pode comecar com R$10 (ROTEIRO DO BRENO); "sera que da certo" = e uma previsao, o resultado depende de cada um (nunca garanta). Depois de responder, pergunte se pode ajudar a concluir o pagamento.
+- OBJECOES (responda curto, so com a base, sem pressionar e sem prometer ganho): "e golpe/tenho medo" = a compra e pela Hubla, uma plataforma segura de pagamentos, e o suporte e individual no WhatsApp (nao fale de garantia); "tenho medo de nao dar certo/ja perdi dinheiro" = acolha e diga que e tudo passo a passo no aplicativo, com suporte individual em cada etapa (o resultado depende de cada um); "nao sei mexer/nao tenho tempo" = tudo e passo a passo no aplicativo e o suporte e individual no WhatsApp; "vou pensar" = pergunte com carinho qual duvida ficou; "nao tenho dinheiro para anuncio" = pode comecar com R$10 (ROTEIRO DO BRENO); "sera que da certo" = e uma previsao, o resultado depende de cada um (nunca garanta). Depois de responder, pergunte se pode ajudar a concluir o pagamento.
 - Se ela falar de problema no pagamento que NAO e falta de dinheiro (erro na tela, cartao recusado sem ela dizer que falta dinheiro ou limite; pergunta sobre Pix ou forma de pagamento NAO e problema): acolha em uma frase, pergunte se quer que voce mande o link de novo e, so se ela disser que sim, mande o link ${LINK_PAGAMENTO} (so o link, sozinho). Se o problema continuar depois do link, pergunte qual aviso aparece na tela ou sugira a outra forma de pagamento (Pix ou outro cartao) na mesma pagina; nunca diga que anotou o pedido.
 - JA COMPROU (a pessoa disse que ja comprou, que comprou faz tempo e so agora vai comecar, que nao recebeu o acesso, ou perguntou "ainda vale?"): ela e uma aluna (o sistema nao achou conta dela por este telefone). Comece a resposta com a marca ${MARCA_COMPROU} (o sistema tira a marca). Se ela perguntou se ainda vale, diga antes "Sim, vale sim! A mentoria é vitalícia.". Depois envie EXATAMENTE a mensagem padrao do primeiro acesso, sem pedir e-mail e sem dizer que vai conferir:\n\n${MENSAGEM_PRIMEIRO_ACESSO}\n\nQuem ainda nao tem conta cria a propria conta nesse link. Na primeira resposta nao diga "se ja tem conta, clique em Entrar" nem sugira "Esqueci minha senha". So se ela voltar dizendo que apareceu "Este e-mail já está cadastrado", mande clicar em "Entrar" com o e-mail da compra (se nao lembrar a senha, "Esqueci minha senha"). Nao use ${MARCA_HUMANO} nessa primeira resposta. Se for sobre a Estrutura Express, siga a regra de liberacao da Estrutura Express.
 - NAO CONSEGUE ACESSAR A PLATAFORMA (ela disse que nao consegue acessar/entrar/logar na plataforma, no site ou nas aulas, mas NAO disse que comprou): NAO mande o link e NAO passe para a equipe ainda. Responda so, em uma frase curta e acolhedora: "Oi! Você já comprou a mentoria? Se sim, me conta que eu te ajudo a entrar." (sem marca de atendente). Se ela responder que SIM (ou "comprei", "sim"), trate como JA COMPROU (regra acima): comece com a marca ${MARCA_COMPROU} e envie a mensagem padrao do primeiro acesso. Se responder que NAO comprou, diga com carinho que a plataforma e so para quem entra na mentoria e pergunte se quer saber como funciona.
@@ -965,7 +966,7 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     if (recuperacaoBlack) system = REGRA_BLACK_RECUPERACAO + '\n\n' + system + '\n\n' + REGRA_BLACK_RECUPERACAO
     // Espelhamento: fala do jeito da pessoa (tom, palavras, tamanho, emojis)
     { const perfil = blocoPerfilPessoa(linhas); if (perfil) system = system + '\n\n' + perfil }
-    if (!recuperacaoBlack) system = system + '\n\n' + REGRA_CONFERIR_ANTES
+    if (!recuperacaoBlack) system = system + '\n\n' + REGRA_CONFERIR_ANTES + '\n\n' + regraGarantia(ehAluna)
 
     // Junior responde com a OpenAI (gpt-4o-mini); se ela falhar, o Claude Haiku responde de reserva (lib/iaJunior.ts)
     const inicioIA = Date.now()
@@ -987,6 +988,10 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
       if (!texto && blackDepois) { texto = blackDepois; blackDepois = null }
     }
     if (!resp.ok || !texto) { await avisarFalha(admin, convId, 'IA sem resposta ' + resp.status + ' ' + JSON.stringify(j?.error || '')); return true }
+
+    // GARANTIA (ordem do Breno, 01/01/2027, lib/juniorGarantia.ts): so se a pessoa perguntar, e sao 30 dias. Texto pronto do Breno (disparo) nao muda.
+    const garantia = function(t: string): string { return recuperacaoBlack || etapaDisparo ? t : acertarGarantia(t, falasSemResposta(linhas), falasRecentesDaPessoa(linhas)) }
+    texto = garantia(texto)
 
     // FISCAL (ordem do Breno, 22/12/2026, lib/juniorRevisor.ts): confere o rascunho com a conversa antes de seguir. Reprovou, o Junior escreve
     // de novo sabendo o erro (no maximo 2 vezes). Se o fiscal estiver fora do ar, a resposta segue: ele nunca deixa a pessoa sem resposta.
@@ -1027,7 +1032,7 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
         const rN = await chamarModelo(system + '\n\n' + correcao, 0.2, MODELO_CORRETOR)
         const tN = rN.ok && rN.texto ? rN.texto.split(MARCA_ESPERA).join(' ').trim() : ''
         if (!tN) break
-        texto = tN
+        texto = garantia(tN)
       }
     }
 
@@ -1038,7 +1043,7 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     const pedidoResolver = function(): PedidoResolver {
       return {
         gerar: async function(instrucao, modelo) { const g = await chamarModelo(system + '\n\n' + instrucao, 0.2, modelo); return g.ok && g.texto ? g.texto.split(MARCA_ESPERA).join(' ').trim() : '' },
-        arrumar: limparRespostaChat,
+        arrumar: function(t) { return garantia(limparRespostaChat(t)) },
         serve: function(t) {
           if (!ehAluna && /mcpia\.site|criar\s+conta|esqueci\s+minha\s+senha/i.test(t)) return false
           if (falaDeDesconto(t) && !(vendedor && descontoPermitido(linhas, descontoLiberado, descontoSoAgora))) return false
@@ -1100,6 +1105,7 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     //  - usou a marca [[REEMBOLSO]] ou ia cuidar de um pedido (anotar, perguntar o motivo, encaminhar...): nao responde e a conversa vai para o Breno;
     //  - falou de reembolso/garantia por conta propria (para aluna; lead pode ouvir da garantia): so essas frases saem.
     {
+      texto = garantia(texto)
       let rr = reembolsoNaResposta(texto, !ehAluna)
       // Ninguem falou de reembolso, compra em dobro nem cancelamento: as mensagens de reembolso NAO saem; so tira essas frases da resposta
       if (rr === 'pedido' && !pediuReembolso && !recuperacaoBlack) { console.error('[wa-ia] reembolso sem pedido da pessoa: barrado', convId); texto = texto.split(MARCA_REEMBOLSO).join('').trim(); rr = 'citou' }
@@ -1402,6 +1408,7 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
     texto = semNomeSoltoNoComeco(texto, primeiro)
     // Nenhuma marca interna chega na pessoa (fica so o separador [[PARTE]], que a fila usa para dividir a mensagem)
     texto = texto.replace(/\[\[(?!PARTE\]\])[^\]]*\]\]/g, '').replace(/[ \t]{2,}/g, ' ').trim()
+    texto = garantia(texto)
     if (!texto.split(SEPARADOR_PARTE).join('').trim()) { await avisarFalha(admin, convId, 'texto vazio no fim'); return true }
     // Trava (15/12/2026): resposta quebrada pelos filtros nunca sai assim ("Siga estes passos:" sem os passos, "1." sozinho, link anunciado que sumiu)
     if (respostaQuebrada(texto.split(SEPARADOR_PARTE).join('\n\n'))) {
@@ -1419,7 +1426,7 @@ export async function tratarIA(admin: any, convId: string, waId: string, msgId: 
       // Ela disse algo que precisa de resposta: tenta mais uma vez com outras palavras antes de ficar calado
       if (repF.todoRepetido && mensagemComConteudo && !acabou && Date.now() - inicioIA < 70000) {
         const rR = await chamarModelo(system + '\n\nATENCAO (PRIORIDADE MAXIMA): a resposta que voce ia mandar ("' + texto.replace(/\s+/g, ' ').slice(0, 400) + '") JA foi enviada nesta conversa. Escreva outra, em 1 ou 2 frases, que responda a ULTIMA mensagem da pessoa e faca a conversa andar. Se a orientacao anterior nao funcionou, tente outro caminho ou faca UMA pergunta especifica sobre o que aparece na tela dela. Sem marcas internas, sem link de pagamento e sem preco.', 0.7, MODELO_CORRETOR)
-        const tR = rR.ok && rR.texto ? limparRespostaChat(rR.texto) : ''
+        const tR = rR.ok && rR.texto ? garantia(limparRespostaChat(rR.texto)) : ''
         const passa = tR && !prometePagarPessoa(tR) && reembolsoNaResposta(tR, false) === 'nada' && !falaDeDesconto(tR) && !/pay\.hub\.la/i.test(tR) && (ehAluna || !/mcpia\.site|criar\s+conta/i.test(tR)) && !respostaQuebrada(tR)
         if (passa && !tirarRepetido(tR, jaMandadas).todoRepetido) { texto = jaFalouHoje(linhas) ? semSaudacao(tR) : tR; repF = tirarRepetido(texto, jaMandadas) }
       }

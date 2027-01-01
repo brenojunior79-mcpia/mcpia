@@ -147,7 +147,7 @@ const JUNIOR_COMPRA_DUPLA = /(cobranca|compra|pagamento)s?\s+(duplicad|em\s+dupl
 //  'citou'  = falou de reembolso/garantia por conta propria (ex.: "pode ser mais pratico solicitar o reembolso"): essas frases saem;
 //  'pedido' = usou a marca [[REEMBOLSO]], esta cuidando de um pedido de reembolso, do cancelamento do plano ou de compra em dobro:
 //             a resposta nao sai e a conversa vai para o Breno.
-// aceitaGarantia: so para quem AINDA NAO comprou (lead do WhatsApp). Ai a propaganda da garantia ("a mentoria tem garantia de 7 dias,
+// aceitaGarantia: so para quem AINDA NAO comprou (lead do WhatsApp). Ai a propaganda da garantia ("a mentoria tem garantia de 30 dias,
 // se nao gostar pode pedir o reembolso") pode, desde que nao seja cuidar de um pedido.
 export function reembolsoNaResposta(texto: string, aceitaGarantia: boolean = false): 'nada' | 'citou' | 'pedido' {
   const t = semAcento(texto)

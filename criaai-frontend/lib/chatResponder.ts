@@ -11,6 +11,7 @@ import { fichaDoAluno } from '@/lib/juniorFicha'
 import { mandaCriarConta, falaDeOutraPessoa, INSTRUCAO_JA_ESTA_DENTRO, RESPOSTA_JA_ESTA_DENTRO } from '@/lib/juniorConta'
 import { REGRA_CONFERIR_ANTES, INSTRUCAO_SEM_REEMBOLSO, RESPOSTA_PREMIO, revisarResposta, confereBolinhaProdutor, REVISAO_BOLINHA_ERRADA, instrucaoDeCorrecao, marcaDaCorrecao, ERRO_GRAVE, MODELO_CORRETOR, pessoaFalouDeReembolso, prometePagarPessoa, nomeDePessoa, type FalaRevisor } from '@/lib/juniorRevisor'
 import { reembolsoNaResposta, tirarFrasesDeReembolso } from '@/lib/juniorReembolso'
+import { regraGarantia, acertarGarantia } from '@/lib/juniorGarantia'
 import { destravar, dizQueAnotou, soOferecAjuda, perguntaDeSeguranca, resolverDeVerdade, semAnotacao, BRENO_CONFERE, BRENO_JA_SABE, type PedidoResolver } from '@/lib/juniorResolver'
 import { passarChatParaBrenoPorReembolso, avisarBrenoCasoDoChat } from '@/lib/chatReembolso'
 import { corrigirAfiliadoAdicionarProduto, conversaDeProdutor, regraPrecoBlack, JUNIOR_PROMPT, FINAL_REMINDER, NEW_STUDENT_RULE, situacaoPlanoAluno, REGRAS_ESTILO_CHAT, limparRespostaChat, tipoFinalConversa, situacaoFinalConversa } from '@/lib/junior'
@@ -105,7 +106,7 @@ export async function responderChatDoAluno(p: { db: any; userId: string; email: 
       if (ficha) systemContent = systemContent + '\n\n' + ficha
     } catch (e) {}
 
-    systemContent = systemContent + '\n\n' + REGRA_CONFERIR_ANTES
+    systemContent = systemContent + '\n\n' + REGRA_CONFERIR_ANTES + '\n\n' + regraGarantia(true)
 
     // Se veio uma imagem (print), monta a ultima mensagem do aluno no formato de visao da OpenAI
     const apiMessages: any[] = [...messages]
@@ -123,7 +124,11 @@ export async function responderChatDoAluno(p: { db: any; userId: string; email: 
 
     // Junior responde com a OpenAI (gpt-4o-mini); se ela falhar, o Claude Haiku responde de reserva (lib/iaJunior.ts)
     const rj = await responderJunior({ system: systemContent, msgs: apiMessages, maxTokens: 800, timeoutMs: 40000 })
-    let reply: string = rj.texto
+    // GARANTIA (ordem do Breno, 01/01/2027, lib/juniorGarantia.ts): so se a pessoa perguntar, e sao 30 dias
+    const falasPessoa = messages.filter(function(m) { return m.role === 'user' }).map(function(m) { return String(m.content || '') })
+    const semResposta = messages.slice(messages.map(function(m) { return m.role }).lastIndexOf('assistant') + 1).map(function(m) { return String(m.content || '') })
+    const garantia = function(t: string): string { return acertarGarantia(t, semResposta, falasPessoa) }
+    let reply: string = garantia(rj.texto)
     // FISCAL (ordem do Breno, 22/12/2026, lib/juniorRevisor.ts): confere o rascunho com a conversa. Reprovou, o Junior escreve de novo sabendo o erro
     // (no maximo 2 vezes). Se o fiscal estiver fora do ar, a resposta segue.
     const falouReembolso = pessoaFalouDeReembolso(messages.filter(function(m) { return m.role === 'user' }).slice(-20).map(function(m) { return String(m.content || '') }))
@@ -159,7 +164,7 @@ export async function responderChatDoAluno(p: { db: any; userId: string; email: 
         }
         const rN = await responderJunior({ system: systemContent + '\n\n' + correcao, msgs: apiMessages, maxTokens: 800, timeoutMs: 30000, modelo: MODELO_CORRETOR })
         if (!rN.ok || !rN.texto) break
-        reply = rN.texto
+        reply = garantia(rN.texto)
       }
     }
     // TRAVOU (ordem do Breno, 29/12/2026, lib/juniorResolver.ts): antes saia "Anotei o seu pedido aqui", varias vezes seguidas. Agora ele volta
@@ -170,7 +175,7 @@ export async function responderChatDoAluno(p: { db: any; userId: string; email: 
     const pedidoResolver = function(): PedidoResolver {
       return {
         gerar: async function(instrucao, modelo) { const g = await responderJunior({ system: systemContent + '\n\n' + instrucao, msgs: apiMessages, maxTokens: 800, timeoutMs: 30000, modelo }); return g.ok ? g.texto : '' },
-        arrumar: limparRespostaChat,
+        arrumar: function(t) { return garantia(limparRespostaChat(t)) },
         serve: function(t) { return !(hidePlans && /\b(starter|premium|plano\s+(pro|de\s+ia|mensal)|assinatura)\b/i.test(t)) && !(!deOutra && mandaCriarConta(t)) },
         falas: falasF, situacao: situacaoF, anteriores, limite: comecoF + 70000,
         imagens: imageBase64 ? [{ type: 'image_url', image_url: { url: imageBase64 } }] : [],
@@ -200,6 +205,7 @@ export async function responderChatDoAluno(p: { db: any; userId: string; email: 
     // REEMBOLSO na resposta (ordem do Breno): o Junior nunca fala de reembolso. Marca [[REEMBOLSO]] ou "cuidando do pedido" (anotar,
     // perguntar o motivo, encaminhar...): nao responde e a conversa vai para o Breno. Se so citou reembolso/garantia, essas frases saem.
     if (reply && rj.ok) {
+      reply = garantia(reply)
       let rr = reembolsoNaResposta(reply, false)
       // Ninguem falou de reembolso, compra em dobro nem cancelamento: a conversa nao vai para o Breno; so tira essas frases da resposta
       if (rr === 'pedido' && !falouReembolso) { reply = reply.split('[[REEMBOLSO]]').join('').trim(); rr = 'citou' }
