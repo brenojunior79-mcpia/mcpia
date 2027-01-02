@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase-browser'
 import { useRouter } from 'next/navigation'
+import { marcarPaginaViva } from '@/lib/paginaViva'
 
 export default function ResetPasswordPage() {
   const [password, setPassword] = useState('')
@@ -14,6 +15,8 @@ export default function ResetPasswordPage() {
   const router = useRouter()
 
   const [tokenHash, setTokenHash] = useState('')
+  // Avisa que a tela ligou neste aparelho; sem isso, o aviso do layout aparece (components/AvisoNaoCarregou.tsx)
+  useEffect(function() { marcarPaginaViva() }, [])
 
   // Link vindo do e-mail: guardamos o codigo e so o usamos ao salvar a senha.
   // Sem codigo e sem sessao = o link nao funcionou neste navegador (ou expirou): avisamos em vez de mostrar erro tecnico.

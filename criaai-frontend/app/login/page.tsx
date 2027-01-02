@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase-browser'
 import { useRouter } from 'next/navigation'
 import s from './login.module.css'
 import ChatLoginJunior from '@/components/ChatLoginJunior'
+import { marcarPaginaViva } from '@/lib/paginaViva'
 
 // ---------- icones (SVG simples, herdam a cor do texto) ----------
 type IconProps = { size?: number }
@@ -86,6 +87,8 @@ export default function LoginPage() {
   const [resetEmail, setResetEmail] = useState('')
   const [resetLoading, setResetLoading] = useState(false)
   const [verSenha, setVerSenha] = useState(false)
+  // Avisa que a tela ligou neste aparelho; sem isso, o aviso de app/login/layout.tsx aparece (components/AvisoNaoCarregou.tsx)
+  useEffect(function() { marcarPaginaViva() }, [])
   // Qualquer erro na tela abre o chat do Junior sozinho (ordem do Breno, 18/12/2026)
   const [sinalErro, setSinalErro] = useState(0)
   useEffect(function() {
