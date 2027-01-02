@@ -66,6 +66,12 @@ function IconArrowLeft() {
   )
 }
 
+// E-mail nunca tem espaco, mas o teclado do celular costuma colocar um sozinho depois do ponto ("maria. silva@gmail.com"), e a tela nao
+// deixava entrar (01/01/2027). Tira na hora, enquanto a pessoa escreve ou cola.
+function semEspaco(v: string): string {
+  return v.replace(/[\s\u200b-\u200d\u2060\ufeff]/g, '')
+}
+
 export default function LoginPage() {
   const [tab, setTab] = useState('login')
   const [email, setEmail] = useState('')
@@ -342,9 +348,10 @@ export default function LoginPage() {
                           id="reset-email"
                           className={s.input}
                           type="email"
+                          autoCapitalize="none" autoCorrect="off" spellCheck={false}
                           autoComplete="email"
                           value={resetEmail}
-                          onChange={function(e) { setResetEmail(e.target.value) }}
+                          onChange={function(e) { setResetEmail(semEspaco(e.target.value)) }}
                           placeholder="seu@email.com"
                           required
                         />
@@ -400,7 +407,7 @@ export default function LoginPage() {
                       <label className={s.label} htmlFor="login-email">E-mail</label>
                       <div className={s.inputWrap}>
                         <span className={s.inputIcon}><IconMail /></span>
-                        <input id="login-email" className={s.input} type="email" autoComplete="email" value={email} onChange={function(e) { setEmail(e.target.value) }} placeholder="seu@email.com" required />
+                        <input id="login-email" className={s.input} type="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={email} onChange={function(e) { setEmail(semEspaco(e.target.value)) }} placeholder="seu@email.com" required />
                       </div>
                     </div>
                     <div className={s.field}>
@@ -445,7 +452,7 @@ export default function LoginPage() {
                       <label className={s.label} htmlFor="cad-email">E-mail</label>
                       <div className={s.inputWrap}>
                         <span className={s.inputIcon}><IconMail /></span>
-                        <input id="cad-email" className={s.input} type="email" autoComplete="email" value={email} onChange={function(e) { setEmail(e.target.value) }} placeholder="seu@email.com" required />
+                        <input id="cad-email" className={s.input} type="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={email} onChange={function(e) { setEmail(semEspaco(e.target.value)) }} placeholder="seu@email.com" required />
                       </div>
                       <p className={s.hint}>O mesmo e-mail da sua compra.</p>
                     </div>

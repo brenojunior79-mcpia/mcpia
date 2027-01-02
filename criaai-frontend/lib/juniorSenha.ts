@@ -22,7 +22,9 @@ const CONFERE_ESPACO = 'Quero ter certeza do seu e-mail antes de mexer na sua co
 const CONFERE_DOIS = 'Vi mais de um e-mail na sua mensagem. Me escreve aqui só o e-mail que você quer usar para entrar, por favor? 🙏'
 const CONFERE_LETRA = 'Só pra confirmar o e-mail da sua conta: '
 function perguntaAntesDeTrocar(lido: EmailLido, digitado: string, env: string[]): Resultado | null {
-  if (!lido.certeza) {
+  // Ja pedimos o e-mail sem espaco e ela escreveu de novo partido no ponto (o teclado poe o espaco sozinho): vale tudo junto
+  const jaConferiu = lido.junto && env.some(function(t) { return t.indexOf(CONFERE_ESPACO) >= 0 })
+  if (!lido.certeza && !jaConferiu) {
     if (env.some(function(t) { return t.indexOf(CONFERE_ESPACO) >= 0 || t.indexOf(CONFERE_DOIS) >= 0 })) return { texto: 'Deixa eu olhar a sua conta com calma e já te respondo. 🙏', humano: true }
     return { texto: lido.dois ? CONFERE_DOIS : CONFERE_ESPACO, humano: false }
   }

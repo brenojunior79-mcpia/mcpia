@@ -4,6 +4,7 @@
 // - Nao: manda o link de pagamento (R$ 297). Depois da compra pela Hubla a conta e criada sozinha e o acesso chega por e-mail.
 // Quem ja tem conta e mandado para "Entrar". Freio: no maximo LIMITE_POR_IP liberacoes por aparelho/rede a cada 24 horas.
 import { LINK_PAGAMENTO } from '@/lib/juniorDesconto'
+import { lerEmail } from '@/lib/juniorEmail'
 
 export const PERGUNTA_COMPROU = 'Você já comprou a Mentoria Cristão Próspero?'
 export const ABERTURA_ERRO = 'Vi que você está com problema para entrar. 🙏 Eu te ajudo agora. Me diga: ' + PERGUNTA_COMPROU
@@ -15,15 +16,12 @@ const LIMITE_POR_IP = 3
 type Msg = { role: 'user' | 'assistant'; content: string }
 export type RespostaLogin = { replies: string[]; esperaMs?: number }
 
-const EMAIL_RE = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i
-
 function norm(t: string): string {
   return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 }
 
 export function emailDoTexto(t: string): string {
-  const m = String(t || '').match(EMAIL_RE)
-  return m ? m[0].toLowerCase().replace(/\.+$/, '') : ''
+  return lerEmail(t).email // le tambem o e-mail com espaco no meio (lib/juniorEmail.ts)
 }
 
 // Resposta a pergunta "ja comprou?". O "nao" vem antes porque "ainda nao comprei" tem "comprei".
